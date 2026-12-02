@@ -840,6 +840,58 @@ Sesh 可以驱动 [Rex](https://www.superlogical.com/rex)。一个 sesh 会话�
 - `sesh list --panes`、窗格目标（`window/pane`）、`sesh window`、`[[window]]` 配置以及 tmuxinator 仅适用于 tmux。
 - `sesh last` 会回到 Rex 应用在当前会话之前显示的会话。
 
+##### 选择器弹窗与快捷键
+
+要在 Rex 弹窗中打开 `sesh picker`（支持别名、预览和图标），并用 `sesh last` 跳回上一个会话，请在 Rex 的 `init.lua`（`~/.config/rex/init.lua`）中添加两个 action，然后运行 `rex config reload`：
+
+```lua
+local home = os.getenv("HOME")
+local sesh = home .. "/go/bin/sesh"
+local rex_dir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
+
+rex.action({
+  name = "sesh_pick",
+  title = "Sesh Picker",
+  category = "Sessions",
+  run = function()
+    local ok, err = rex.session.new_layer({
+      bounds = { 0.1, 0.1, 0.8, 0.8 },
+      focus = true,
+      layout = rex.layout.block({
+        flavor = "com.superlogical.terminal.shell",
+        options = { command = { sesh, "picker" } },
+      }),
+    })
+    if ok == nil then
+      error(err, 0)
+    end
+  end,
+})
+
+rex.action({
+  name = "sesh_last",
+  title = "Sesh Last Session",
+  category = "Sessions",
+  run = function(ctx)
+    local r = rex.exec({ sesh, "last" }, {
+      env = { PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir, REX_BLOCK = ctx.block_id or "rex" },
+      timeout = 10,
+    })
+    if r == nil or not r.ok then
+      error(r and r.stderr or "sesh last failed", 0)
+    end
+  end,
+})
+
+rex.bind("cmd+k", "sesh_pick")
+rex.bind("cmd+l", "sesh_last")
+```
+
+- 将 `sesh` 设置为 `which sesh` 输出的路径。Rex 运行 action 时不会使用你 shell 的 `PATH`，因此请使用完整路径。
+- `sesh_pick` 会在占窗口 80% 的图层中打开选择器。选中会话后会切换过去，弹窗随之关闭。可以照常传入参数，例如 `{ sesh, "picker", "--icons" }`。
+- `sesh_last` 通过 `rex.exec` 运行，其环境变量几乎为空：`PATH` 必须包含 `rex` 可执行文件所在的目录（即 Rex Server 应用中的 `rex_dir`），`REX_BLOCK` 则告诉 sesh 当前运行在 Rex 下。
+- 两者都需要开启 **Remote Control（远程控制）**（见上文）。
+
 ### 自定义 frecency 后端（fasd、autojump 等）
 
 Sesh 默认使用 [zoxide](https://github.com/ajeetdsouza/zoxide) 作为基于 frecency 的目录跳转后端，但您可以通过在 `[frecency]` 表中覆盖命令，将其指向 [fasd](https://github.com/clvv/fasd)、[fasder](https://github.com/khwang0/fasder)、[autojump](https://github.com/wting/autojump) 或 [memy](https://github.com/xvello/memy) 等替代工具。这对于同时跟踪文件 _和_ 目录的工具很有用，而 zoxide 只跟踪目录。

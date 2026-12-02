@@ -849,6 +849,58 @@ Notes when running on Rex:
 - `sesh list --panes`, pane targets (`window/pane`), `sesh window`, `[[window]]` configs, and tmuxinator are tmux-only.
 - `sesh last` goes back to the session the Rex app showed before the current one.
 
+##### Picker popup and keybindings
+
+To open `sesh picker` in a Rex popup (with your aliases, previews, and icons) and jump back with `sesh last`, add two actions to Rex's `init.lua` (`~/.config/rex/init.lua`) and run `rex config reload`:
+
+```lua
+local home = os.getenv("HOME")
+local sesh = home .. "/go/bin/sesh"
+local rex_dir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
+
+rex.action({
+  name = "sesh_pick",
+  title = "Sesh Picker",
+  category = "Sessions",
+  run = function()
+    local ok, err = rex.session.new_layer({
+      bounds = { 0.1, 0.1, 0.8, 0.8 },
+      focus = true,
+      layout = rex.layout.block({
+        flavor = "com.superlogical.terminal.shell",
+        options = { command = { sesh, "picker" } },
+      }),
+    })
+    if ok == nil then
+      error(err, 0)
+    end
+  end,
+})
+
+rex.action({
+  name = "sesh_last",
+  title = "Sesh Last Session",
+  category = "Sessions",
+  run = function(ctx)
+    local r = rex.exec({ sesh, "last" }, {
+      env = { PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir, REX_BLOCK = ctx.block_id or "rex" },
+      timeout = 10,
+    })
+    if r == nil or not r.ok then
+      error(r and r.stderr or "sesh last failed", 0)
+    end
+  end,
+})
+
+rex.bind("cmd+k", "sesh_pick")
+rex.bind("cmd+l", "sesh_last")
+```
+
+- Set `sesh` to the path `which sesh` prints. Rex runs actions without your shell's `PATH`, so use a full path.
+- `sesh_pick` opens the picker in a layer covering 80% of the window. Choosing a session switches to it and the popup closes. Pass flags as usual, e.g. `{ sesh, "picker", "--icons" }`.
+- `sesh_last` runs through `rex.exec`, which starts with a bare environment: `PATH` has to include the folder holding the `rex` binary (`rex_dir`, inside the Rex Server app), and `REX_BLOCK` tells sesh it is running under Rex.
+- Both need **Remote Control** turned on (see above).
+
 ### Custom Frecency Backend (fasd, autojump, etc.)
 
 Sesh uses [zoxide](https://github.com/ajeetdsouza/zoxide) as its default frecency directory-jumping backend, but you can point it at an alternative such as [fasd](https://github.com/clvv/fasd), [fasder](https://github.com/khwang0/fasder), [autojump](https://github.com/wting/autojump), or [memy](https://github.com/xvello/memy) by overriding the commands in a `[frecency]` table. This is useful for tools that track files _and_ directories, unlike zoxide which tracks directories only.
