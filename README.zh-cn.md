@@ -849,42 +849,62 @@ local home = os.getenv("HOME")
 local sesh = home .. "/go/bin/sesh"
 local rex_dir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
 
-local function popup(name, title, args)
-  rex.action({
-    name = name,
-    title = title,
-    category = "Sessions",
-    run = function()
-      local ok, err = rex.session.new_layer({
-        bounds = { 0.1, 0.1, 0.8, 0.8 },
-        focus = true,
-        layout = rex.layout.block({
-          flavor = "com.superlogical.terminal.shell",
-          options = { command = { sesh, unpack(args) } },
-        }),
-      })
-      if ok == nil then
-        error(err, 0)
-      end
-    end,
+local function run_sesh(ctx, args)
+  local r = rex.exec({ sesh, unpack(args) }, {
+    env = {
+      HOME = home,
+      PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir,
+      REX_BLOCK = ctx.block_id or "rex",
+    },
+    timeout = 10,
   })
+  if r == nil or not r.ok then
+    error(r and r.stderr or ("sesh " .. args[1] .. " failed"), 0)
+  end
+  return r.stdout
 end
 
-popup("sesh_pick", "Sesh Picker", { "picker" })
-popup("sesh_url", "Sesh Open URLs", { "url" })
+local function popup(args, bounds)
+  local ok, err = rex.session.new_layer({
+    bounds = bounds,
+    focus = true,
+    layout = rex.layout.block({
+      flavor = "com.superlogical.terminal.shell",
+      options = { command = { sesh, unpack(args) } },
+    }),
+  })
+  if ok == nil then
+    error(err, 0)
+  end
+end
+
+rex.action({
+  name = "sesh_pick",
+  title = "Sesh Picker",
+  category = "Sessions",
+  run = function()
+    popup({ "picker" }, { 0.1, 0.1, 0.8, 0.8 })
+  end,
+})
+
+rex.action({
+  name = "sesh_url",
+  title = "Sesh Open URLs",
+  category = "Sessions",
+  run = function(ctx)
+    if run_sesh(ctx, { "url", "--list" }):match("^%s*$") then
+      error("No URLs in this pane", 0)
+    end
+    popup({ "url" }, { 0.25, 0.1, 0.5, 0.8 })
+  end,
+})
 
 rex.action({
   name = "sesh_last",
   title = "Sesh Last Session",
   category = "Sessions",
   run = function(ctx)
-    local r = rex.exec({ sesh, "last" }, {
-      env = { PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir, REX_BLOCK = ctx.block_id or "rex" },
-      timeout = 10,
-    })
-    if r == nil or not r.ok then
-      error(r and r.stderr or "sesh last failed", 0)
-    end
+    run_sesh(ctx, { "last" })
   end,
 })
 
@@ -895,9 +915,10 @@ rex.bind("cmd+o", "sesh_url")
 
 - 将 `sesh` 设置为 `which sesh` 输出的路径。Rex 运行 action 时不会使用你 shell 的 `PATH`，因此请使用完整路径。
 - `sesh_pick` 会在占窗口 80% 的图层中打开选择器。选中会话后会切换过去，弹窗随之关闭。可以照常传入参数，例如 `{ "picker", "--icons" }`。
-- `sesh_url` 会列出弹窗后面那个窗格中的链接。加上 `"--history", "2000"` 即可同时搜索回滚历史。
-- `sesh_last` 通过 `rex.exec` 运行，其环境变量几乎为空：`PATH` 必须包含 `rex` 可执行文件所在的目录（即 Rex Server 应用中的 `rex_dir`），`REX_BLOCK` 则告诉 sesh 当前运行在 Rex 下。
-- 两者都需要开启 **Remote Control（远程控制）**（见上文）。
+- `sesh_url` 会在一个较窄的弹窗中列出弹窗后面那个窗格中的链接。它会先运行 `sesh url --list` 检查，因此没有链接的窗格会显示“No URLs in this pane”提示，而不是闪一下空弹窗。在两处 `url` 调用中都加上 `"--history", "2000"` 即可同时搜索回滚历史。
+- `sesh_last` 和链接检查通过 `rex.exec` 运行，其环境变量几乎为空：`PATH` 必须包含 `rex` 可执行文件所在的目录（即 Rex Server 应用中的 `rex_dir`），`REX_BLOCK` 则告诉 sesh 它代表哪个窗格运行。
+- `bounds` 为 `{ x, y, 宽度, 高度 }`，取值是相对窗口的比例。
+- 切换会话需要开启 **Remote Control（远程控制）**（见上文）。
 
 ### 自定义 frecency 后端（fasd、autojump 等）
 
