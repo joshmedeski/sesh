@@ -22,7 +22,7 @@
 
 </div>
 
-Sesh is a CLI that helps you create and manage terminal multiplexer sessions quickly and easily using zoxide. It supports [tmux](https://github.com/tmux/tmux), [herdr](https://herdr.dev) (both its terminal UI and its desktop app), and [Rex](https://www.superlogical.com/rex) (coming soon).
+Sesh is a CLI that helps you create and manage terminal multiplexer sessions quickly and easily using zoxide. It supports [tmux](https://github.com/tmux/tmux), [herdr](https://herdr.dev) (both its terminal UI and its desktop app), and [Rex](https://www.superlogical.com/rex).
 
 - **Smart session creation** - automatically names sessions based on git repo, git remote, or directory
 - **Zoxide integration** - jump to your most-used projects instantly
@@ -408,7 +408,7 @@ A terminal multiplexer lets you create and manage multiple terminal sessions. Se
 | [tmux](https://github.com/tmux/tmux) | Supported (default) |
 | [herdr](https://herdr.dev) (terminal UI) | Supported |
 | [Herdr desktop app](https://herdr.dev) | Supported |
-| [Rex](https://www.superlogical.com/rex) | Coming soon |
+| [Rex](https://www.superlogical.com/rex) | Supported |
 
 See [Multiplexers](#multiplexers) to choose one.
 
@@ -792,12 +792,12 @@ Sesh supports these terminal multiplexers:
 - **tmux** (default)
 - **herdr** (the terminal UI)
 - **herdr-app** (the Herdr desktop app)
-- **Rex** (coming soon)
+- **rex** ([Rex](https://www.superlogical.com/rex))
 
-By default sesh picks the multiplexer from its environment: inside a herdr terminal UI pane (`HERDR_ENV` is set) it drives herdr, inside a Herdr desktop app terminal (`HC_TERMINAL_ID` is set) it drives herdr-app, and everywhere else it drives tmux, so a single config works for all of them. To pin it, set `multiplexer` in your `sesh.toml`:
+By default sesh picks the multiplexer from its environment: inside a herdr terminal UI pane (`HERDR_ENV` is set) it drives herdr, inside a Herdr desktop app terminal (`HC_TERMINAL_ID` is set) it drives herdr-app, inside a Rex terminal that isn't running tmux (`REX_BLOCK` is set and `TMUX` is not) it drives rex, and everywhere else it drives tmux, so a single config works for all of them. To pin it, set `multiplexer` in your `sesh.toml`:
 
 ```toml
-multiplexer = "herdr" # "auto" (default), "tmux", "herdr", or "herdr-app"
+multiplexer = "herdr" # "auto" (default), "tmux", "herdr", "herdr-app", or "rex"
 ```
 
 #### tmux-compatible multiplexers (psmux)
@@ -830,6 +830,24 @@ Notes when running on the desktop app:
 - `sesh list --panes` and pane targets (`window/pane`) are tmux-only, as is tmuxinator.
 - Connecting from outside the app selects the space and raises the window; there is no terminal to attach.
 - To open `sesh picker` as a popup, run it in a terminal started with `hc run --bg` and show that terminal in an overlay from a mod (`openOverlay({ layout: { type: "block", content: { terminal } } })`); the overlay closes when the picker exits.
+
+#### Rex
+
+Sesh can drive [Rex](https://www.superlogical.com/rex). A sesh session becomes a Rex session; listing, connecting, previews, startup commands, `sesh last`, `sesh rename`, and killing from the picker all work the same way. Sesh uses the `rex` CLI, which needs to be on your `PATH`.
+
+> [!IMPORTANT]
+> Turn on **Remote Control** in Rex (Settings → General) before using sesh with Rex. Sesh switches sessions by asking the Rex app to show them, and the app refuses unless Remote Control is on. Without it, sesh still creates the session but stays where you are, and fails with:
+>
+> ```
+> Error: Rex.app is not accepting actions. Turn on Remote Control in its Settings under General.
+> ```
+>
+> From a picker popup this error disappears with the popup, so it looks like Rex jumped back to the session you started in.
+
+Notes when running on Rex:
+
+- `sesh list --panes`, pane targets (`window/pane`), `sesh window`, `[[window]]` configs, and tmuxinator are tmux-only.
+- `sesh last` goes back to the session the Rex app showed before the current one.
 
 ### Custom Frecency Backend (fasd, autojump, etc.)
 

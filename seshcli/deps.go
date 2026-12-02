@@ -39,6 +39,7 @@ import (
 	"github.com/joshmedeski/sesh/v2/picker"
 	"github.com/joshmedeski/sesh/v2/previewer"
 	"github.com/joshmedeski/sesh/v2/replacer"
+	"github.com/joshmedeski/sesh/v2/rex"
 	"github.com/joshmedeski/sesh/v2/runtimewrap"
 	"github.com/joshmedeski/sesh/v2/shell"
 	"github.com/joshmedeski/sesh/v2/startup"
@@ -273,6 +274,8 @@ func selectMux(config model.Config, os oswrap.Os, sh shell.Shell) mux.Mux {
 			choice = herdr.Name
 		} else if os.Getenv("HC_TERMINAL_ID") != "" {
 			choice = herdrapp.Name
+		} else if os.Getenv("TMUX") == "" && os.Getenv("REX_BLOCK") != "" {
+			choice = rex.Name
 		}
 	}
 	switch choice {
@@ -280,6 +283,8 @@ func selectMux(config model.Config, os oswrap.Os, sh shell.Shell) mux.Mux {
 		return herdr.NewHerdr(os, sh, herdr.NewSocketClient(herdr.SocketPath(os)), "")
 	case herdrapp.Name:
 		return herdrapp.NewApp(os, sh)
+	case rex.Name:
+		return rex.New(os, sh)
 	default:
 		return tmux.NewTmux(os, sh, config.TmuxCommand)
 	}

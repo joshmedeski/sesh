@@ -22,7 +22,7 @@
 
 </div>
 
-Sesh 是一个 CLI 工具，可帮助您使用 zoxide 快速轻松地创建和管理终端多路复用器会话。它支持 [tmux](https://github.com/tmux/tmux)、[herdr](https://herdr.dev)（包括其终端界面和桌面应用）和 [Rex](https://www.superlogical.com/rex)（即将推出）。
+Sesh 是一个 CLI 工具，可帮助您使用 zoxide 快速轻松地创建和管理终端多路复用器会话。它支持 [tmux](https://github.com/tmux/tmux)、[herdr](https://herdr.dev)（包括其终端界面和桌面应用）和 [Rex](https://www.superlogical.com/rex)。
 
 - **智能创建会话** - 根据 git 仓库、git 远程或目录自动为会话命名
 - **集成 zoxide** - 立即跳转到您最常用的项目
@@ -407,7 +407,7 @@ npx skills add joshmedeski/sesh
 | [tmux](https://github.com/tmux/tmux) | 已支持（默认） |
 | [herdr](https://herdr.dev)（终端界面） | 已支持 |
 | [Herdr 桌面应用](https://herdr.dev) | 已支持 |
-| [Rex](https://www.superlogical.com/rex) | 即将推出 |
+| [Rex](https://www.superlogical.com/rex) | 已支持 |
 
 请参阅 [多路复用器](#多路复用器) 了解如何选择。
 
@@ -783,12 +783,12 @@ Sesh 支持以下终端多路复用器：
 - **tmux**（默认）
 - **herdr**（终端界面）
 - **herdr-app**（Herdr 桌面应用）
-- **Rex**（即将推出）
+- **rex**（[Rex](https://www.superlogical.com/rex)）
 
-默认情况下，sesh 根据运行环境选择多路复用器：在 herdr 终端界面的窗格内（设置了 `HERDR_ENV`）驱动 herdr，在 Herdr 桌面应用的终端内（设置了 `HC_TERMINAL_ID`）驱动 herdr-app，在其他地方驱动 tmux，因此同一份配置可同时适用于所有这些环境。如需固定，请在 `sesh.toml` 中设置 `multiplexer`：
+默认情况下，sesh 根据运行环境选择多路复用器：在 herdr 终端界面的窗格内（设置了 `HERDR_ENV`）驱动 herdr，在 Herdr 桌面应用的终端内（设置了 `HC_TERMINAL_ID`）驱动 herdr-app，在未运行 tmux 的 Rex 终端内（设置了 `REX_BLOCK` 且未设置 `TMUX`）驱动 rex，在其他地方驱动 tmux，因此同一份配置可同时适用于所有这些环境。如需固定，请在 `sesh.toml` 中设置 `multiplexer`：
 
 ```toml
-multiplexer = "herdr" # "auto"（默认）、"tmux"、"herdr" 或 "herdr-app"
+multiplexer = "herdr" # "auto"（默认）、"tmux"、"herdr"、"herdr-app" 或 "rex"
 ```
 
 #### 兼容 tmux 的多路复用器 (psmux)
@@ -821,6 +821,24 @@ Sesh 也可以驱动 Herdr 桌面应用（`herdr-app`）。一个 sesh 会话对
 - `sesh list --panes` 和窗格目标（`window/pane`）仅适用于 tmux，tmuxinator 也是如此。
 - 从应用外部连接时，会选中该空间并将窗口置于前台；没有可附加的终端。
 - 如需以弹窗形式打开 `sesh picker`，请在用 `hc run --bg` 启动的终端中运行它，并在 mod 中用覆盖层显示该终端（`openOverlay({ layout: { type: "block", content: { terminal } } })`）；选择器退出时覆盖层会自动关闭。
+
+#### Rex
+
+Sesh 可以驱动 [Rex](https://www.superlogical.com/rex)。一个 sesh 会话对应一个 Rex 会话；列出、连接、预览、启动命令、`sesh last`、`sesh rename` 以及在选择器中关闭会话的用法都完全相同。Sesh 使用 `rex` 命令行工具，它需要在 `PATH` 中。
+
+> [!IMPORTANT]
+> 在 Rex 中使用 sesh 之前，请先在 Rex 设置的“通用”中开启 **Remote Control（远程控制）**。Sesh 通过请求 Rex 应用显示目标会话来切换会话，而未开启远程控制时应用会拒绝该请求。此时 sesh 仍会创建会话，但不会切换过去，并报错：
+>
+> ```
+> Error: Rex.app is not accepting actions. Turn on Remote Control in its Settings under General.
+> ```
+>
+> 如果是从选择器弹窗中连接，这条错误会随弹窗一起消失，看起来就像 Rex 跳回了你原来所在的会话。
+
+在 Rex 上运行时的注意事项：
+
+- `sesh list --panes`、窗格目标（`window/pane`）、`sesh window`、`[[window]]` 配置以及 tmuxinator 仅适用于 tmux。
+- `sesh last` 会回到 Rex 应用在当前会话之前显示的会话。
 
 ### 自定义 frecency 后端（fasd、autojump 等）
 

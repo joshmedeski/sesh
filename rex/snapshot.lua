@@ -1,0 +1,26 @@
+local list, err = rex.call("session.attach_all", { event_scope = "session" })
+if err ~= nil then error(err, 0) end
+
+local sessions = {}
+for _, s in ipairs(list.sessions or {}) do
+  local item = { id = s.session_id, label = s.label, windows = 0 }
+  local view = rex.call("session.view", { session_id = s.session_id })
+  if view ~= nil then
+    item.windows = #(view.windows or {})
+    for _, w in ipairs(view.windows or {}) do
+      if w.window_id == view.active_window_id then item.block_id = w.focused_block_id end
+    end
+  end
+  if item.block_id ~= nil then
+    local args = { session_id = s.session_id, block_id = item.block_id, args = {}, method = "size" }
+    local size = rex.call("block.method", args)
+    for _, d in ipairs((size and size.desired) or {}) do
+      if item.shown_at == nil or d.updated_at > item.shown_at then item.shown_at = d.updated_at end
+    end
+    args.method = "process"
+    local proc = rex.call("block.method", args)
+    if proc ~= nil and proc.foreground ~= nil then item.cwd = proc.foreground.cwd end
+  end
+  sessions[#sessions + 1] = item
+end
+return { sessions = sessions }
