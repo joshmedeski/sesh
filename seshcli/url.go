@@ -54,8 +54,7 @@ origin of the pane's directory. --history includes that many lines of scrollback
 				urls = appendUnique(urls, extras)
 			}
 			if list, _ := cmd.Flags().GetBool("list"); list {
-				printURLs(cmd.OutOrStdout(), urls)
-				return nil
+				return printURLs(cmd.OutOrStdout(), urls)
 			}
 			showPreview, _ := cmd.Flags().GetBool("preview")
 			return pickURLs(deps, urls, showPreview)
@@ -69,10 +68,13 @@ origin of the pane's directory. --history includes that many lines of scrollback
 	return cmd
 }
 
-func printURLs(w io.Writer, urls []string) {
+func printURLs(w io.Writer, urls []string) error {
 	for _, url := range urls {
-		fmt.Fprintln(w, url)
+		if _, err := fmt.Fprintln(w, url); err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
 func pickURLs(deps *Deps, urls []string, showPreview bool) error {

@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"github.com/joshmedeski/sesh/v2/browser"
 	"github.com/joshmedeski/sesh/v2/execwrap"
@@ -158,6 +159,6 @@ func TestAppendUnique(t *testing.T) {
 
 func TestPrintURLsOnePerLine(t *testing.T) {
 	var buf bytes.Buffer
-	printURLs(&buf, []string{"https://a.dev", "https://b.dev"})
+	require.NoError(t, printURLs(&buf, []string{"https://a.dev", "https://b.dev"}))
 	assert.Equal(t, "https://a.dev\nhttps://b.dev\n", buf.String())
 }
