@@ -22,7 +22,7 @@
 
 </div>
 
-Sesh 是一个 CLI 工具，可帮助您使用 zoxide 快速轻松地创建和管理终端多路复用器会话。它支持 [tmux](https://github.com/tmux/tmux)、[herdr](https://herdr.dev)（包括其终端界面和桌面应用）和 [Rex](https://www.superlogical.com/rex)（即将推出）。
+Sesh 是一个 CLI 工具，可帮助您使用 zoxide 快速轻松地创建和管理终端多路复用器会话。它支持 [tmux](https://github.com/tmux/tmux)、[herdr](https://herdr.dev)（包括其终端界面和桌面应用）和 [Rex](https://www.superlogical.com/rex)。
 
 - **智能创建会话** - 根据 git 仓库、git 远程或目录自动为会话命名
 - **集成 zoxide** - 立即跳转到您最常用的项目
@@ -407,7 +407,7 @@ npx skills add joshmedeski/sesh
 | [tmux](https://github.com/tmux/tmux) | 已支持（默认） |
 | [herdr](https://herdr.dev)（终端界面） | 已支持 |
 | [Herdr 桌面应用](https://herdr.dev) | 已支持 |
-| [Rex](https://www.superlogical.com/rex) | 即将推出 |
+| [Rex](https://www.superlogical.com/rex) | 已支持 |
 
 请参阅 [多路复用器](#多路复用器) 了解如何选择。
 
@@ -708,8 +708,8 @@ set-hook -g session-created 'run-shell -b "sesh rename --enrich"'
 
 ### 打开窗格中的 URL
 
-`sesh url` 会在选择器中列出当前 tmux 窗格里的所有链接，并在浏览器中打开你选中的链接。
-按 Enter 打开高亮的 URL；按 Tab 可以标记多个一次性打开。预览窗格会显示 GitHub issue
+`sesh url` 会在选择器中列出当前 tmux 或 Rex 窗格里的所有链接，并在浏览器中打开你选中的链接。
+按 Enter 打开高亮的 URL；按 Tab 可以标记多个一次性打开。传入 `--preview` 可在列表旁显示预览窗格（默认关闭），它会显示 GitHub issue
 和 PR（标题、状态和正文），其他页面则以 markdown 形式显示。
 sesh 会自行提取页面的主要内容；设置 `preview_command` 或安装
 [defuddle](https://github.com/kepano/defuddle) 即可改用它们。
@@ -783,12 +783,12 @@ Sesh 支持以下终端多路复用器：
 - **tmux**（默认）
 - **herdr**（终端界面）
 - **herdr-app**（Herdr 桌面应用）
-- **Rex**（即将推出）
+- **rex**（[Rex](https://www.superlogical.com/rex)）
 
-默认情况下，sesh 根据运行环境选择多路复用器：在 herdr 终端界面的窗格内（设置了 `HERDR_ENV`）驱动 herdr，在 Herdr 桌面应用的终端内（设置了 `HC_TERMINAL_ID`）驱动 herdr-app，在其他地方驱动 tmux，因此同一份配置可同时适用于所有这些环境。如需固定，请在 `sesh.toml` 中设置 `multiplexer`：
+默认情况下，sesh 根据运行环境选择多路复用器：在 herdr 终端界面的窗格内（设置了 `HERDR_ENV`）驱动 herdr，在 Herdr 桌面应用的终端内（设置了 `HC_TERMINAL_ID`）驱动 herdr-app，在未运行 tmux 的 Rex 终端内（设置了 `REX_BLOCK` 且未设置 `TMUX`）驱动 rex，在其他地方驱动 tmux，因此同一份配置可同时适用于所有这些环境。如需固定，请在 `sesh.toml` 中设置 `multiplexer`：
 
 ```toml
-multiplexer = "herdr" # "auto"（默认）、"tmux"、"herdr" 或 "herdr-app"
+multiplexer = "herdr" # "auto"（默认）、"tmux"、"herdr"、"herdr-app" 或 "rex"
 ```
 
 #### 兼容 tmux 的多路复用器 (psmux)
@@ -821,6 +821,104 @@ Sesh 也可以驱动 Herdr 桌面应用（`herdr-app`）。一个 sesh 会话对
 - `sesh list --panes` 和窗格目标（`window/pane`）仅适用于 tmux，tmuxinator 也是如此。
 - 从应用外部连接时，会选中该空间并将窗口置于前台；没有可附加的终端。
 - 如需以弹窗形式打开 `sesh picker`，请在用 `hc run --bg` 启动的终端中运行它，并在 mod 中用覆盖层显示该终端（`openOverlay({ layout: { type: "block", content: { terminal } } })`）；选择器退出时覆盖层会自动关闭。
+
+#### Rex
+
+Sesh 可以驱动 [Rex](https://www.superlogical.com/rex)。一个 sesh 会话对应一个 Rex 会话；列出、连接、预览、启动命令、`sesh last`、`sesh rename` 以及在选择器中关闭会话的用法都完全相同。Sesh 使用 `rex` 命令行工具，它需要在 `PATH` 中。
+
+> [!IMPORTANT]
+> 在 Rex 中使用 sesh 之前，请先在 Rex 设置的“通用”中开启 **Remote Control（远程控制）**。Sesh 通过请求 Rex 应用显示目标会话来切换会话，而未开启远程控制时应用会拒绝该请求。此时 sesh 仍会创建会话，但不会切换过去，并报错：
+>
+> ```
+> Error: Rex.app is not accepting actions. Turn on Remote Control in its Settings under General.
+> ```
+>
+> 如果是从选择器弹窗中连接，这条错误会随弹窗一起消失，看起来就像 Rex 跳回了你原来所在的会话。
+
+在 Rex 上运行时的注意事项：
+
+- `sesh list --panes`、窗格目标（`window/pane`）、`sesh window`、`[[window]]` 配置以及 tmuxinator 仅适用于 tmux。
+- `sesh last` 会回到 Rex 应用在当前会话之前显示的会话。
+
+##### 选择器弹窗与快捷键
+
+要在 Rex 弹窗中打开 `sesh picker`（支持别名、预览和图标）和 `sesh url`，并用 `sesh last` 跳回上一个会话，请在 Rex 的 `init.lua`（`~/.config/rex/init.lua`）中添加以下 action，然后运行 `rex config reload`：
+
+```lua
+local home = os.getenv("HOME")
+local sesh = home .. "/go/bin/sesh"
+local rex_dir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
+
+local function run_sesh(ctx, args)
+  local r = rex.exec({ sesh, unpack(args) }, {
+    env = {
+      HOME = home,
+      PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir,
+      REX_BLOCK = ctx.block_id or "rex",
+    },
+    timeout = 10,
+  })
+  if r == nil or not r.ok then
+    error(r and r.stderr or ("sesh " .. args[1] .. " failed"), 0)
+  end
+  return r.stdout
+end
+
+local function popup(args, bounds)
+  local ok, err = rex.session.new_layer({
+    bounds = bounds,
+    focus = true,
+    layout = rex.layout.block({
+      flavor = "com.superlogical.terminal.shell",
+      options = { command = { sesh, unpack(args) } },
+    }),
+  })
+  if ok == nil then
+    error(err, 0)
+  end
+end
+
+rex.action({
+  name = "sesh_pick",
+  title = "Sesh Picker",
+  category = "Sessions",
+  run = function()
+    popup({ "picker" }, { 0.1, 0.1, 0.8, 0.8 })
+  end,
+})
+
+rex.action({
+  name = "sesh_url",
+  title = "Sesh Open URLs",
+  category = "Sessions",
+  run = function(ctx)
+    if run_sesh(ctx, { "url", "--list" }):match("^%s*$") then
+      error("No URLs in this pane", 0)
+    end
+    popup({ "url" }, { 0.25, 0.1, 0.5, 0.8 })
+  end,
+})
+
+rex.action({
+  name = "sesh_last",
+  title = "Sesh Last Session",
+  category = "Sessions",
+  run = function(ctx)
+    run_sesh(ctx, { "last" })
+  end,
+})
+
+rex.bind("cmd+k", "sesh_pick")
+rex.bind("cmd+l", "sesh_last")
+rex.bind("cmd+o", "sesh_url")
+```
+
+- 将 `sesh` 设置为 `which sesh` 输出的路径。Rex 运行 action 时不会使用你 shell 的 `PATH`，因此请使用完整路径。
+- `sesh_pick` 会在占窗口 80% 的图层中打开选择器。选中会话后会切换过去，弹窗随之关闭。可以照常传入参数，例如 `{ "picker", "--icons" }`。
+- `sesh_url` 会在一个较窄的弹窗中列出弹窗后面那个窗格中的链接。它会先运行 `sesh url --list` 检查，因此没有链接的窗格会显示“No URLs in this pane”提示，而不是闪一下空弹窗。在两处 `url` 调用中都加上 `"--history", "2000"` 即可同时搜索回滚历史。
+- `sesh_last` 和链接检查通过 `rex.exec` 运行，其环境变量几乎为空：`PATH` 必须包含 `rex` 可执行文件所在的目录（即 Rex Server 应用中的 `rex_dir`），`REX_BLOCK` 则告诉 sesh 它代表哪个窗格运行。
+- `bounds` 为 `{ x, y, 宽度, 高度 }`，取值是相对窗口的比例。
+- 切换会话需要开启 **Remote Control（远程控制）**（见上文）。
 
 ### 自定义 frecency 后端（fasd、autojump 等）
 

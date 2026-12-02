@@ -10,6 +10,14 @@ mock:
 test: mock
     go test -cover -race ./... -coverprofile=coverage.out
 
+# Lint with the golangci-lint version CI uses
+lint: mock
+    go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0 run ./...
+
+# Run `just lint` before every commit
+hooks:
+    git config core.hooksPath .githooks
+
 # The packages that carry benchmarks, and the parameters the numbers are only
 # meaningful under: -benchtime=100ms is where these benchmarks hold to +-1%,
 # and -count=6 is what benchstat wants. Both match CI. See CONTRIBUTING.md.

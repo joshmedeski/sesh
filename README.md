@@ -22,7 +22,7 @@
 
 </div>
 
-Sesh is a CLI that helps you create and manage terminal multiplexer sessions quickly and easily using zoxide. It supports [tmux](https://github.com/tmux/tmux), [herdr](https://herdr.dev) (both its terminal UI and its desktop app), and [Rex](https://www.superlogical.com/rex) (coming soon).
+Sesh is a CLI that helps you create and manage terminal multiplexer sessions quickly and easily using zoxide. It supports [tmux](https://github.com/tmux/tmux), [herdr](https://herdr.dev) (both its terminal UI and its desktop app), and [Rex](https://www.superlogical.com/rex).
 
 - **Smart session creation** - automatically names sessions based on git repo, git remote, or directory
 - **Zoxide integration** - jump to your most-used projects instantly
@@ -408,7 +408,7 @@ A terminal multiplexer lets you create and manage multiple terminal sessions. Se
 | [tmux](https://github.com/tmux/tmux) | Supported (default) |
 | [herdr](https://herdr.dev) (terminal UI) | Supported |
 | [Herdr desktop app](https://herdr.dev) | Supported |
-| [Rex](https://www.superlogical.com/rex) | Coming soon |
+| [Rex](https://www.superlogical.com/rex) | Supported |
 
 See [Multiplexers](#multiplexers) to choose one.
 
@@ -713,9 +713,10 @@ reattaches to the enriched session rather than creating a duplicate.
 
 ### Open URLs from the pane
 
-`sesh url` lists every link in the current tmux pane in a picker and opens the
+`sesh url` lists every link in the current tmux or Rex pane in a picker and opens the
 ones you choose in the browser. Enter opens the highlighted URL; tab marks
-several to open at once. The preview pane shows GitHub issues and PRs (title,
+several to open at once. Pass `--preview` to show a preview pane beside the
+list (off by default). It shows GitHub issues and PRs (title,
 state and body) and other pages as markdown. sesh extracts the main content of
 the page itself; set `preview_command` or install
 [defuddle](https://github.com/kepano/defuddle) to use that instead.
@@ -792,12 +793,12 @@ Sesh supports these terminal multiplexers:
 - **tmux** (default)
 - **herdr** (the terminal UI)
 - **herdr-app** (the Herdr desktop app)
-- **Rex** (coming soon)
+- **rex** ([Rex](https://www.superlogical.com/rex))
 
-By default sesh picks the multiplexer from its environment: inside a herdr terminal UI pane (`HERDR_ENV` is set) it drives herdr, inside a Herdr desktop app terminal (`HC_TERMINAL_ID` is set) it drives herdr-app, and everywhere else it drives tmux, so a single config works for all of them. To pin it, set `multiplexer` in your `sesh.toml`:
+By default sesh picks the multiplexer from its environment: inside a herdr terminal UI pane (`HERDR_ENV` is set) it drives herdr, inside a Herdr desktop app terminal (`HC_TERMINAL_ID` is set) it drives herdr-app, inside a Rex terminal that isn't running tmux (`REX_BLOCK` is set and `TMUX` is not) it drives rex, and everywhere else it drives tmux, so a single config works for all of them. To pin it, set `multiplexer` in your `sesh.toml`:
 
 ```toml
-multiplexer = "herdr" # "auto" (default), "tmux", "herdr", or "herdr-app"
+multiplexer = "herdr" # "auto" (default), "tmux", "herdr", "herdr-app", or "rex"
 ```
 
 #### tmux-compatible multiplexers (psmux)
@@ -830,6 +831,104 @@ Notes when running on the desktop app:
 - `sesh list --panes` and pane targets (`window/pane`) are tmux-only, as is tmuxinator.
 - Connecting from outside the app selects the space and raises the window; there is no terminal to attach.
 - To open `sesh picker` as a popup, run it in a terminal started with `hc run --bg` and show that terminal in an overlay from a mod (`openOverlay({ layout: { type: "block", content: { terminal } } })`); the overlay closes when the picker exits.
+
+#### Rex
+
+Sesh can drive [Rex](https://www.superlogical.com/rex). A sesh session becomes a Rex session; listing, connecting, previews, startup commands, `sesh last`, `sesh rename`, and killing from the picker all work the same way. Sesh uses the `rex` CLI, which needs to be on your `PATH`.
+
+> [!IMPORTANT]
+> Turn on **Remote Control** in Rex (Settings → General) before using sesh with Rex. Sesh switches sessions by asking the Rex app to show them, and the app refuses unless Remote Control is on. Without it, sesh still creates the session but stays where you are, and fails with:
+>
+> ```
+> Error: Rex.app is not accepting actions. Turn on Remote Control in its Settings under General.
+> ```
+>
+> From a picker popup this error disappears with the popup, so it looks like Rex jumped back to the session you started in.
+
+Notes when running on Rex:
+
+- `sesh list --panes`, pane targets (`window/pane`), `sesh window`, `[[window]]` configs, and tmuxinator are tmux-only.
+- `sesh last` goes back to the session the Rex app showed before the current one.
+
+##### Picker popup and keybindings
+
+To open `sesh picker` (with your aliases, previews, and icons) and `sesh url` in a Rex popup, and jump back with `sesh last`, add these actions to Rex's `init.lua` (`~/.config/rex/init.lua`) and run `rex config reload`:
+
+```lua
+local home = os.getenv("HOME")
+local sesh = home .. "/go/bin/sesh"
+local rex_dir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
+
+local function run_sesh(ctx, args)
+  local r = rex.exec({ sesh, unpack(args) }, {
+    env = {
+      HOME = home,
+      PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir,
+      REX_BLOCK = ctx.block_id or "rex",
+    },
+    timeout = 10,
+  })
+  if r == nil or not r.ok then
+    error(r and r.stderr or ("sesh " .. args[1] .. " failed"), 0)
+  end
+  return r.stdout
+end
+
+local function popup(args, bounds)
+  local ok, err = rex.session.new_layer({
+    bounds = bounds,
+    focus = true,
+    layout = rex.layout.block({
+      flavor = "com.superlogical.terminal.shell",
+      options = { command = { sesh, unpack(args) } },
+    }),
+  })
+  if ok == nil then
+    error(err, 0)
+  end
+end
+
+rex.action({
+  name = "sesh_pick",
+  title = "Sesh Picker",
+  category = "Sessions",
+  run = function()
+    popup({ "picker" }, { 0.1, 0.1, 0.8, 0.8 })
+  end,
+})
+
+rex.action({
+  name = "sesh_url",
+  title = "Sesh Open URLs",
+  category = "Sessions",
+  run = function(ctx)
+    if run_sesh(ctx, { "url", "--list" }):match("^%s*$") then
+      error("No URLs in this pane", 0)
+    end
+    popup({ "url" }, { 0.25, 0.1, 0.5, 0.8 })
+  end,
+})
+
+rex.action({
+  name = "sesh_last",
+  title = "Sesh Last Session",
+  category = "Sessions",
+  run = function(ctx)
+    run_sesh(ctx, { "last" })
+  end,
+})
+
+rex.bind("cmd+k", "sesh_pick")
+rex.bind("cmd+l", "sesh_last")
+rex.bind("cmd+o", "sesh_url")
+```
+
+- Set `sesh` to the path `which sesh` prints. Rex runs actions without your shell's `PATH`, so use a full path.
+- `sesh_pick` opens the picker in a layer covering 80% of the window. Choosing a session switches to it and the popup closes. Pass flags as usual, e.g. `{ "picker", "--icons" }`.
+- `sesh_url` lists the links in the pane behind the popup, in a narrower popup. It checks `sesh url --list` first, so a pane with no links shows a "No URLs in this pane" toast instead of flashing an empty popup. Add `"--history", "2000"` to both `url` calls to search scrollback too.
+- `sesh_last` and the URL check run through `rex.exec`, which starts with a bare environment: `PATH` has to include the folder holding the `rex` binary (`rex_dir`, inside the Rex Server app), and `REX_BLOCK` tells sesh which pane it is acting for.
+- `bounds` is `{ x, y, width, height }` as fractions of the window.
+- Switching sessions needs **Remote Control** turned on (see above).
 
 ### Custom Frecency Backend (fasd, autojump, etc.)
 

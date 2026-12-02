@@ -3,6 +3,7 @@ package seshcli
 import (
 	"cmp"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -22,8 +23,8 @@ var fetchMarkdown = links.Markdown
 func NewURLCommand(base *BaseDeps) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "url",
-		Short: "Pick URLs from the current tmux pane and open them in the browser",
-		Long: `List every link in the current tmux pane in a picker and open the chosen ones.
+		Short: "Pick URLs from the current pane and open them in the browser",
+		Long: `List every link in the current pane in a picker and open the chosen ones.
 
 Enter opens the highlighted URL; tab marks several to open at once. A bare #1234
 links to an issue in the [[worktree]] repo holding the session or pane, or else the GitHub
@@ -39,7 +40,7 @@ origin of the pane's directory. --history includes that many lines of scrollback
 			if cmd.Flags().Changed("history") {
 				history, _ = cmd.Flags().GetInt("history")
 			}
-			content, err := deps.Tmux.CaptureCurrentPane(history)
+			content, err := deps.Pane.CaptureCurrentPane(history)
 			if err != nil {
 				return fmt.Errorf("couldn't capture the current pane: %w", err)
 			}
@@ -52,21 +53,40 @@ origin of the pane's directory. --history includes that many lines of scrollback
 				}
 				urls = appendUnique(urls, extras)
 			}
-			return pickURLs(deps, urls)
+			if list, _ := cmd.Flags().GetBool("list"); list {
+				return printURLs(cmd.OutOrStdout(), urls)
+			}
+			showPreview, _ := cmd.Flags().GetBool("preview")
+			return pickURLs(deps, urls, showPreview)
 		},
 	}
 
 	cmd.Flags().Int("history", 0, "lines of scrollback to search besides the visible screen")
+	cmd.Flags().Bool("preview", false, "show a preview of the highlighted URL beside the list")
+	cmd.Flags().Bool("list", false, "print the URLs instead of opening the picker")
 
 	return cmd
 }
 
-func pickURLs(deps *Deps, urls []string) error {
+func printURLs(w io.Writer, urls []string) error {
+	for _, url := range urls {
+		if _, err := fmt.Fprintln(w, url); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func pickURLs(deps *Deps, urls []string, showPreview bool) error {
 	if len(urls) == 0 {
 		fmt.Println("no URLs found")
 		return nil
 	}
-	chosen, err := deps.Picker.PickURLs(urls, urlPreview(deps))
+	var preview picker.PreviewFunc
+	if showPreview {
+		preview = urlPreview(deps)
+	}
+	chosen, err := deps.Picker.PickURLs(urls, preview)
 	if err != nil {
 		return err
 	}
@@ -79,12 +99,12 @@ func pickURLs(deps *Deps, urls []string) error {
 }
 
 func issueRepo(deps *Deps) string {
-	if sessionPath, err := deps.Tmux.FocusedSessionPath(); err == nil {
+	if sessionPath, err := deps.Pane.FocusedSessionPath(); err == nil {
 		if repo, ok := deps.Worktree.RepoAt(sessionPath); ok {
 			return repo
 		}
 	}
-	panePath, err := deps.Tmux.CurrentPanePath()
+	panePath, err := deps.Pane.CurrentPanePath()
 	if err != nil {
 		return ""
 	}

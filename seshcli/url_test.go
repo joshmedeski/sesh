@@ -1,11 +1,13 @@
 package seshcli
 
 import (
+	"bytes"
 	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"github.com/joshmedeski/sesh/v2/browser"
 	"github.com/joshmedeski/sesh/v2/execwrap"
@@ -29,13 +31,22 @@ func TestPickURLsOpensEveryChosenURL(t *testing.T) {
 	mockBrowser.On("Open", "https://b.dev").Return(nil)
 
 	deps := &Deps{BaseDeps: BaseDeps{Exec: mockExec}, Picker: mockPicker, Browser: mockBrowser}
-	assert.NoError(t, pickURLs(deps, []string{"https://a.dev", "https://b.dev"}))
+	assert.NoError(t, pickURLs(deps, []string{"https://a.dev", "https://b.dev"}, true))
 	mockBrowser.AssertExpectations(t)
+}
+
+func TestPickURLsHidesThePreviewByDefault(t *testing.T) {
+	mockPicker := new(picker.MockPicker)
+	mockPicker.On("PickURLs", []string{"https://a.dev"}, mock.MatchedBy(func(p picker.PreviewFunc) bool { return p == nil })).
+		Return(nil, nil)
+
+	assert.NoError(t, pickURLs(&Deps{Picker: mockPicker}, []string{"https://a.dev"}, false))
+	mockPicker.AssertExpectations(t)
 }
 
 func TestPickURLsSkipsThePickerWithNoURLs(t *testing.T) {
 	mockPicker := new(picker.MockPicker)
-	assert.NoError(t, pickURLs(&Deps{Picker: mockPicker}, nil))
+	assert.NoError(t, pickURLs(&Deps{Picker: mockPicker}, nil, false))
 	mockPicker.AssertNotCalled(t, "PickURLs", mock.Anything, mock.Anything)
 }
 
@@ -46,7 +57,7 @@ func TestIssueRepo(t *testing.T) {
 		mockTmux.On("FocusedSessionPath").Return("/repo/.wk/12", nil)
 		mockWorktree.On("RepoAt", "/repo/.wk/12").Return("joshmedeski/sesh", true)
 
-		assert.Equal(t, "joshmedeski/sesh", issueRepo(&Deps{Tmux: mockTmux, Worktree: mockWorktree}))
+		assert.Equal(t, "joshmedeski/sesh", issueRepo(&Deps{Pane: mockTmux, Worktree: mockWorktree}))
 	})
 
 	t.Run("uses the pane's worktree repo", func(t *testing.T) {
@@ -57,7 +68,7 @@ func TestIssueRepo(t *testing.T) {
 		mockTmux.On("CurrentPanePath").Return("/repo", nil)
 		mockWorktree.On("RepoAt", "/repo").Return("joshmedeski/sesh", true)
 
-		assert.Equal(t, "joshmedeski/sesh", issueRepo(&Deps{Tmux: mockTmux, Worktree: mockWorktree}))
+		assert.Equal(t, "joshmedeski/sesh", issueRepo(&Deps{Pane: mockTmux, Worktree: mockWorktree}))
 	})
 
 	t.Run("falls back to the pane's GitHub origin", func(t *testing.T) {
@@ -70,7 +81,7 @@ func TestIssueRepo(t *testing.T) {
 		mockWorktree.On("RepoAt", "/code/app").Return("", false)
 		mockGit.On("RemoteUrl", "/code/app", "origin").Return(true, "git@github.com:org/app.git", nil)
 
-		deps := &Deps{BaseDeps: BaseDeps{Git: mockGit}, Tmux: mockTmux, Worktree: mockWorktree}
+		deps := &Deps{BaseDeps: BaseDeps{Git: mockGit}, Pane: mockTmux, Worktree: mockWorktree}
 		assert.Equal(t, "org/app", issueRepo(deps))
 	})
 }
@@ -144,4 +155,10 @@ func TestURLPreview(t *testing.T) {
 
 func TestAppendUnique(t *testing.T) {
 	assert.Equal(t, []string{"a", "b", "c"}, appendUnique([]string{"a", "b"}, []string{"b", "c", "c"}))
+}
+
+func TestPrintURLsOnePerLine(t *testing.T) {
+	var buf bytes.Buffer
+	require.NoError(t, printURLs(&buf, []string{"https://a.dev", "https://b.dev"}))
+	assert.Equal(t, "https://a.dev\nhttps://b.dev\n", buf.String())
 }

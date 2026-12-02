@@ -82,6 +82,13 @@ type PaneLayout interface {
 	ZoomPane(target string) (string, error)
 }
 
+// PaneReader reads the pane sesh was launched from, which backs `sesh url`.
+type PaneReader interface {
+	CaptureCurrentPane(history int) (string, error)
+	CurrentPanePath() (string, error)
+	FocusedSessionPath() (string, error)
+}
+
 // SessionKiller ends a session, which backs ctrl+x in the picker.
 type SessionKiller interface {
 	KillSession(target string) (string, error)

@@ -19,7 +19,7 @@ Sesh is a smart terminal session manager written in Go that helps users create a
 - `connector/` - Handles session connections with type-specific strategies
 - `namer/` - Session naming with strategy pattern (git bare → git → directory fallback)
 - `configurator/` - Configuration management (`sesh.toml` in `$XDG_CONFIG_HOME/sesh`)
-- `mux/` - Multiplexer interface every session operation goes through (`mux.Mux` plus optional `PaneNavigator`/`ClientSwitcher` capabilities); implemented by `tmux/`, `herdr/` (the herdr terminal UI, over its socket) and `herdrapp/` (the Herdr desktop app, via the `herdr-app` and `hc` CLIs)
+- `mux/` - Multiplexer interface every session operation goes through (`mux.Mux` plus optional `PaneNavigator`/`ClientSwitcher` capabilities); implemented by `tmux/`, `herdr/` (the herdr terminal UI, over its socket) `herdrapp/` (the Herdr desktop app, via the `herdr-app` and `hc` CLIs) and `rex/` (Rex, via the `rex` CLI)
 - `tmux/`, `zoxide/`, `tmuxinator/` - External tool integrations
 - `model/` - Shared data structures (Config, SeshSession, ConnectOpts)
 
@@ -45,6 +45,8 @@ just build          # Build to $GOPATH/bin/sesh
 just build v2.0.0   # Build with specific version
 just test           # Run tests with coverage (regenerates mocks first)
 just mock           # Generate mocks only
+just lint           # golangci-lint at the version CI pins
+just hooks          # run `just lint` as a pre-commit hook
 ```
 
 ### Direct commands

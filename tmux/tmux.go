@@ -136,6 +136,7 @@ var (
 	_ mux.Mux            = (*RealTmux)(nil)
 	_ mux.PaneNavigator  = (*RealTmux)(nil)
 	_ mux.ClientSwitcher = (*RealTmux)(nil)
+	_ mux.PaneReader     = (*RealTmux)(nil)
 )
 
 func (t *RealTmux) Name() string { return "tmux" }

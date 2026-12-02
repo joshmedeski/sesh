@@ -421,7 +421,7 @@ func (p *RealPicker) PickURLs(urls []string, preview PreviewFunc) ([]string, err
 		Prompt:          prompt,
 		Placeholder:     defaultURLPlaceholder,
 		Pointer:         cmp.Or(p.config.TUI.Pointer, model.DefaultPointer),
-		Preview:         true,
+		Preview:         preview != nil,
 		PreviewWidth:    previewWidth(p.config.TUI.PreviewWidth),
 		PreviewMinWidth: previewMinWidth(p.config.TUI.PreviewMinWidth),
 		PreviewBorder:   p.config.TUI.PreviewBorder,

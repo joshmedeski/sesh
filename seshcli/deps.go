@@ -39,6 +39,7 @@ import (
 	"github.com/joshmedeski/sesh/v2/picker"
 	"github.com/joshmedeski/sesh/v2/previewer"
 	"github.com/joshmedeski/sesh/v2/replacer"
+	"github.com/joshmedeski/sesh/v2/rex"
 	"github.com/joshmedeski/sesh/v2/runtimewrap"
 	"github.com/joshmedeski/sesh/v2/shell"
 	"github.com/joshmedeski/sesh/v2/startup"
@@ -75,6 +76,7 @@ type Deps struct {
 	Config        model.Config
 	Mux           mux.Mux
 	Tmux          tmux.Tmux
+	Pane          mux.PaneReader
 	Lister        lister.Lister
 	Picker        picker.Picker
 	CachingLister *lister.CachingLister
@@ -231,6 +233,7 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 		Config:        config,
 		Mux:           t,
 		Tmux:          tx,
+		Pane:          paneReader(t, tx),
 		Lister:        usedLister,
 		Picker:        pk,
 		CachingLister: cachedLi,
@@ -262,6 +265,13 @@ func buildDeps(cmd *cobra.Command, base *BaseDeps) (*Deps, error) {
 	return deps, nil
 }
 
+func paneReader(m mux.Mux, fallback mux.PaneReader) mux.PaneReader {
+	if p, ok := m.(mux.PaneReader); ok {
+		return p
+	}
+	return fallback
+}
+
 // selectMux picks the multiplexer backend. "auto" follows the environment:
 // inside a herdr pane sesh drives herdr, everywhere else tmux, so one config
 // works for a user who runs both.
@@ -273,6 +283,8 @@ func selectMux(config model.Config, os oswrap.Os, sh shell.Shell) mux.Mux {
 			choice = herdr.Name
 		} else if os.Getenv("HC_TERMINAL_ID") != "" {
 			choice = herdrapp.Name
+		} else if os.Getenv("TMUX") == "" && os.Getenv("REX_BLOCK") != "" {
+			choice = rex.Name
 		}
 	}
 	switch choice {
@@ -280,6 +292,8 @@ func selectMux(config model.Config, os oswrap.Os, sh shell.Shell) mux.Mux {
 		return herdr.NewHerdr(os, sh, herdr.NewSocketClient(herdr.SocketPath(os)), "")
 	case herdrapp.Name:
 		return herdrapp.NewApp(os, sh)
+	case rex.Name:
+		return rex.New(os, sh)
 	default:
 		return tmux.NewTmux(os, sh, config.TmuxCommand)
 	}
