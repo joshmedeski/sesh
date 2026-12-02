@@ -14,7 +14,7 @@ import (
 const snapshotJSON = `{"sessions":[
   {"id":"session:a","label":"old","cwd":"/old","windows":1,"shown_at":"2026-12-02T15:00:00Z"},
   {"id":"session:b","label":"never","windows":1},
-  {"id":"session:c","label":"current","cwd":"/cur","windows":3,"shown_at":"2026-12-02T16:00:00Z"}
+  {"id":"session:c","label":"current","cwd":"/cur","windows":3,"block_id":"block:base","shown_at":"2026-12-02T16:00:00Z"}
 ]}`
 
 const lsJSON = `{"sessions":[{"session_id":"session:c","label":"current"},{"session_id":"session:a","label":"old"}]}`
@@ -85,4 +85,15 @@ func TestListClientsKeepsOnlyApps(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, []model.TmuxClient{{Name: "client:app"}}, clients)
+}
+
+func TestCapturePaneUsesTiledBlockNotFocusedLayer(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-b", "block:base", "--format", "vt", "--trim").Return("screen", nil)
+
+	out, err := New(oswrap.NewMockOs(t), sh).CapturePane("current:")
+
+	require.NoError(t, err)
+	assert.Equal(t, "screen", out)
 }

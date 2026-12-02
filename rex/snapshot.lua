@@ -1,6 +1,19 @@
 local list, err = rex.call("session.attach_all", { event_scope = "session" })
 if err ~= nil then error(err, 0) end
 
+local function tiled_block(w)
+  local first
+  for _, l in ipairs(w.layers or {}) do
+    if l.kind == "tiled" then
+      for _, b in ipairs(l.blocks or {}) do
+        if b.block_id == w.focused_block_id then return b.block_id end
+        first = first or b.block_id
+      end
+    end
+  end
+  return first or w.focused_block_id
+end
+
 local sessions = {}
 for _, s in ipairs(list.sessions or {}) do
   local item = { id = s.session_id, label = s.label, windows = 0 }
@@ -8,7 +21,7 @@ for _, s in ipairs(list.sessions or {}) do
   if view ~= nil then
     item.windows = #(view.windows or {})
     for _, w in ipairs(view.windows or {}) do
-      if w.window_id == view.active_window_id then item.block_id = w.focused_block_id end
+      if w.window_id == view.active_window_id then item.block_id = tiled_block(w) end
     end
   end
   if item.block_id ~= nil then

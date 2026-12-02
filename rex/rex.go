@@ -52,18 +52,27 @@ type snapshot struct {
 		Label   string     `json:"label"`
 		Cwd     string     `json:"cwd"`
 		Windows int        `json:"windows"`
+		BlockID string     `json:"block_id"`
 		ShownAt *time.Time `json:"shown_at"`
 	} `json:"sessions"`
 }
 
-func (r *Rex) ListSessions() ([]*model.TmuxSession, error) {
+func (r *Rex) snapshot() (snapshot, error) {
+	var snap snapshot
 	out, err := r.run("--autostart=false", "do", "-e", snapshotScript, "--json")
 	if err != nil {
-		return nil, err
+		return snap, err
 	}
-	var snap snapshot
 	if err := json.Unmarshal([]byte(out), &snap); err != nil {
-		return nil, fmt.Errorf("rex: decoding sessions: %w", err)
+		return snap, fmt.Errorf("rex: decoding sessions: %w", err)
+	}
+	return snap, nil
+}
+
+func (r *Rex) ListSessions() ([]*model.TmuxSession, error) {
+	snap, err := r.snapshot()
+	if err != nil {
+		return nil, err
 	}
 	sessions := make([]*model.TmuxSession, 0, len(snap.Sessions))
 	for _, s := range snap.Sessions {
@@ -187,7 +196,17 @@ func (r *Rex) ResolveClient() string {
 }
 
 func (r *Rex) CapturePane(targetSession string) (string, error) {
-	return r.run("--autostart=false", "capture", "-s", sessionName(targetSession), "--format", "vt", "--trim")
+	name := sessionName(targetSession)
+	snap, err := r.snapshot()
+	if err != nil {
+		return "", err
+	}
+	for _, s := range snap.Sessions {
+		if (s.Label == name || s.ID == name) && s.BlockID != "" {
+			return r.run("--autostart=false", "capture", "-b", s.BlockID, "--format", "vt", "--trim")
+		}
+	}
+	return r.run("--autostart=false", "capture", "-s", name, "--format", "vt", "--trim")
 }
 
 func (r *Rex) RenameSession(target string, newName string) (string, error) {
