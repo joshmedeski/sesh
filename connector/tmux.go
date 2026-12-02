@@ -74,7 +74,7 @@ func (c *RealConnector) connectDetached(sessionName string) (string, error) {
 	switcher, ok := c.mux.(mux.ClientSwitcher)
 	if !ok {
 		_, err := c.mux.SwitchClient(sessionName)
-		c.focuser.Activate(c.config.Terminal)
+		_, _ = c.focuser.Activate(c.config.Terminal)
 		if err != nil {
 			return "", fmt.Errorf("failed to switch to session '%s': %w", sessionName, err)
 		}

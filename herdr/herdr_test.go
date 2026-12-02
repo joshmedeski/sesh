@@ -2,6 +2,7 @@ package herdr
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"testing"
 
 	"github.com/joshmedeski/sesh/v2/model"
@@ -280,7 +281,7 @@ func TestSocketPath(t *testing.T) {
 		os.EXPECT().Getenv("HERDR_SOCKET_PATH").Return("")
 		os.EXPECT().UserHomeDir().Return("/Users/dev", nil)
 		os.EXPECT().Getenv("HERDR_SESSION").Return("work")
-		assert.Equal(t, "/Users/dev/.config/herdr/sessions/work/herdr.sock", SocketPath(os))
+		assert.Equal(t, filepath.FromSlash("/Users/dev/.config/herdr/sessions/work/herdr.sock"), SocketPath(os))
 	})
 
 	t.Run("default session", func(t *testing.T) {
@@ -288,6 +289,6 @@ func TestSocketPath(t *testing.T) {
 		os.EXPECT().Getenv("HERDR_SOCKET_PATH").Return("")
 		os.EXPECT().UserHomeDir().Return("/Users/dev", nil)
 		os.EXPECT().Getenv("HERDR_SESSION").Return("")
-		assert.Equal(t, "/Users/dev/.config/herdr/herdr.sock", SocketPath(os))
+		assert.Equal(t, filepath.FromSlash("/Users/dev/.config/herdr/herdr.sock"), SocketPath(os))
 	})
 }

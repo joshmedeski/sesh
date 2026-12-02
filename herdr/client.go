@@ -71,7 +71,7 @@ func (c *SocketClient) Call(method string, params any) (json.RawMessage, error) 
 	if err != nil {
 		return nil, fmt.Errorf("herdr: couldn't reach %s: %w", c.path, err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	_ = conn.SetDeadline(time.Now().Add(c.timeout))
 
 	body, err := json.Marshal(request{ID: "sesh", Method: method, Params: params})
