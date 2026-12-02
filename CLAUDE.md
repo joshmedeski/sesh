@@ -45,6 +45,8 @@ just build          # Build to $GOPATH/bin/sesh
 just build v2.0.0   # Build with specific version
 just test           # Run tests with coverage (regenerates mocks first)
 just mock           # Generate mocks only
+just lint           # golangci-lint at the version CI pins
+just hooks          # run `just lint` as a pre-commit hook
 ```
 
 ### Direct commands
