@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/joshmedeski/sesh/v2/model"
+	"github.com/joshmedeski/sesh/v2/mux"
 	"github.com/joshmedeski/sesh/v2/oswrap"
 	"github.com/joshmedeski/sesh/v2/shell"
 )
@@ -35,6 +36,7 @@ func escapeFormatKeepStyles(s string) string {
 }
 
 type Tmux interface {
+	Name() string
 	ListSessions() ([]*model.TmuxSession, error)
 	ListWindows(targetSession string) ([]*model.TmuxWindow, error)
 	ListAllWindowNames(format string) (map[string][]string, error)
@@ -128,3 +130,12 @@ func (t *RealTmux) CaptureCurrentPane(history int) (string, error) {
 func (t *RealTmux) CurrentPanePath() (string, error) {
 	return t.shell.Cmd(t.bin, "display-message", "-p", "#{pane_current_path}")
 }
+
+// tmux is the reference backend: it satisfies mux.Mux and every capability.
+var (
+	_ mux.Mux            = (*RealTmux)(nil)
+	_ mux.PaneNavigator  = (*RealTmux)(nil)
+	_ mux.ClientSwitcher = (*RealTmux)(nil)
+)
+
+func (t *RealTmux) Name() string { return "tmux" }

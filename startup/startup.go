@@ -7,8 +7,8 @@ import (
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/lister"
 	"github.com/joshmedeski/sesh/v2/model"
+	"github.com/joshmedeski/sesh/v2/mux"
 	"github.com/joshmedeski/sesh/v2/replacer"
-	"github.com/joshmedeski/sesh/v2/tmux"
 )
 
 type Startup interface {
@@ -17,16 +17,16 @@ type Startup interface {
 
 type RealStartup struct {
 	lister   lister.Lister
-	tmux     tmux.Tmux
+	mux      mux.Mux
 	config   model.Config
 	home     home.Home
 	replacer replacer.Replacer
 }
 
 func NewStartup(
-	config model.Config, lister lister.Lister, tmux tmux.Tmux, home home.Home, replacer replacer.Replacer,
+	config model.Config, lister lister.Lister, m mux.Mux, home home.Home, replacer replacer.Replacer,
 ) Startup {
-	return &RealStartup{lister, tmux, config, home, replacer}
+	return &RealStartup{lister, m, config, home, replacer}
 }
 
 func (s *RealStartup) Exec(session model.SeshSession) (string, error) {
@@ -52,14 +52,14 @@ func (s *RealStartup) Exec(session model.SeshSession) (string, error) {
 			return "", err
 		}
 	}
-	_, _ = s.tmux.NextWindowInSession(session.Name)
+	_, _ = s.mux.NextWindowInSession(session.Name)
 
 	var message string
 	for _, strategy := range strategies {
 		if command, err := strategy(s, session); err != nil {
 			return "", fmt.Errorf("failed to determine startup command: %w", err)
 		} else if command != "" {
-			if _, err := s.tmux.SendKeys(session.Name+":", command); err != nil {
+			if _, err := s.mux.SendKeys(session.Name+":", command); err != nil {
 				return "", fmt.Errorf("failed to send startup command: %w", err)
 			}
 			message = fmt.Sprintf("executing startup command: %s", command)
@@ -109,13 +109,13 @@ func (s *RealStartup) createWindow(session model.SeshSession, name string, windo
 		return fmt.Errorf("window %s: couldn't expand home: %w", name, err)
 	}
 
-	target, err := s.tmux.NewWindowInSession(model.TmuxWindowOpts{
+	target, err := s.mux.NewWindowInSession(model.TmuxWindowOpts{
 		Name: window.Name, StartDir: path, TargetSession: session.Name,
 	})
 	if err != nil {
 		return fmt.Errorf("window %s: %w", name, err)
 	}
-	if _, err := s.tmux.SendKeys(target, window.StartupScript); err != nil {
+	if _, err := s.mux.SendKeys(target, window.StartupScript); err != nil {
 		return fmt.Errorf("window %s: %w", name, err)
 	}
 	if err := s.createPanes(target, path, window.WindowPanes, panes); err != nil {
@@ -125,13 +125,20 @@ func (s *RealStartup) createWindow(session model.SeshSession, name string, windo
 }
 
 func (s *RealStartup) createPanes(target string, startDir string, windowPanes model.WindowPanes, panes model.SeshPaneMap) error {
+	if !hasPaneSettings(windowPanes) {
+		return nil
+	}
+	layout, ok := s.mux.(mux.PaneLayout)
+	if !ok {
+		return fmt.Errorf("panes are not supported on %s", s.mux.Name())
+	}
 	var focusID, zoomID, prevID string
 	for _, paneName := range windowPanes.Panes {
 		pane, ok := panes[lister.ConfigKey(paneName)]
 		if !ok {
 			return fmt.Errorf("pane %s is not defined in config", paneName)
 		}
-		paneID, err := s.tmux.NewPaneInWindow(model.TmuxPaneOpts{
+		paneID, err := layout.NewPaneInWindow(model.TmuxPaneOpts{
 			TargetWindow: target,
 			TargetPane:   prevID,
 			StartDir:     startDir,
@@ -140,7 +147,7 @@ func (s *RealStartup) createPanes(target string, startDir string, windowPanes mo
 			return fmt.Errorf("pane %s: %w", paneName, err)
 		}
 		if pane.StartupCommand != "" {
-			if _, err := s.tmux.SendKeys(paneID, pane.StartupCommand); err != nil {
+			if _, err := s.mux.SendKeys(paneID, pane.StartupCommand); err != nil {
 				return fmt.Errorf("pane %s: run startup command: %w", paneName, err)
 			}
 		}
@@ -153,12 +160,12 @@ func (s *RealStartup) createPanes(target string, startDir string, windowPanes mo
 		}
 	}
 	if windowPanes.Layout != "" {
-		if _, err := s.tmux.SelectLayout(target, windowPanes.Layout); err != nil {
+		if _, err := layout.SelectLayout(target, windowPanes.Layout); err != nil {
 			return fmt.Errorf("apply layout %s: %w", windowPanes.Layout, err)
 		}
 	}
 	if focusID != "" {
-		if _, err := s.tmux.SelectPaneByID(focusID); err != nil {
+		if _, err := layout.SelectPaneByID(focusID); err != nil {
 			return fmt.Errorf("focus pane: %w", err)
 		}
 	}
@@ -167,7 +174,7 @@ func (s *RealStartup) createPanes(target string, startDir string, windowPanes mo
 		zoomTarget = cmp.Or(focusID, target)
 	}
 	if zoomTarget != "" {
-		if _, err := s.tmux.ZoomPane(zoomTarget); err != nil {
+		if _, err := layout.ZoomPane(zoomTarget); err != nil {
 			return fmt.Errorf("zoom pane: %w", err)
 		}
 	}

@@ -22,6 +22,8 @@ import (
 	"github.com/joshmedeski/sesh/v2/git"
 	"github.com/joshmedeski/sesh/v2/github"
 	"github.com/joshmedeski/sesh/v2/gitlab"
+	"github.com/joshmedeski/sesh/v2/herdr"
+	"github.com/joshmedeski/sesh/v2/herdrapp"
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/icon"
 	"github.com/joshmedeski/sesh/v2/jj"
@@ -30,6 +32,7 @@ import (
 	"github.com/joshmedeski/sesh/v2/ls"
 	"github.com/joshmedeski/sesh/v2/mkdirer"
 	"github.com/joshmedeski/sesh/v2/model"
+	"github.com/joshmedeski/sesh/v2/mux"
 	"github.com/joshmedeski/sesh/v2/namer"
 	"github.com/joshmedeski/sesh/v2/oswrap"
 	"github.com/joshmedeski/sesh/v2/pathwrap"
@@ -70,6 +73,7 @@ type BaseDeps struct {
 type Deps struct {
 	BaseDeps
 	Config        model.Config
+	Mux           mux.Mux
 	Tmux          tmux.Tmux
 	Lister        lister.Lister
 	Picker        picker.Picker
@@ -139,10 +143,18 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 	// is constructed here rather than in the config-free NewBaseDeps.
 	b.Zoxide = zoxide.NewZoxide(b.Shell, config.Frecency)
 
-	t := tmux.NewTmux(b.Os, b.Shell, config.TmuxCommand)
+	t := selectMux(config, b.Os, b.Shell)
+	tx, isTmux := t.(tmux.Tmux)
+	if !isTmux {
+		tx = tmux.NewTmux(b.Os, b.Shell, config.TmuxCommand)
+	}
+	ti := b.Tmuxinator
+	if !isTmux {
+		ti = tmuxinator.NewDisabled()
+	}
 
 	l := ls.NewLs(config, b.Shell)
-	ic := icon.NewIcon(config)
+	ic := icon.NewIcon(config, t.Name())
 	fm := formatter.NewFormatter(ic)
 	issueCache := cache.NewNamespace[forge.Issue](
 		worktree.IssueCacheName, worktree.IssueCacheVersion, worktree.IssueCacheTTL,
@@ -185,7 +197,7 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 			return b.Github, nil
 		},
 	)
-	li := lister.NewLister(config, b.Home, t, b.Zoxide, b.Tmuxinator, fm, fr, issueCache)
+	li := lister.NewLister(config, b.Home, t, b.Zoxide, ti, fm, fr, issueCache)
 
 	var usedLister lister.Lister = li
 	var cachedLi *lister.CachingLister
@@ -197,7 +209,7 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 
 	s := startup.NewStartup(config, usedLister, t, b.Home, b.Replacer)
 	n := namer.NewNamer(b.Path, b.Git, b.Jj, b.Home, config)
-	c := connector.NewConnector(config, b.Dir, b.Home, usedLister, n, s, t, b.Zoxide, b.Tmuxinator, b.Focuser)
+	c := connector.NewConnector(config, b.Dir, b.Home, usedLister, n, s, t, b.Zoxide, ti, b.Focuser)
 	p := previewer.NewPreviewer(usedLister, t, ic, b.Dir, b.Home, l, config, b.Shell)
 	cl := cloner.NewCloner(c, b.Git, b.Jj)
 	br := browser.NewBrowser(b.Runtime, b.Shell, config.Browser)
@@ -217,7 +229,8 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 	return &Deps{
 		BaseDeps:      *b,
 		Config:        config,
-		Tmux:          t,
+		Mux:           t,
+		Tmux:          tx,
 		Lister:        usedLister,
 		Picker:        pk,
 		CachingLister: cachedLi,
@@ -247,4 +260,27 @@ func buildDeps(cmd *cobra.Command, base *BaseDeps) (*Deps, error) {
 		return nil, err
 	}
 	return deps, nil
+}
+
+// selectMux picks the multiplexer backend. "auto" follows the environment:
+// inside a herdr pane sesh drives herdr, everywhere else tmux, so one config
+// works for a user who runs both.
+func selectMux(config model.Config, os oswrap.Os, sh shell.Shell) mux.Mux {
+	choice := config.Multiplexer
+	if choice == "" || choice == "auto" {
+		choice = "tmux"
+		if os.Getenv("HERDR_ENV") != "" || os.Getenv("HERDR_WORKSPACE_ID") != "" {
+			choice = herdr.Name
+		} else if os.Getenv("HC_TERMINAL_ID") != "" {
+			choice = herdrapp.Name
+		}
+	}
+	switch choice {
+	case herdr.Name:
+		return herdr.NewHerdr(os, sh, herdr.NewSocketClient(herdr.SocketPath(os)), "")
+	case herdrapp.Name:
+		return herdrapp.NewApp(os, sh)
+	default:
+		return tmux.NewTmux(os, sh, config.TmuxCommand)
+	}
 }

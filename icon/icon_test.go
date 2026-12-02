@@ -63,7 +63,7 @@ func TestSourceGlyphs_Errors(t *testing.T) {
 }
 
 func TestAddIcon_ConfiguredColor(t *testing.T) {
-	ic := NewIcon(model.Config{Icons: map[string]model.SourceIcon{"tmux": {Icon: "T", Color: "red"}}})
+	ic := NewIcon(model.Config{Icons: map[string]model.SourceIcon{"tmux": {Icon: "T", Color: "red"}}}, "")
 	session := model.SeshSession{Src: "tmux", Name: "dotfiles"}
 
 	assert.Equal(t, "\033[31mT\033[39m dotfiles", ic.AddIcon(session))
@@ -71,7 +71,7 @@ func TestAddIcon_ConfiguredColor(t *testing.T) {
 }
 
 func TestRemoveIcon(t *testing.T) {
-	ic := NewIcon(model.Config{Icons: map[string]model.SourceIcon{"zoxide": {Icon: "📁"}}})
+	ic := NewIcon(model.Config{Icons: map[string]model.SourceIcon{"zoxide": {Icon: "📁"}}}, "")
 
 	assert.Equal(t, "dotfiles", ic.RemoveIcon("📁 dotfiles"))
 	assert.Equal(t, "dotfiles", ic.RemoveIcon("\uebc8 dotfiles"))
@@ -81,4 +81,37 @@ func TestRemoveIcon(t *testing.T) {
 func TestColumnWidth_SourceIcons(t *testing.T) {
 	assert.Equal(t, 1, ColumnWidth(model.Config{}))
 	assert.Equal(t, 2, ColumnWidth(model.Config{Icons: map[string]model.SourceIcon{"zoxide": {Icon: "📁"}}}))
+}
+
+func TestAddIconNoColor(t *testing.T) {
+	live := model.SeshSession{Src: "tmux", Name: "sesh"}
+
+	t.Run("tmux sessions get the tmux glyph", func(t *testing.T) {
+		i := NewIcon(model.Config{}, "tmux")
+		assert.Equal(t, defaultGlyphs["tmux"].Icon+" sesh", i.AddIconNoColor(live))
+	})
+
+	t.Run("live sessions on herdr get the herdr glyph", func(t *testing.T) {
+		i := NewIcon(model.Config{}, "herdr")
+		assert.Equal(t, defaultGlyphs["herdr"].Icon+" sesh", i.AddIconNoColor(live))
+	})
+
+	t.Run("other sources are unaffected by the backend", func(t *testing.T) {
+		i := NewIcon(model.Config{}, "herdr")
+		z := model.SeshSession{Src: "zoxide", Name: "dir"}
+		assert.Equal(t, defaultGlyphs["zoxide"].Icon+" dir", i.AddIconNoColor(z))
+	})
+
+	t.Run("unknown source has no icon", func(t *testing.T) {
+		i := NewIcon(model.Config{}, "tmux")
+		assert.Equal(t, "x", i.AddIconNoColor(model.SeshSession{Src: "nope", Name: "x"}))
+	})
+}
+
+func TestRemoveIcon_AllSources(t *testing.T) {
+	i := NewIcon(model.Config{}, "herdr")
+	for _, g := range defaultGlyphs {
+		assert.Equal(t, "my session", i.RemoveIcon(g.Icon+" my session"))
+	}
+	assert.Equal(t, "plain", i.RemoveIcon("plain"))
 }

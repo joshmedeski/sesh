@@ -19,8 +19,8 @@ import (
 	"github.com/joshmedeski/sesh/v2/icon"
 	"github.com/joshmedeski/sesh/v2/lister"
 	"github.com/joshmedeski/sesh/v2/model"
+	"github.com/joshmedeski/sesh/v2/mux"
 	"github.com/joshmedeski/sesh/v2/previewer"
-	"github.com/joshmedeski/sesh/v2/tmux"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 )
 
@@ -76,9 +76,9 @@ type RealPicker struct {
 	// zoxide is the frecency backend, reached only to remove an entry the user
 	// confirmed removing from the picker.
 	zoxide zoxide.Zoxide
-	// tmux is reached only to kill a live session the user confirmed killing
+	// mux is reached only to kill a live session the user confirmed killing
 	// from the picker.
-	tmux tmux.Tmux
+	mux mux.Mux
 	// forges provides methods for determining forge drivers for repositories.
 	forges forge.Resolver
 	// refreshCache refetches the cached sources into the cache after a frecency
@@ -94,14 +94,14 @@ type RealPicker struct {
 // forgotten until the entry aged out on its own.
 type CacheRefreshFunc func()
 
-func NewPicker(config model.Config, previewer previewer.Previewer, home home.Home, wildcards lister.WildcardFinder, zoxide zoxide.Zoxide, tmux tmux.Tmux, forges forge.Resolver, refreshCache CacheRefreshFunc, issues *cache.Namespace[forge.Issue]) Picker {
+func NewPicker(config model.Config, previewer previewer.Previewer, home home.Home, wildcards lister.WildcardFinder, zoxide zoxide.Zoxide, m mux.Mux, forges forge.Resolver, refreshCache CacheRefreshFunc, issues *cache.Namespace[forge.Issue]) Picker {
 	return &RealPicker{
 		config:       config,
 		previewer:    previewer,
 		home:         home,
 		wildcards:    wildcards,
 		zoxide:       zoxide,
-		tmux:         tmux,
+		mux:          m,
 		forges:       forges,
 		refreshCache: refreshCache,
 		issues:       issues,
@@ -125,7 +125,11 @@ func (p *RealPicker) removeEntry(path string) error {
 // killSession ends a live tmux session. The cache does not hold tmux sessions,
 // so there is nothing to refresh behind it.
 func (p *RealPicker) killSession(name string) error {
-	_, err := p.tmux.KillSession(name)
+	killer, ok := p.mux.(mux.SessionKiller)
+	if !ok {
+		return fmt.Errorf("killing sessions is not supported on %s", p.mux.Name())
+	}
+	_, err := killer.KillSession(name)
 	return err
 }
 
@@ -280,7 +284,7 @@ func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, erro
 		removeFunc = p.removeEntry
 	}
 	var killFunc KillFunc
-	if p.tmux != nil {
+	if _, ok := p.mux.(mux.SessionKiller); ok {
 		killFunc = p.killSession
 	}
 

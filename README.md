@@ -2,7 +2,7 @@
   <img src="sesh-hero.jpg" alt="Hands typing on a keyboard with green lightning arcing from each fingertip into the keys" />
 </p>
 
-<h1 align="center">Sesh, the smart tmux session manager</h1>
+<h1 align="center">Sesh, the smart multiplexer session manager</h1>
 
 <p align="center">
   <a href="https://github.com/joshmedeski/sesh/actions/workflows/test.yml">
@@ -22,7 +22,7 @@
 
 </div>
 
-Sesh is a CLI that helps you create and manage tmux sessions quickly and easily using zoxide.
+Sesh is a CLI that helps you create and manage terminal multiplexer sessions quickly and easily using zoxide. It supports [tmux](https://github.com/tmux/tmux), [herdr](https://herdr.dev) (both its terminal UI and its desktop app), and [Rex](https://www.superlogical.com/rex) (coming soon).
 
 - **Smart session creation** - automatically names sessions based on git repo, git remote, or directory
 - **Zoxide integration** - jump to your most-used projects instantly
@@ -78,7 +78,7 @@ Sesh is a CLI that helps you create and manage tmux sessions quickly and easily 
   <tr>
     <td width="50%">
       <a href="https://youtu.be/-yX3GjZfb5Y?si=iFG8qNro1hmZjJFY" target="_blank">
-        <img src="./smart-tmux-sessions-with-sesh.jpeg" alt="Smart tmux sessions with sesh">
+        <img src="./smart-tmux-sessions-with-sesh.jpeg" alt="Smart terminal sessions with sesh">
       <p><strong>Intro from Josh Medeski (sesh's creator)</strong></p>
       </a>
     </td>
@@ -399,9 +399,18 @@ The skill lives at [`skills/sesh/SKILL.md`](skills/sesh/SKILL.md) and is version
 
 ### How to use
 
-### tmux for sessions
+### A multiplexer for sessions
 
-[tmux](https://github.com/tmux/tmux) is a powerful terminal multiplexer that allows you to create and manage multiple terminal sessions. Sesh is designed to make managing tmux sessions easier.
+A terminal multiplexer lets you create and manage multiple terminal sessions. Sesh is designed to make managing those sessions easier, whichever multiplexer you use:
+
+| Multiplexer | Status |
+| --- | --- |
+| [tmux](https://github.com/tmux/tmux) | Supported (default) |
+| [herdr](https://herdr.dev) (terminal UI) | Supported |
+| [Herdr desktop app](https://herdr.dev) | Supported |
+| [Rex](https://www.superlogical.com/rex) | Coming soon |
+
+See [Multiplexers](#multiplexers) to choose one.
 
 ### zoxide for directories
 
@@ -409,7 +418,7 @@ The skill lives at [`skills/sesh/SKILL.md`](skills/sesh/SKILL.md) and is version
 
 ### Basic usage
 
-Once tmux and zoxide are setup, `sesh list` will list all your tmux sessions and zoxide results, and `sesh connect {session}` will connect to a session (automatically creating it if it doesn't exist yet). It is best used by integrating it into your shell and tmux.
+Once your multiplexer and zoxide are set up, `sesh list` will list all your sessions and zoxide results, and `sesh connect {session}` will connect to a session (automatically creating it if it doesn't exist yet). It is best used by integrating it into your shell and multiplexer. The examples below use tmux.
 
 #### fzf
 
@@ -776,15 +785,51 @@ sesh --config /path/to/custom/sesh.toml connect my-session
 
 The flag works with any subcommand. When specified, the file must exist or sesh will return an error. Without the flag, sesh uses the default config path.
 
-### Custom Multiplexer (psmux)
+### Multiplexers
 
-Sesh uses `tmux` as the default terminal multiplexer, but you can configure it to use any tmux-compatible multiplexer like [psmux](https://github.com/psmux/psmux) by setting `tmux_command` in your `sesh.toml`:
+Sesh supports these terminal multiplexers:
+
+- **tmux** (default)
+- **herdr** (the terminal UI)
+- **herdr-app** (the Herdr desktop app)
+- **Rex** (coming soon)
+
+By default sesh picks the multiplexer from its environment: inside a herdr terminal UI pane (`HERDR_ENV` is set) it drives herdr, inside a Herdr desktop app terminal (`HC_TERMINAL_ID` is set) it drives herdr-app, and everywhere else it drives tmux, so a single config works for all of them. To pin it, set `multiplexer` in your `sesh.toml`:
+
+```toml
+multiplexer = "herdr" # "auto" (default), "tmux", "herdr", or "herdr-app"
+```
+
+#### tmux-compatible multiplexers (psmux)
+
+On the tmux backend you can configure sesh to use any tmux-compatible multiplexer like [psmux](https://github.com/psmux/psmux) by setting `tmux_command` in your `sesh.toml`:
 
 ```toml
 tmux_command = "psmux"
 ```
 
 This replaces the `tmux` binary in all commands sesh runs (session creation, switching, attaching, etc.). The configured multiplexer must support tmux's CLI interface.
+
+#### Herdr (terminal UI)
+
+Sesh can drive the [herdr](https://herdr.dev) terminal UI. A sesh session becomes a herdr workspace and a sesh window becomes a tab; listing, connecting, previews, startup commands, `sesh window`, and `sesh rename` all work the same way. Sesh talks to herdr over its socket API, so it needs a running herdr server (herdr 0.8.2 or newer).
+
+Notes when running on herdr:
+
+- Herdr workspace labels don't have to be unique. Sesh connects to the first workspace whose label matches, and accepts a workspace ID (for example `wJ`) anywhere it accepts a session name.
+- `sesh list --panes` and pane targets (`window/pane`) are tmux-only, as is tmuxinator.
+- Attaching from outside herdr focuses the workspace and then launches the `herdr` client (`HERDR_BIN_PATH` if set, otherwise `herdr` on your `PATH`).
+
+#### Herdr desktop app
+
+Sesh can also drive the Herdr desktop app (`herdr-app`). A sesh session becomes a space and a sesh window becomes a tab; listing, connecting, previews, startup commands, `sesh window`, and `sesh rename` work the same way. Sesh uses the app's CLIs rather than a socket: `herdr-app ls` and `herdr-app do` for spaces and tabs, and herdr-core's `hc send` and `hc read` for typing into and previewing terminals. Both need to be on your `PATH`, and the app window must be open.
+
+Notes when running on the desktop app:
+
+- Space names don't have to be unique. Sesh connects to the first space whose name matches, and accepts a space ID anywhere it accepts a session name.
+- `sesh list --panes` and pane targets (`window/pane`) are tmux-only, as is tmuxinator.
+- Connecting from outside the app selects the space and raises the window; there is no terminal to attach.
+- To open `sesh picker` as a popup, run it in a terminal started with `hc run --bg` and show that terminal in an overlay from a mod (`openOverlay({ layout: { type: "block", content: { terminal } } })`); the overlay closes when the picker exits.
 
 ### Custom Frecency Backend (fasd, autojump, etc.)
 
@@ -1696,7 +1741,7 @@ The first step is to build a CLI that can interact with tmux and be a drop-in re
 
 ## Alternatives
 
-If you use a terminal or multiplexer other than tmux, these projects bring the sesh workflow to it.
+These community projects bring the sesh workflow to other terminals and multiplexers.
 
 ### Herdr
 

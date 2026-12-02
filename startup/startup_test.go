@@ -37,7 +37,7 @@ func TestExecTargetsSessionForWindowScriptsAndStartupCommand(t *testing.T) {
 
 	s := &RealStartup{
 		lister:   mLister,
-		tmux:     mTmux,
+		mux:      mTmux,
 		config:   model.Config{WindowConfigs: []model.WindowConfig{{Name: "myapp-logs", StartupScript: "echo ready"}}, DefaultSessionConfig: model.DefaultSessionConfig{StartupCommand: "nvim"}},
 		home:     mHome,
 		replacer: mReplacer,
@@ -76,7 +76,7 @@ func TestExecCreatesConfiguredPanesWithWindowLayout(t *testing.T) {
 
 	s := &RealStartup{
 		lister: mLister,
-		tmux:   mTmux,
+		mux:    mTmux,
 		config: model.Config{
 			WindowConfigs: []model.WindowConfig{{Name: "dev", StartupScript: "nvim", WindowPanes: model.WindowPanes{Panes: []string{"docker"}, Layout: "main-vertical"}}},
 			PaneConfigs:   []model.PaneConfig{{Name: "docker", StartupCommand: "lazydocker"}},
@@ -97,7 +97,7 @@ func TestCreatePanesStopsAtUndefinedPane(t *testing.T) {
 	}
 	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
 
-	s := &RealStartup{tmux: mTmux}
+	s := &RealStartup{mux: mTmux}
 	err := s.createPanes("myapp:dev", "", windowPanes, panes)
 	assert.EqualError(t, err, "pane missing is not defined in config")
 	mTmux.AssertNotCalled(t, "SelectPaneByID", mock.Anything)
@@ -112,7 +112,7 @@ func TestCreatePanesStopsWhenSplitFails(t *testing.T) {
 	}
 	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("", errors.New("split failed")).Once()
 
-	s := &RealStartup{tmux: mTmux}
+	s := &RealStartup{mux: mTmux}
 	err := s.createPanes("myapp:dev", "", windowPanes, panes)
 	assert.EqualError(t, err, "pane logs: split failed")
 }
@@ -124,7 +124,7 @@ func TestCreatePanesReportsFocusFailure(t *testing.T) {
 	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
 	mTmux.EXPECT().SelectPaneByID("%1").Return("", errors.New("no pane")).Once()
 
-	s := &RealStartup{tmux: mTmux}
+	s := &RealStartup{mux: mTmux}
 	err := s.createPanes("myapp:dev", "", windowPanes, panes)
 	assert.EqualError(t, err, "focus pane: no pane")
 	mTmux.AssertNotCalled(t, "ZoomPane", mock.Anything)
@@ -137,7 +137,7 @@ func TestCreatePanesReportsZoomFailure(t *testing.T) {
 	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
 	mTmux.EXPECT().ZoomPane("%1").Return("", errors.New("cannot zoom")).Once()
 
-	s := &RealStartup{tmux: mTmux}
+	s := &RealStartup{mux: mTmux}
 	err := s.createPanes("myapp:dev", "", windowPanes, panes)
 	assert.EqualError(t, err, "zoom pane: cannot zoom")
 }
@@ -145,7 +145,7 @@ func TestCreatePanesReportsZoomFailure(t *testing.T) {
 func TestExecStopsAtUndefinedWindow(t *testing.T) {
 	mTmux := tmux.NewMockTmux(t)
 	s := &RealStartup{
-		tmux:   mTmux,
+		mux:    mTmux,
 		config: model.Config{WindowConfigs: []model.WindowConfig{{Name: "logs"}}},
 	}
 
@@ -170,7 +170,7 @@ func TestExecPrefixesPaneErrorsWithWindow(t *testing.T) {
 	mTmux.EXPECT().SendKeys("myapp:1", "").Return("", nil)
 
 	s := &RealStartup{
-		tmux: mTmux, home: mHome,
+		mux: mTmux, home: mHome,
 		config: model.Config{WindowConfigs: []model.WindowConfig{{Name: "dev", WindowPanes: model.WindowPanes{Panes: []string{"foo"}}}}},
 	}
 
@@ -190,7 +190,7 @@ func TestExecReportsStartupCommandFailure(t *testing.T) {
 	mTmux.EXPECT().SendKeys("myapp:", "nvim").Return("", errors.New("no server"))
 
 	s := &RealStartup{
-		lister: mLister, tmux: mTmux, replacer: mReplacer,
+		lister: mLister, mux: mTmux, replacer: mReplacer,
 		config: model.Config{DefaultSessionConfig: model.DefaultSessionConfig{StartupCommand: "nvim"}},
 	}
 
@@ -227,7 +227,7 @@ func TestCreatePanesSelectsFirstFocusedPane(t *testing.T) {
 	mTmux.EXPECT().SelectLayout(target, "tiled").Return("", nil).Once()
 	mTmux.EXPECT().SelectPaneByID("%2").Return("", nil).Once()
 
-	s := &RealStartup{tmux: mTmux}
+	s := &RealStartup{mux: mTmux}
 	err := s.createPanes(target, "/repo/myapp", windowPanes, panes)
 	assert.NoError(t, err)
 }
@@ -249,7 +249,7 @@ func TestCreatePanesAppliesCustomLayoutAfterAllPanes(t *testing.T) {
 	mTmux.EXPECT().SelectLayout(target, layout).
 		Run(func(string, string) { calls = append(calls, "layout") }).Return("", nil).Once()
 
-	s := &RealStartup{tmux: mTmux}
+	s := &RealStartup{mux: mTmux}
 	err := s.createPanes(target, "", windowPanes, panes)
 	assert.NoError(t, err)
 	assert.Equal(t, []string{"split", "split", "layout"}, calls)
@@ -262,7 +262,7 @@ func TestCreatePanesReportsLayoutFailure(t *testing.T) {
 	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
 	mTmux.EXPECT().SelectLayout("myapp:dev", "bogus").Return("", errors.New("invalid layout")).Once()
 
-	s := &RealStartup{tmux: mTmux}
+	s := &RealStartup{mux: mTmux}
 	err := s.createPanes("myapp:dev", "", windowPanes, panes)
 	assert.EqualError(t, err, "apply layout bogus: invalid layout")
 	mTmux.AssertNotCalled(t, "SelectPaneByID", mock.Anything)
@@ -279,7 +279,7 @@ func TestCreatePanesReportsPaneCommandFailure(t *testing.T) {
 	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
 	mTmux.EXPECT().SendKeys("%1", "tail -f log").Return("", errors.New("no pane")).Once()
 
-	s := &RealStartup{tmux: mTmux}
+	s := &RealStartup{mux: mTmux}
 	err := s.createPanes("myapp:dev", "", windowPanes, panes)
 	assert.EqualError(t, err, "pane logs: run startup command: no pane")
 }
@@ -290,7 +290,7 @@ func TestCreatePanesWithoutFocusKeepsMainPane(t *testing.T) {
 	panes := model.SeshPaneMap{lister.ConfigKey("logs"): {Name: "logs"}}
 	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
 
-	s := &RealStartup{tmux: mTmux}
+	s := &RealStartup{mux: mTmux}
 	err := s.createPanes("myapp:dev", "", windowPanes, panes)
 	assert.NoError(t, err)
 	mTmux.AssertNotCalled(t, "SelectPaneByID", "%1")
@@ -304,7 +304,7 @@ func TestCreatePanesZoomsFocusedPane(t *testing.T) {
 	mTmux.EXPECT().SelectPaneByID("%1").Return("", nil).Once()
 	mTmux.EXPECT().ZoomPane("%1").Return("", nil).Once()
 
-	s := &RealStartup{tmux: mTmux}
+	s := &RealStartup{mux: mTmux}
 	err := s.createPanes("myapp:dev", "", windowPanes, panes)
 	assert.NoError(t, err)
 }
@@ -321,7 +321,7 @@ func TestCreatePanesZoomedPaneWinsOverFocus(t *testing.T) {
 	mTmux.EXPECT().SelectPaneByID("%1").Return("", nil).Once()
 	mTmux.EXPECT().ZoomPane("%2").Return("", nil).Once()
 
-	s := &RealStartup{tmux: mTmux}
+	s := &RealStartup{mux: mTmux}
 	err := s.createPanes("myapp:dev", "", windowPanes, panes)
 	assert.NoError(t, err)
 }
@@ -333,7 +333,7 @@ func TestCreatePanesZoomsMainPaneWithoutFocus(t *testing.T) {
 	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
 	mTmux.EXPECT().ZoomPane("myapp:dev").Return("", nil).Once()
 
-	s := &RealStartup{tmux: mTmux}
+	s := &RealStartup{mux: mTmux}
 	err := s.createPanes("myapp:dev", "", windowPanes, panes)
 	assert.NoError(t, err)
 }
@@ -359,7 +359,7 @@ func TestExecCreatesFirstWindowPanesAfterStartupCommand(t *testing.T) {
 	mTmux.EXPECT().SelectLayout("myapp:^", "tiled").Return("", nil)
 
 	s := &RealStartup{
-		lister: mLister, tmux: mTmux, home: mHome, replacer: mReplacer,
+		lister: mLister, mux: mTmux, home: mHome, replacer: mReplacer,
 		config: model.Config{
 			SessionConfigs: []model.SessionConfig{{
 				Name:                 "myapp",
@@ -417,7 +417,7 @@ func TestExecFirstWindowPanePrecedence(t *testing.T) {
 			}
 
 			s := &RealStartup{
-				lister: mLister, tmux: mTmux, home: mHome,
+				lister: mLister, mux: mTmux, home: mHome,
 				config: model.Config{
 					SessionConfigs:       tt.sessions,
 					DefaultSessionConfig: defaultCfg,
@@ -441,7 +441,7 @@ func TestExecFirstWindowUndefinedPane(t *testing.T) {
 	mHome.EXPECT().ExpandPath("/repo/myapp").Return("/repo/myapp", nil)
 
 	s := &RealStartup{
-		lister: mLister, tmux: mTmux, home: mHome,
+		lister: mLister, mux: mTmux, home: mHome,
 		config: model.Config{DefaultSessionConfig: model.DefaultSessionConfig{WindowPanes: model.WindowPanes{Panes: []string{"x"}}}},
 	}
 
@@ -457,7 +457,7 @@ func TestExecWithoutFirstWindowPanesCreatesNoPanes(t *testing.T) {
 	mLister.EXPECT().FindConfigWildcard("/repo/myapp").Return(model.WildcardConfig{}, false)
 	mTmux.EXPECT().NextWindowInSession("myapp").Return("", nil)
 
-	s := &RealStartup{lister: mLister, tmux: mTmux}
+	s := &RealStartup{lister: mLister, mux: mTmux}
 
 	message, err := s.Exec(model.SeshSession{Name: "myapp", Path: "/repo/myapp"})
 
@@ -477,7 +477,7 @@ func TestExecAppliesFirstWindowLayoutWithoutPanes(t *testing.T) {
 	mTmux.EXPECT().SelectLayout("myapp:^", "bogus").Return("", errors.New("invalid layout")).Once()
 
 	s := &RealStartup{
-		lister: mLister, tmux: mTmux, home: mHome,
+		lister: mLister, mux: mTmux, home: mHome,
 		config: model.Config{
 			SessionConfigs: []model.SessionConfig{{
 				Name:                 "myapp",
@@ -501,7 +501,7 @@ func TestExecDisableStartupCommandSkipsDefaultPanes(t *testing.T) {
 	mTmux.EXPECT().NextWindowInSession("myapp").Return("", nil)
 
 	s := &RealStartup{
-		lister: mLister, tmux: mTmux,
+		lister: mLister, mux: mTmux,
 		config: model.Config{
 			DefaultSessionConfig: model.DefaultSessionConfig{
 				StartupCommand: "nvim",
@@ -530,7 +530,7 @@ func TestExecDisableStartupCommandKeepsOwnPanes(t *testing.T) {
 	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:^", StartDir: "/repo/myapp"}).Return("%1", nil).Once()
 
 	s := &RealStartup{
-		lister: mLister, tmux: mTmux, home: mHome,
+		lister: mLister, mux: mTmux, home: mHome,
 		config: model.Config{
 			SessionConfigs: []model.SessionConfig{{
 				Name:                 "myapp",

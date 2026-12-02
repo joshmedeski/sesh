@@ -27,5 +27,5 @@ func connectToTmuxinator(c *RealConnector, connection model.Connection, opts mod
 	if opts.Background {
 		return connection.Session.Name, nil
 	}
-	return c.tmux.SwitchOrAttach(connection.Session.Name, opts)
+	return c.mux.SwitchOrAttach(connection.Session.Name, opts)
 }

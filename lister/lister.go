@@ -8,7 +8,7 @@ import (
 	"github.com/joshmedeski/sesh/v2/formatter"
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/model"
-	"github.com/joshmedeski/sesh/v2/tmux"
+	"github.com/joshmedeski/sesh/v2/mux"
 	"github.com/joshmedeski/sesh/v2/tmuxinator"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 )
@@ -46,7 +46,7 @@ type SourceLister interface {
 type RealLister struct {
 	config     model.Config
 	home       home.Home
-	tmux       tmux.Tmux
+	mux        mux.Mux
 	zoxide     zoxide.Zoxide
 	tmuxinator tmuxinator.Tmuxinator
 	formatter  formatter.Formatter
@@ -63,7 +63,7 @@ type RealLister struct {
 func NewLister(
 	config model.Config,
 	home home.Home,
-	tmux tmux.Tmux,
+	m mux.Mux,
 	zoxide zoxide.Zoxide,
 	tmuxinator tmuxinator.Tmuxinator,
 	formatter formatter.Formatter,
@@ -73,7 +73,7 @@ func NewLister(
 	return &RealLister{
 		config:     config,
 		home:       home,
-		tmux:       tmux,
+		mux:        m,
 		zoxide:     zoxide,
 		tmuxinator: tmuxinator,
 		formatter:  formatter,

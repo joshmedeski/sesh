@@ -268,7 +268,7 @@ func BenchmarkCachingListerList(b *testing.B) {
 		for _, tc := range cases {
 			b.Run(fmt.Sprintf("n=%d/%s", n, tc.name), func(b *testing.B) {
 				l := benchLister(n, nil)
-				l.tmux.(*benchTmux).sessions[0].Attached = 1
+				l.mux.(*benchTmux).sessions[0].Attached = 1
 				fetched, err := l.ListSources(cachedSources)
 				if err != nil {
 					b.Fatal(err)

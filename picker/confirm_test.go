@@ -510,7 +510,7 @@ func TestRealPicker_KillSession(t *testing.T) {
 		mockTmux := new(tmux.MockTmux)
 		mockTmux.EXPECT().KillSession("my-project").Return("", nil)
 		refreshed := 0
-		p := &RealPicker{tmux: mockTmux, refreshCache: func() { refreshed++ }}
+		p := &RealPicker{mux: mockTmux, refreshCache: func() { refreshed++ }}
 
 		assert.NoError(t, p.killSession("my-project"))
 		assert.Zero(t, refreshed)
@@ -520,7 +520,7 @@ func TestRealPicker_KillSession(t *testing.T) {
 		mockTmux := new(tmux.MockTmux)
 		mockTmux.EXPECT().KillSession("my-project").Return("", errors.New("session not found"))
 		refreshed := 0
-		p := &RealPicker{tmux: mockTmux, refreshCache: func() { refreshed++ }}
+		p := &RealPicker{mux: mockTmux, refreshCache: func() { refreshed++ }}
 
 		assert.Error(t, p.killSession("my-project"))
 		assert.Zero(t, refreshed)
@@ -529,7 +529,7 @@ func TestRealPicker_KillSession(t *testing.T) {
 	t.Run("kills without a cache to refresh", func(t *testing.T) {
 		mockTmux := new(tmux.MockTmux)
 		mockTmux.EXPECT().KillSession("my-project").Return("", nil)
-		p := &RealPicker{tmux: mockTmux}
+		p := &RealPicker{mux: mockTmux}
 
 		assert.NoError(t, p.killSession("my-project"))
 	})

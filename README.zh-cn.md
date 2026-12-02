@@ -2,7 +2,7 @@
   <img src="sesh-hero.jpg" alt="双手在键盘上打字，绿色闪电从每个指尖射入按键" />
 </p>
 
-<h1 align="center">Sesh，智能 tmux 会话管理器</h1>
+<h1 align="center">Sesh，智能多路复用器会话管理器</h1>
 
 <p align="center">
   <a href="https://github.com/joshmedeski/sesh/actions/workflows/test.yml">
@@ -22,7 +22,7 @@
 
 </div>
 
-Sesh 是一个 CLI 工具，可帮助您使用 zoxide 快速轻松地创建和管理 tmux 会话。
+Sesh 是一个 CLI 工具，可帮助您使用 zoxide 快速轻松地创建和管理终端多路复用器会话。它支持 [tmux](https://github.com/tmux/tmux)、[herdr](https://herdr.dev)（包括其终端界面和桌面应用）和 [Rex](https://www.superlogical.com/rex)（即将推出）。
 
 - **智能创建会话** - 根据 git 仓库、git 远程或目录自动为会话命名
 - **集成 zoxide** - 立即跳转到您最常用的项目
@@ -398,9 +398,18 @@ npx skills add joshmedeski/sesh
 
 ### 如何使用
 
-### 用于会话的 tmux
+### 用于会话的多路复用器
 
-[tmux](https://github.com/tmux/tmux) 是一个功能强大的终端多路复用器，可让您创建和管理多个终端会话。Sesh 旨在使管理 tmux 会话更容易。
+终端多路复用器可让您创建和管理多个终端会话。无论您使用哪种多路复用器，Sesh 都旨在使管理这些会话更容易：
+
+| 多路复用器 | 状态 |
+| --- | --- |
+| [tmux](https://github.com/tmux/tmux) | 已支持（默认） |
+| [herdr](https://herdr.dev)（终端界面） | 已支持 |
+| [Herdr 桌面应用](https://herdr.dev) | 已支持 |
+| [Rex](https://www.superlogical.com/rex) | 即将推出 |
+
+请参阅 [多路复用器](#多路复用器) 了解如何选择。
 
 ### 用于目录的 zoxide
 
@@ -408,7 +417,7 @@ npx skills add joshmedeski/sesh
 
 ### 基本用法
 
-一旦 tmux 和 zoxide 设置好，`sesh list` 将列出您所有的 tmux 会话和 zoxide 结果，而 `sesh connect {session}` 将连接到一个会话（如果尚不存在，则自动创建）。最好通过将其集成到您的 shell 和 tmux 中来使用。
+一旦您的多路复用器和 zoxide 设置好，`sesh list` 将列出您所有的会话和 zoxide 结果，而 `sesh connect {session}` 将连接到一个会话（如果尚不存在，则自动创建）。最好通过将其集成到您的 shell 和多路复用器中来使用。以下示例使用 tmux。
 
 #### fzf
 
@@ -767,15 +776,51 @@ sesh --config /path/to/custom/sesh.toml connect my-session
 
 该标志适用于任何子命令。指定时，文件必须存在，否则 sesh 将返回错误。如果没有该标志，sesh 将使用默认配置路径。
 
-### 自定义多路复用器 (psmux)
+### 多路复用器
 
-Sesh 默认使用 `tmux` 作为终端多路复用器，但您可以在 `sesh.toml` 中设置 `tmux_command`，将其配置为使用任何兼容 tmux 的多路复用器，例如 [psmux](https://github.com/psmux/psmux)：
+Sesh 支持以下终端多路复用器：
+
+- **tmux**（默认）
+- **herdr**（终端界面）
+- **herdr-app**（Herdr 桌面应用）
+- **Rex**（即将推出）
+
+默认情况下，sesh 根据运行环境选择多路复用器：在 herdr 终端界面的窗格内（设置了 `HERDR_ENV`）驱动 herdr，在 Herdr 桌面应用的终端内（设置了 `HC_TERMINAL_ID`）驱动 herdr-app，在其他地方驱动 tmux，因此同一份配置可同时适用于所有这些环境。如需固定，请在 `sesh.toml` 中设置 `multiplexer`：
+
+```toml
+multiplexer = "herdr" # "auto"（默认）、"tmux"、"herdr" 或 "herdr-app"
+```
+
+#### 兼容 tmux 的多路复用器 (psmux)
+
+使用 tmux 后端时，您可以在 `sesh.toml` 中设置 `tmux_command`，将 sesh 配置为使用任何兼容 tmux 的多路复用器，例如 [psmux](https://github.com/psmux/psmux)：
 
 ```toml
 tmux_command = "psmux"
 ```
 
 这会替换 sesh 运行的所有命令（创建会话、切换、附加等）中的 `tmux` 可执行文件。所配置的多路复用器必须支持 tmux 的 CLI 接口。
+
+#### Herdr（终端界面）
+
+Sesh 可以驱动 [herdr](https://herdr.dev) 终端界面。一个 sesh 会话对应一个 herdr 工作区（workspace），一个 sesh 窗口对应一个标签页（tab）；列出、连接、预览、启动命令、`sesh window` 和 `sesh rename` 的用法都完全相同。Sesh 通过 herdr 的 socket API 与其通信，因此需要一个正在运行的 herdr 服务（herdr 0.8.2 或更高版本）。
+
+在 herdr 上运行时的注意事项：
+
+- Herdr 工作区标签不要求唯一。Sesh 会连接到第一个标签匹配的工作区，并且在任何接受会话名称的地方都接受工作区 ID（例如 `wJ`）。
+- `sesh list --panes` 和窗格目标（`window/pane`）仅适用于 tmux，tmuxinator 也是如此。
+- 从 herdr 外部附加时，会先聚焦该工作区，然后启动 `herdr` 客户端（如果设置了 `HERDR_BIN_PATH` 则使用它，否则使用 `PATH` 中的 `herdr`）。
+
+#### Herdr 桌面应用
+
+Sesh 也可以驱动 Herdr 桌面应用（`herdr-app`）。一个 sesh 会话对应一个空间（space），一个 sesh 窗口对应一个标签页（tab）；列出、连接、预览、启动命令、`sesh window` 和 `sesh rename` 的用法都完全相同。Sesh 不使用 socket，而是调用应用的命令行工具：用 `herdr-app ls` 和 `herdr-app do` 管理空间和标签页，用 herdr-core 的 `hc send` 和 `hc read` 向终端输入和预览终端。两者都需要在 `PATH` 中，并且应用窗口必须处于打开状态。
+
+在桌面应用上运行时的注意事项：
+
+- 空间名称不要求唯一。Sesh 会连接到第一个名称匹配的空间，并且在任何接受会话名称的地方都接受空间 ID。
+- `sesh list --panes` 和窗格目标（`window/pane`）仅适用于 tmux，tmuxinator 也是如此。
+- 从应用外部连接时，会选中该空间并将窗口置于前台；没有可附加的终端。
+- 如需以弹窗形式打开 `sesh picker`，请在用 `hc run --bg` 启动的终端中运行它，并在 mod 中用覆盖层显示该终端（`openOverlay({ layout: { type: "block", content: { terminal } } })`）；选择器退出时覆盖层会自动关闭。
 
 ### 自定义 frecency 后端（fasd、autojump 等）
 
@@ -1640,7 +1685,7 @@ Sesh 是我广受欢迎的 [t-smart-tmux-session-manager](https://github.com/jos
 
 ## 替代方案
 
-如果您使用 tmux 以外的终端或多路复用器，这些项目可以将 sesh 的工作流带到其中。
+这些社区项目可以将 sesh 的工作流带到其他终端和多路复用器中。
 
 ### Herdr
 

@@ -29,7 +29,7 @@ func (l *RealLister) Format(sessions model.SeshSessions, opts ListOptions) (mode
 
 	var activeWindowNames map[string]string
 	if opts.FormatSet && l.formatter.UsesActiveWindowName(opts.Format) && hasTmuxSessions(sessions) {
-		windowNames, err := l.tmux.ListAllWindowNames(activeWindowNameFormat)
+		windowNames, err := l.mux.ListAllWindowNames(activeWindowNameFormat)
 		if err == nil {
 			activeWindowNames = firstActiveWindowNameBySession(windowNames)
 		}
@@ -81,7 +81,7 @@ func (l *RealLister) resolve(sessions model.SeshSessions) model.SeshSessions {
 	resolveWorktree := WorktreeResolver(l.config, l.home, l.forges, l.issues)
 	var liveWindows map[string][]model.TmuxWindow
 	if hasTmuxSessions(sessions) {
-		liveWindows, _ = l.tmux.ListAllWindows()
+		liveWindows, _ = l.mux.ListAllWindows()
 	}
 	configByName := make(map[string]model.SessionConfig, len(l.config.SessionConfigs))
 	for _, config := range l.config.SessionConfigs {

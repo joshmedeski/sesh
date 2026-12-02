@@ -64,7 +64,7 @@ func TestRenderColors(t *testing.T) {
 }
 
 func TestUsesActiveWindowName(t *testing.T) {
-	f := NewFormatter(icon.NewIcon(model.Config{}))
+	f := NewFormatter(icon.NewIcon(model.Config{}, ""))
 
 	assert.True(t, f.UsesActiveWindowName("{active_window_name} {name}"))
 	assert.True(t, f.UsesActiveWindowName("{active_window_name_prefix}{name}"))
@@ -72,7 +72,7 @@ func TestUsesActiveWindowName(t *testing.T) {
 }
 
 func TestFormat(t *testing.T) {
-	f := NewFormatter(icon.NewIcon(model.Config{}))
+	f := NewFormatter(icon.NewIcon(model.Config{}, ""))
 	session := model.SeshSession{
 		Src:  "tmux",
 		Name: "work",

@@ -87,6 +87,7 @@ type (
 		GitDirLength            int                   `toml:"git_dir_length"`
 		Vcs                     string                `toml:"vcs"`
 		SeparatorAware          bool                  `toml:"separator_aware"`
+		Multiplexer             string                `toml:"multiplexer"`
 		TmuxCommand             string                `toml:"tmux_command"`
 		Terminal                string                `toml:"terminal"`
 		Browser                 BrowserConfig         `toml:"browser"`

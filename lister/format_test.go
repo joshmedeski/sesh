@@ -70,7 +70,7 @@ func TestFormatSessions(t *testing.T) {
 			mockTmux,
 			new(zoxide.MockZoxide),
 			new(tmuxinator.MockTmuxinator),
-			formatter.NewFormatter(icon.NewIcon(config)),
+			formatter.NewFormatter(icon.NewIcon(config, "")),
 			nil,
 			nil,
 		)

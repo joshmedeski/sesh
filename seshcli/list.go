@@ -46,7 +46,7 @@ func NewListCommand(base *BaseDeps) *cobra.Command {
 				return errors.New("--format cannot be used with --json")
 			}
 
-			if panes && !deps.Tmux.IsAttached() {
+			if panes && !deps.Mux.IsAttached() {
 				return errors.New("--panes requires being inside a tmux session")
 			}
 

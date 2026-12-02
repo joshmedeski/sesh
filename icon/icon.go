@@ -17,11 +17,12 @@ type Icon interface {
 
 type RealIcon struct {
 	glyphs Glyphs
+	mux    string
 }
 
-func NewIcon(config model.Config) Icon {
+func NewIcon(config model.Config, mux string) Icon {
 	glyphs, _ := SourceGlyphs(config.Icons)
-	return &RealIcon{glyphs}
+	return &RealIcon{glyphs: glyphs, mux: mux}
 }
 
 // Glyph holds the icon character and ANSI color code for a session source.
@@ -35,6 +36,8 @@ type Glyphs map[string]Glyph
 
 var defaultGlyphs = Glyphs{
 	"tmux":       {Icon: "", ColorCode: ansi.Blue},
+	"herdr":      {Icon: "󰳆", ColorCode: ansi.Blue},
+	"herdr-app":  {Icon: "󰳆", ColorCode: ansi.Blue},
 	"config":     {Icon: "", ColorCode: ansi.BrightBlack},
 	"zoxide":     {Icon: "", ColorCode: ansi.Cyan},
 	"tmuxinator": {Icon: "", ColorCode: ansi.Yellow},
@@ -51,7 +54,7 @@ func SourceGlyphs(icons map[string]model.SourceIcon) (Glyphs, error) {
 	for src, override := range icons {
 		g, ok := glyphs[src]
 		if !ok {
-			errs = append(errs, fmt.Errorf("icons: unknown source %q (use tmux, config, zoxide, tmuxinator, or tmux-pane)", src))
+			errs = append(errs, fmt.Errorf("icons: unknown source %q (use tmux, herdr, herdr-app, config, zoxide, tmuxinator, or tmux-pane)", src))
 			continue
 		}
 		if override.Color != "" {
@@ -74,15 +77,28 @@ func ansiString(code int, s string) string {
 	return fmt.Sprintf("\033[%dm%s\033[39m", code, s)
 }
 
+// glyph resolves the glyph for a session. Live sessions are tagged "tmux"
+// whichever multiplexer produced them, so those follow the backend name.
+func (i *RealIcon) glyph(s model.SeshSession) (Glyph, bool) {
+	src := s.Src
+	if src == "tmux" && i.mux != "" {
+		if g, ok := i.glyphs[i.mux]; ok {
+			return g, true
+		}
+	}
+	g, ok := i.glyphs[src]
+	return g, ok
+}
+
 func (i *RealIcon) AddIcon(s model.SeshSession) string {
-	if g, ok := i.glyphs[s.Src]; ok {
+	if g, ok := i.glyph(s); ok {
 		return fmt.Sprintf("%s %s", ansiString(g.ColorCode, g.Icon), s.Name)
 	}
 	return s.Name
 }
 
 func (i *RealIcon) AddIconNoColor(s model.SeshSession) string {
-	if g, ok := i.glyphs[s.Src]; ok {
+	if g, ok := i.glyph(s); ok {
 		return fmt.Sprintf("%s %s", g.Icon, s.Name)
 	}
 	return s.Name
