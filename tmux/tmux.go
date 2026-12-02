@@ -1,34 +1,72 @@
 package tmux
 
 import (
+	"strconv"
+	"strings"
+
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/mux"
 	"github.com/joshmedeski/sesh/v2/oswrap"
 	"github.com/joshmedeski/sesh/v2/shell"
 )
 
+// sessionTarget adds a trailing colon so tmux reads a dotted name as a session, not a pane
+// an existing colon already marks a window or pane target, so that target stays unchanged
+func sessionTarget(name string) string {
+	if strings.Contains(name, ":") || isPaneID(name) {
+		return name
+	}
+	return name + ":"
+}
+
+func isPaneID(name string) bool {
+	id, ok := strings.CutPrefix(name, "%")
+	if !ok || id == "" {
+		return false
+	}
+	return strings.Trim(id, "0123456789") == ""
+}
+
+func escapeFormat(s string) string {
+	return strings.ReplaceAll(s, "#", "##")
+}
+
+func escapeFormatKeepStyles(s string) string {
+	return strings.NewReplacer("#[", "#[", "#", "##").Replace(s)
+}
+
 type Tmux interface {
 	Name() string
 	ListSessions() ([]*model.TmuxSession, error)
 	ListWindows(targetSession string) ([]*model.TmuxWindow, error)
 	ListAllWindowNames(format string) (map[string][]string, error)
+	ListAllWindows() (map[string][]model.TmuxWindow, error)
 	NewSession(sessionName string, startDir string) (string, error)
 	NewWindowInSession(opts model.TmuxWindowOpts) (string, error)
+	NewPaneInWindow(opts model.TmuxPaneOpts) (string, error)
 	IsAttached() bool
-	AttachSession(targetSession string) (string, error)
+	AttachSession(targetSession string, message string) (string, error)
 	SendKeys(name string, command string) (string, error)
 	SwitchClient(targetSession string) (string, error)
 	CapturePane(targetSession string) (string, error)
+	CaptureCurrentPane(history int) (string, error)
+	CurrentPanePath() (string, error)
 	NextWindowInSession(targetSession string) (string, error)
 	SelectWindow(targetWindow string) (string, error)
+	SelectLayout(targetWindow string, layout string) (string, error)
 	SwitchOrAttach(name string, opts model.ConnectOpts) (string, error)
 	ListTmuxPanes() ([]*model.TmuxPane, error)
 	SelectPane(windowIndex int, paneIndex int) (string, error)
+	SelectPaneByID(paneID string) (string, error)
+	ZoomPane(target string) (string, error)
 	GetCurrentSession() (string, error)
 	ListClients() ([]model.TmuxClient, error)
 	ResolveClient() string
+	FocusedSessionPath() (string, error)
 	SwitchClientTarget(client string, targetSession string) (string, error)
 	RenameSession(target string, newName string) (string, error)
+	KillSession(target string) (string, error)
+	DisplayMessage(message string) (string, error)
 }
 
 type RealTmux struct {
@@ -44,29 +82,33 @@ func NewTmux(os oswrap.Os, shell shell.Shell, bin string) Tmux {
 	return &RealTmux{os, shell, bin}
 }
 
-func (t *RealTmux) AttachSession(targetSession string) (string, error) {
-	return t.shell.Cmd(t.bin, "attach-session", "-t", targetSession)
+func (t *RealTmux) AttachSession(targetSession string, message string) (string, error) {
+	args := []string{"attach-session", "-t", sessionTarget(targetSession)}
+	if message != "" {
+		args = append(append(args, ";"), displayMessageArgs(message)...)
+	}
+	// Using t.shell.Cmd() here (capturing stdout/stderr in buffers) would block psmux on Windows.
+	return t.shell.CmdWithOutput(t.bin, args...)
 }
 
 func (t *RealTmux) SwitchClient(targetSession string) (string, error) {
-	return t.shell.Cmd(t.bin, "switch-client", "-t", targetSession)
+	return t.shell.Cmd(t.bin, "switch-client", "-t", sessionTarget(targetSession))
 }
 
 func (t *RealTmux) SendKeys(targetPane string, keys string) (string, error) {
-	return t.shell.Cmd(t.bin, "send-keys", "-t", targetPane, keys, "Enter")
+	return t.shell.Cmd(t.bin, "send-keys", "-t", sessionTarget(targetPane), keys, "Enter")
 }
 
 func (t *RealTmux) NewSession(sessionName string, startDir string) (string, error) {
-	return t.shell.Cmd(t.bin, "new-session", "-d", "-s", sessionName, "-c", startDir)
+	return t.shell.Cmd(t.bin, "new-session", "-d", "-s", escapeFormatKeepStyles(sessionName), "-c", escapeFormat(startDir))
 }
 
 func (t *RealTmux) CapturePane(targetSession string) (string, error) {
-	return t.shell.Cmd(t.bin, "capture-pane", "-e", "-p", "-t", targetSession)
+	return t.shell.Cmd(t.bin, "capture-pane", "-e", "-p", "-t", sessionTarget(targetSession))
 }
 
 func (t *RealTmux) NextWindowInSession(targetSession string) (string, error) {
-	// trailing colon forces session (not window) target resolution
-	return t.shell.Cmd(t.bin, "next-window", "-t", targetSession+":")
+	return t.shell.Cmd(t.bin, "next-window", "-t", sessionTarget(targetSession))
 }
 
 func (t *RealTmux) IsAttached() bool {
@@ -74,7 +116,19 @@ func (t *RealTmux) IsAttached() bool {
 }
 
 func (t *RealTmux) SwitchClientTarget(client string, targetSession string) (string, error) {
-	return t.shell.Cmd(t.bin, "switch-client", "-c", client, "-t", targetSession)
+	return t.shell.Cmd(t.bin, "switch-client", "-c", client, "-t", sessionTarget(targetSession))
+}
+
+func (t *RealTmux) CaptureCurrentPane(history int) (string, error) {
+	args := []string{"capture-pane", "-J", "-p"}
+	if history > 0 {
+		args = append(args, "-S", "-"+strconv.Itoa(history))
+	}
+	return t.shell.Cmd(t.bin, args...)
+}
+
+func (t *RealTmux) CurrentPanePath() (string, error) {
+	return t.shell.Cmd(t.bin, "display-message", "-p", "#{pane_current_path}")
 }
 
 // tmux is the reference backend: it satisfies mux.Mux and every capability.

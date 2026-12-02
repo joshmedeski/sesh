@@ -227,14 +227,14 @@ func BenchmarkBuildItems(b *testing.B) {
 			b.Run(fmt.Sprintf("n=%d/%s", n, tc.name), func(b *testing.B) {
 				var resolveIcon IconFunc
 				if tc.icons {
-					resolveIcon = buildIconResolver(benchIconConfig(sessions), benchHome(b), nil)
+					resolveIcon = lister.IconResolver(benchIconConfig(sessions), benchHome(b), nil)
 					if resolveIcon == nil {
 						b.Fatal("expected an icon resolver for a config that declares icons")
 					}
 				}
 				b.ReportAllocs()
 				for b.Loop() {
-					buildItems(sessions, tc.separatorAware, resolveIcon)
+					buildItems(sessions, tc.separatorAware, resolveIcon, nil)
 				}
 			})
 		}
@@ -299,8 +299,8 @@ func BenchmarkIconResolverWildcard(b *testing.B) {
 				}
 				config := model.Config{WildcardConfigs: wildcards}
 				h := benchHome(b)
-				finder := lister.NewLister(config, h, nil, nil, nil)
-				resolveIcon := buildIconResolver(config, h, finder)
+				finder := lister.NewLister(config, h, nil, nil, nil, nil, nil, nil)
+				resolveIcon := lister.IconResolver(config, h, finder)
 				if resolveIcon == nil {
 					b.Fatal("expected an icon resolver for a config that declares wildcard icons")
 				}

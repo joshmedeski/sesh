@@ -1,15 +1,15 @@
 <p align="center">
-  <img width="256" height="256" src="https://github.com/joshmedeski/sesh/blob/main/sesh-icon.png" />
+  <img src="sesh-hero.jpg" alt="Hands typing on a keyboard with green lightning arcing from each fingertip into the keys" />
 </p>
 
 <h1 align="center">Sesh, the smart tmux session manager</h1>
 
 <p align="center">
-  <a href="https://github.com/joshmedeski/sesh/actions/workflows/ci-cd.yml">
-    <img alt="tests" src="https://github.com/joshmedeski/sesh/actions/workflows/ci-cd.yml/badge.svg" />
+  <a href="https://github.com/joshmedeski/sesh/actions/workflows/test.yml">
+    <img alt="tests" src="https://github.com/joshmedeski/sesh/actions/workflows/test.yml/badge.svg" />
   </a>
-  <a href="https://goreportcard.com/report/github.com/joshmedeski/sesh">
-    <img alt="goreport" src="https://goreportcard.com/badge/github.com/joshmedeski/sesh" />
+  <a href="https://pkg.go.dev/github.com/joshmedeski/sesh/v2">
+    <img alt="Go Reference" src="https://pkg.go.dev/badge/github.com/joshmedeski/sesh/v2.svg" />
   </a>
   <a href="https://opensource.org/licenses/MIT">
     <img src="https://img.shields.io/badge/License-MIT-yellow.svg" />
@@ -26,9 +26,10 @@ Sesh is a CLI that helps you create and manage tmux sessions quickly and easily 
 
 - **Smart session creation** - automatically names sessions based on git repo, git remote, or directory
 - **Zoxide integration** - jump to your most-used projects instantly
-- **Session configuration** - define startup commands, windows, and preview commands per project in `sesh.toml`
+- **Session configuration** - define startup commands, windows, panes, and preview commands per project in `sesh.toml`
 - **Wildcard configs** - apply settings to all projects matching a glob pattern
 - **Built-in picker** - interactive session selector, or integrate with fzf, television, or gum
+- **Smart URL opener** - pick links from the current tmux pane and open them in your browser, with previews of GitHub issues, PRs, and pages, and bare `#1234` references resolved to your repo
 - **Clone and connect** - clone a git repo and start a session in one step
 - **Mkdir and connect** - create a new directory (relative or absolute path) and start a session in one step
 - **Last session switching** - seamlessly bounce between your two most recent sessions
@@ -49,6 +50,7 @@ Sesh is a CLI that helps you create and manage tmux sessions quickly and easily 
     <td>
 
 - [Videos](#videos)
+- [Demo](#demo)
 - [How to install](#how-to-install)
 - [Shell Completion](#shell-completion)
 - [Extensions](#extensions)
@@ -89,6 +91,12 @@ Sesh is a CLI that helps you create and manage tmux sessions quickly and easily 
   </tr>
 </table>
 
+## Demo
+
+<p align="center">
+  <img src="sesh-demo.gif" alt="sesh demo: opening the session picker, fuzzy finding a project, and jumping between sessions with keyboard shortcuts" />
+</p>
+
 ## How to install
 
 <details>
@@ -122,6 +130,76 @@ Sesh is available from the [buckaroogeek/Tmux_sesh](https://copr.fedorainfraclou
 sudo dnf copr enable buckaroogeek/Tmux_sesh
 sudo dnf install tmux-sesh
 ```
+
+</details>
+
+<details>
+  <summary>openSUSE (zypper)</summary>
+
+Add the sesh RPM repository so `zypper up` keeps sesh current:
+
+```sh
+sudo zypper addrepo --refresh https://joshmedeski.github.io/sesh/rpm/sesh.repo
+sudo zypper install sesh
+```
+
+The repository only hosts the latest release. To roll back, install an older `.rpm` from the [releases page](https://github.com/joshmedeski/sesh/releases) and lock it so `zypper up` leaves it alone:
+
+```sh
+sudo zypper install --oldpackage ./sesh_*_linux_amd64.rpm
+sudo zypper addlock sesh
+```
+
+Run `sudo zypper removelock sesh` to resume updates.
+
+</details>
+
+<details>
+  <summary>Fedora / RHEL (dnf)</summary>
+
+Add the sesh RPM repository so `dnf upgrade` keeps sesh current:
+
+```sh
+# Fedora 41+ (dnf5)
+sudo dnf config-manager addrepo --from-repofile=https://joshmedeski.github.io/sesh/rpm/sesh.repo
+sudo dnf install sesh
+
+# RHEL / Rocky / Alma 9+ (dnf4, zoxide comes from EPEL)
+sudo dnf install epel-release dnf-plugins-core
+sudo dnf config-manager --add-repo https://joshmedeski.github.io/sesh/rpm/sesh.repo
+sudo dnf install sesh
+```
+
+If you installed `tmux-sesh` from Copr, run `sudo dnf remove tmux-sesh` first.
+
+The repository only hosts the latest release. To roll back, download an older `.rpm` from the [releases page](https://github.com/joshmedeski/sesh/releases), downgrade to it, and lock it so `dnf upgrade` leaves it alone:
+
+```sh
+sudo dnf downgrade ./sesh_*_linux_amd64.rpm
+sudo dnf versionlock add sesh
+```
+
+On dnf4, `versionlock` needs `sudo dnf install python3-dnf-plugin-versionlock`. Run `sudo dnf versionlock delete sesh` to resume updates.
+
+</details>
+
+<details>
+  <summary>RPM / DEB packages</summary>
+
+Download the `.rpm` or `.deb` for your architecture from the [latest release](https://github.com/joshmedeski/sesh/releases/latest), then install it with your package manager:
+
+```sh
+# openSUSE
+sudo zypper install ./sesh_*_linux_amd64.rpm
+
+# Fedora / RHEL
+sudo dnf install ./sesh_*_linux_amd64.rpm
+
+# Debian / Ubuntu
+sudo apt install ./sesh_*_linux_amd64.deb
+```
+
+Replace `amd64` with `arm64` or `386` as needed.
 
 </details>
 
@@ -372,6 +450,67 @@ To continuously refresh previews of active tmux sessions, add `--watch` to the p
 
 Watch mode polls only active tmux sessions; directory and configured-session previews still render once. The default interval is 500 milliseconds and can be changed with `--interval 100ms`.
 
+
+#### Custom list formatting
+
+`--format` lets external pickers control how each `sesh list` row is rendered without changing the default output. The following placeholders are available:
+
+| Placeholder | Value |
+| --- | --- |
+| `{name}` | The normal display name, including the source icon when `--icons` is set |
+| `{session}` | The raw session name |
+| `{source}` | Session source (`tmux`, `config`, `zoxide`, etc.) |
+| `{path}` | Session path |
+| `{active_window_name}` | The active tmux window name; empty for non-tmux sessions |
+| `{active_window_name_prefix}` | The active window name followed by a space, or empty when there is none |
+
+For example, used in combination with tmux plugin [tmux-nerd-font-window-name](https://github.com/joshmedeski/tmux-nerd-font-window-name)
+
+```sh
+sesh list --icons --format '{active_window_name_prefix}{name}'
+```
+
+```text
+  neovim-config
+  sesh
+ dotfiles
+```
+
+To use the active-window icon *instead of* the normal tmux source icon while keeping source icons for config/zoxide/etc., exclude only the tmux source icon:
+
+```sh
+sesh list --icons --icons-exclude tmux --format '{active_window_name_prefix}{name}'
+```
+
+Foreground colors can be scoped directly in the format using `{fg:COLOR}` and `{/fg}`. This keeps presentation in the format instead of tying a color to a particular placeholder:
+
+```sh
+sesh list --icons --icons-exclude tmux \
+  --format '{fg:yellow}{active_window_name_prefix}{/fg}{name}'
+```
+
+Colors can be applied to any part of the row, for example:
+
+```sh
+sesh list --format '{fg:gray}{source}{/fg} {fg:bright-cyan}{active_window_name}{/fg} {name}'
+```
+
+Supported colors are `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, and their `bright-*` variants. `gray`/`grey` are aliases for `bright-black`. `--no-color` removes format color tokens as well as built-in source-icon coloring.
+
+The active window names are fetched live in one tmux call and only when the format uses an active-window-name placeholder. A tmux lookup failure simply leaves the active-window-name placeholders empty. `--format` cannot be combined with `--json`.
+
+`sesh list --json` reports what connecting will actually use: each session's resolved `Icon` (the same one the picker shows), its `Alias`, `AliasAutoConnect`, and `Tmuxp`, the matching `Wildcard` pattern, and `StartupCommand`, `PreviewCommand`, `WindowNames`, and `WindowConfigs` with `[[wildcard]]` and `[default_session]` fallbacks applied. tmux sessions include their live `TmuxWindows` (`Name`, `Index`, `Path`, `Active`) whether or not `[tui] show_windows` is set. Sessions under a `[[worktree]]` root include `Worktree` (`Repo`, `Number`, `Title`, `State`, `Name`, `RefType`), with `Title` and `State` read from the issue cache that `sesh worktree list` fills. `RefType` reports the forge reference kind (`"issue"` or `"pull_request"`), and `Name` carries the worktree directory name in the forge-specific form: e.g., a GitLab merge request worktree reports `Number: 101` with `Name: "mr-101"` and `RefType: "pull_request"`, while a directory named `101` reports `Name: "101"` and `RefType: "issue"`. It is `null` for every other session.
+
+Arbitrary formatted rows are display output and are not parsed back by `sesh connect`. When using fzf, keep the raw session name in a hidden field and show only the formatted field:
+
+```sh
+selected="$(
+  sesh list --icons --format $'{session}\t{active_window_name_prefix}{name}' |
+    fzf --delimiter=$'\t' --with-nth=2
+)"
+sesh connect "${selected%%$'\t'*}"
+```
+
 #### tmux + [television](https://github.com/alexpasmantier/television)
 
 If you prefer to use television instead of fzf, you can add a binding to your tmux config that opens the [sesh channel](https://alexpasmantier.github.io/television/community/channels-unix/#sesh) in a tmux popup.
@@ -468,6 +607,12 @@ sesh mkdir ~/projects/my-app     # relative to your home directory
 sesh mkdir /Users/josh/dev/api   # absolute path
 ```
 
+Pass `-b` / `--background` to `sesh connect`, `sesh mkdir`, or `sesh clone` to create the session without moving the client; the session name is printed so scripts can chain off it:
+
+```sh
+sesh connect -b ~/c/api -c "npm run dev"
+```
+
 ## gum + tmux
 
 If you prefer to use [charmbracelet's gum](https://github.com/charmbracelet/gum) then you can use the following command to connect to a session:
@@ -556,6 +701,37 @@ The command is a no-op when the branch has no resolvable issue (the session
 keeps its plain name), and it self-heals: switching to a branch without an issue
 renames the session back to its base name. Reconnecting to the directory
 reattaches to the enriched session rather than creating a duplicate.
+
+### Open URLs from the pane
+
+`sesh url` lists every link in the current tmux pane in a picker and opens the
+ones you choose in the browser. Enter opens the highlighted URL; tab marks
+several to open at once. The preview pane shows GitHub issues and PRs (title,
+state and body) and other pages as markdown. sesh extracts the main content of
+the page itself; set `preview_command` or install
+[defuddle](https://github.com/kepano/defuddle) to use that instead.
+
+Besides `http(s)`, `ftp` and `file` URLs it picks up bare `www.` domains, IP
+addresses, `git@` remotes, quoted `"org/repo"` strings, JS/TS `import` package
+names, and `#1234`, which links to an issue in the `[[worktree]]` repo whose
+`path` or worktrees hold the session or pane, or else the GitHub `origin` of the
+pane's directory.
+
+Bind it to a popup in your `tmux.conf`:
+
+```sh
+bind -N "open URLs from the pane (via sesh)" u display-popup -E -w 80% -h 80% "sesh url"
+```
+
+`--history <lines>` also searches that much scrollback. Set defaults in
+`sesh.toml`:
+
+```toml
+[url]
+history = 2000
+extra_filter = "grep -oE 'JIRA-[0-9]+' | sed 's#^#https://jira.example.com/browse/#'"
+preview_command = "defuddle parse {url} --markdown"
+```
 
 ### Connect to root
 
@@ -703,6 +879,22 @@ dir_length = 2  # Uses last 2 directories: "projects/sesh" instead of just "sesh
 > [!NOTE]
 > Works great with [tmux-floax](https://github.com/omerxx/tmux-floax)
 
+### Jujutsu (jj) Repositories
+
+Sesh names sessions in [Jujutsu](https://github.com/jj-vcs/jj) repositories the same way it names git repositories: opening a subdirectory resolves to the repo root, and `jj workspace add` workspaces are named under their parent repo. Colocated repos (with both `.jj` and `.git`) use the git strategies. `git_namer_use_worktree_root` and `git_dir_length` also apply to jj, treating workspaces like worktrees.
+
+`sesh clone` uses git by default. Set `vcs = "jj"` to clone with `jj git clone` instead, or pick per command with `--vcs`. Flags after `--` go to the clone command:
+
+```toml
+vcs = "jj"
+```
+
+```sh
+sesh clone https://github.com/joshmedeski/sesh               # uses the vcs config
+sesh clone --vcs git https://github.com/joshmedeski/sesh     # force git
+sesh clone --vcs jj https://github.com/joshmedeski/sesh -- --no-colocate
+```
+
 ### Session Name Substitution
 
 Some directories produce long, repetitive session names -- everything under
@@ -787,7 +979,7 @@ exactly as it always has: merging is opt-in.
 
 Once sources are interleaved, the boundary between live tmux sessions and
 everywhere else stops being obvious from position alone. `group_separator` draws
-a faint rule between the `sort_order` groups in the picker:
+a gray rule between the `sort_order` groups in the picker:
 
 ```toml
 [tui]
@@ -803,30 +995,30 @@ and the groups no longer line up with contiguous ranges.
 > [!WARNING]
 > This feature is experimental and may not work as expected.
 
-Sesh can cache session lists to speed up repeated calls. Caching is opt-in and disabled by default. When enabled, sesh stores results at `$XDG_CACHE_HOME/sesh/sessions.gob` (default `~/.cache/sesh/sessions.gob`) and uses a stale-while-revalidate strategy with a 5-second TTL:
+Sesh can cache session lists to speed up repeated calls. Caching is opt-in and disabled by default. When enabled, sesh stores the results of the slow sources, zoxide and tmuxinator, at `$XDG_CACHE_HOME/sesh/sessions.v2.gob` (default `~/.cache/sesh/sessions.v2.gob`) and uses a stale-while-revalidate strategy with a 5-second TTL:
 
-- **Cold start**: no cache exists, fetches live data and writes the cache
-- **Fresh hit** (within 5s): returns cached data instantly
-- **Stale hit** (after 5s): returns cached data instantly and refreshes the cache in the background
+- **Cold start**: no cache exists, fetches zoxide and tmuxinator and writes the cache
+- **Fresh hit** (within 5s): uses the cached zoxide and tmuxinator results
+- **Stale hit** (after 5s): uses the cached results and refreshes the cache in the background
 
-The cache is also refreshed automatically after `sesh connect`.
+The cache is also refreshed automatically after `sesh connect` and `sesh mkdir`.
 
 ```toml
 cache = true
 ```
 
-Sessions created or killed outside `sesh connect` (e.g. plain `tmux new-session`, closing a session's last window) are missing from the cache until the next stale-hit refresh. To keep the cache current, run `sesh cache refresh` when those events happen — it fetches live data and rewrites the cache, and does nothing when the cache is disabled. With tmux hooks this covers both events:
+tmux sessions are never cached. Listing them is a single call over a local socket and takes milliseconds, so every list shows the live sessions, and the cache cannot hold an out-of-date or empty tmux session list. Sessions from `[[session]]` blocks and the panes of `--panes` are listed live too. Source order, the blacklist, `--hide-attached`, `--hide-duplicates` and formatting work as they do without the cache.
+
+Other changes to zoxide or tmuxinator, including the zoxide entry a connect from `sesh picker` adds, show up after the next stale-hit refresh. Run `sesh cache refresh` to refetch both sources and rewrite the cache right away; it does nothing when the cache is disabled. tmux hooks on `session-created` and `session-closed` are not needed.
+
+To skip the cache for a single run, pass `--no-cache` to `sesh list` or `sesh picker`. It fetches zoxide and tmuxinator live and writes them back to the cache, so the next cached launch is current too. It does nothing when the cache is disabled.
 
 ```sh
-set-hook -g session-created 'run-shell -b "sesh cache refresh"'
-set-hook -g session-closed  'run-shell -b "sesh cache refresh"'
+sesh list --no-cache
+sesh picker --no-cache
 ```
 
-If you use a kill binding in an fzf picker (like `ctrl-d` in the example above), refresh the cache before reloading the list so the killed session disappears immediately:
-
-```sh
---bind 'ctrl-d:execute(tmux kill-session -t {2..}; sesh cache refresh)+change-prompt(⚡  )+reload(sesh list --icons)' \
-```
+A kill binding in an fzf picker (like `ctrl-d` in the example above) needs no `sesh cache refresh`: the next `sesh list` reads the tmux sessions live.
 
 ### Picker TUI
 
@@ -835,10 +1027,12 @@ The Picker TUI can be configured with some options that help you customize it's 
 ```toml
 [tui]
 prompt = "> "
+pointer = "> "
 placeholder = "Filter sessions... "
 show_icons = false
 show_windows = false
 group_separator = false
+show_worktree_titles = false
 window_name_format = "#{window_name}"
 alias_auto_connect_delay = "150ms"
 alias_filter_prefix = "/"
@@ -847,6 +1041,10 @@ preview_width = 60
 preview_min_width = 100
 preview_border = "line"
 ```
+
+`pointer` changes the marker before the highlighted row. It is padded on the
+right to the two-cell row gutter, so a one-cell marker keeps the names aligned;
+a marker wider than two cells falls back to `> ` instead of being truncated.
 
 With `show_windows = true`, each row also lists the names of the windows inside that session, dimmed after the session name. Window names that don't fit are summarized as `+N`:
 
@@ -911,6 +1109,21 @@ Terminals disagree about how wide an emoji is, and nothing in a TUI can ask whic
 
 This is picker-only. `sesh list --icons` keeps the source glyphs, because the scripts and external pickers that parse its output trim a known-width glyph — see [#246](https://github.com/joshmedeski/sesh/issues/246). Custom icons are also suppressed entirely with `show_icons = false`.
 
+#### Source icons
+
+The source glyphs themselves can be changed under `[icons]`, keyed by source: `tmux`, `config`, `zoxide`, `tmuxinator`, and `tmux-pane`. Each takes an `icon`, a `color`, or both; whatever you leave out keeps its built-in value.
+
+```toml
+[icons]
+tmux = { icon = "", color = "magenta" }
+zoxide = { icon = "📁" }
+config = { color = "bright-yellow" }
+```
+
+`color` is one of `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, or a `bright-*` variant, so your terminal theme decides the exact shade. An unknown source or color is an error when the config loads.
+
+Unlike per-session icons, source icons apply to `sesh list --icons` as well as the picker, and `sesh connect` strips them back off. Scripts that split on the first space (fzf's `{2..}`) keep working as long as the icon has no spaces in it. A `[[session]]`, `[[wildcard]]`, or `[[worktree]]` icon still wins over the source icon in the picker.
+
 #### Starting with a filter
 
 `--query` (`-q`) opens the picker with its filter already typed out, which is handy for tmux keybinds that scope the list to one slice of your sessions:
@@ -943,9 +1156,11 @@ The numbers follow the visible list, so anything typed after the sigil narrows i
 
 Only a leading `#` counts, so `feat#123` filters normally. If you configure `alias_filter_prefix = "#"`, alias mode wins and this mode is unreachable.
 
-#### Removing a zoxide entry
+#### Removing a row
 
-A directory you deleted or renamed keeps showing up in the picker until zoxide is told about it. <kbd>ctrl+x</kbd> on a zoxide row prunes it where you noticed it, behind a confirmation:
+<kbd>ctrl+x</kbd> gets rid of the highlighted row, and what that means depends on where the row came from: a live tmux session is killed, a zoxide entry is pruned from the frecency backend. Either way it happens behind a confirmation.
+
+A directory you deleted or renamed keeps showing up in the picker until zoxide is told about it, so <kbd>ctrl+x</kbd> on a zoxide row prunes it where you noticed it:
 
 ```
 ╭────────────────────────────────────────────────────────╮
@@ -959,11 +1174,27 @@ A directory you deleted or renamed keeps showing up in the picker until zoxide i
 ╰────────────────────────────────────────────────────────╯
 ```
 
-<kbd>y</kbd> or <kbd>enter</kbd> removes it, <kbd>n</kbd>, <kbd>q</kbd>, or <kbd>esc</kbd> cancels, and <kbd>←</kbd>/<kbd>→</kbd> or <kbd>tab</kbd> move between the buttons. Nothing typed while the dialog is open reaches the filter, so the list is exactly as you left it either way.
+On a tmux row it runs `tmux kill-session` instead, which is the built-in launcher's equivalent of the <kbd>ctrl+d</kbd> binding in the [fzf setup](#fzf):
 
-Only zoxide rows can be removed — a tmux session, a `[[session]]` block, or a tmuxinator config is not zoxide's to forget, so <kbd>ctrl+x</kbd> says so and does nothing. The row disappears only once the removal actually succeeded; a backend that refuses it reports the error and leaves the row in place.
+```
+╭────────────────────────────────────────────────────────╮
+│                                                        │
+│          Do you want to kill this tmux session?        │
+│                                                        │
+│                       my-project                       │
+│                                                        │
+│                      Yes      No                       │
+│                                                        │
+╰────────────────────────────────────────────────────────╯
+```
 
-The removal runs `zoxide remove {}` by default, or whatever `remove_command` you set — see [Custom Frecency Backend](#custom-frecency-backend-fasd-autojump-etc). With `cache = true`, the cache is rewritten behind the removal so the next launch doesn't list the directory again.
+<kbd>y</kbd> or <kbd>enter</kbd> confirms, <kbd>n</kbd>, <kbd>q</kbd>, or <kbd>esc</kbd> cancels, and <kbd>←</kbd>/<kbd>→</kbd> or <kbd>tab</kbd> move between the buttons. Nothing typed while the dialog is open reaches the filter, so the list is exactly as you left it either way.
+
+Only tmux and zoxide rows can be removed — a `[[session]]` block or a tmuxinator config describes a session that might exist, and getting rid of either means editing a file, so <kbd>ctrl+x</kbd> says so and does nothing. The row disappears only once the command actually succeeded; a backend that refuses it reports the error and leaves the row in place.
+
+Killing the session you are attached to is allowed: tmux moves your client to another session, or exits if that was the last one. The picker goes with it, since it was running there.
+
+The zoxide removal runs `zoxide remove {}` by default, or whatever `remove_command` you set — see [Custom Frecency Backend](#custom-frecency-backend-fasd-autojump-etc). With `cache = true`, removing a zoxide entry also rewrites the cache so the next launch doesn't list what just went away. Killing a tmux session needs no rewrite because tmux sessions are not cached.
 
 #### Preview pane
 
@@ -1138,6 +1369,57 @@ name = "git"
 startup_script = "git pull"
 ```
 
+#### Panes
+
+A window can be split into panes. Define each pane once with `[[pane]]` and list it by name in a window's `panes`. The window's own pane runs `startup_script` and stays first; the listed panes follow in order, start in the window's path, and run their `startup_command`.
+
+```toml
+[[session]]
+name = "my app"
+path = "~/c/my-app"
+windows = [ "dev" ]
+
+[[window]]
+name = "dev"
+startup_script = "nvim"
+panes = [ "server", "tests" ]
+layout = "main-vertical"
+
+[[pane]]
+name = "server"
+startup_command = "npm run dev"
+
+[[pane]]
+name = "tests"
+startup_command = "npm test -- --watch"
+focus = true
+```
+
+| Field | Description |
+|-------|-------------|
+| `[[window]]` `panes` | Names of `[[pane]]` entries to split into the window, in order |
+| `[[window]]` `layout` | tmux layout applied to the window: `main-vertical`, `main-horizontal`, `tiled`, `even-horizontal`, `even-vertical`, or a custom layout string |
+| `[[window]]` `zoom` | Zoom the focused pane once the panes are created |
+| `[[pane]]` `name` | Name used in a window's `panes` |
+| `[[pane]]` `startup_command` | Command to run in the pane |
+| `[[pane]]` `focus` | Make this pane active instead of the window's own pane |
+| `[[pane]]` `zoom` | Zoom this pane, which also focuses it |
+
+The first pane with `focus` or `zoom` wins, and a zoomed pane takes precedence over `focus` and the window's `zoom`. Panes are reusable across windows.
+
+The session's first window takes the same `panes`, `layout`, and `zoom` keys on `[[session]]`, `[[wildcard]]`, or `[default_session]`. Its `startup_command` runs in the window's own pane. The first of `[[session]]`, `[[wildcard]]`, `[default_session]` that sets `panes` or `layout` is used, together with its `zoom`. A session with `disable_startup_command` doesn't inherit the `[default_session]` panes.
+
+```toml
+[[session]]
+name = "my app"
+path = "~/c/my-app"
+startup_command = "nvim"
+panes = [ "server" ]
+layout = "main-vertical"
+```
+
+If a window, pane, or layout can't be set up, sesh stops there, shows the error in the tmux status line, and `sesh connect` exits non-zero.
+
 ### Wildcard Configuration
 
 Wildcard configs let you define session settings that apply to any directory matching a glob pattern, instead of creating a `[[session]]` entry for each project. This is useful when you have a directory full of projects that should all use the same startup command.
@@ -1168,6 +1450,7 @@ Available fields:
 | `preview_command` | Command to run when previewing the session |
 | `disable_startup_command` | Set to `true` to suppress the startup command |
 | `windows` | Window layout to use (array of window names from `[[window]]` configs) |
+| `panes`, `layout`, `zoom` | Panes for the session's first window — see [Panes](#panes) |
 | `icon` | Icon shown for matching sessions in the picker — see [Custom icons](#custom-icons) |
 
 **Note:** Patterns use Go's `filepath.Match` syntax which supports `*` (any sequence), `?` (single character), and `[...]` (character classes). You can also use `/**` at the end of a pattern for recursive matching -- `~/projects/**` matches `~/projects/foo`, `~/projects/foo/bar`, and any deeper nesting. A single `*` only matches one level: `~/projects/*` matches `~/projects/foo` but not `~/projects/foo/bar`. Explicit `[[session]]` configs always take priority over wildcard matches. If multiple wildcards match, the first one in config order wins.
@@ -1212,15 +1495,40 @@ sesh worktree connect 2345                       # detect repo from cwd, connect
 sesh worktree connect 2345 --repo joshmedeski/sesh   # target a repo explicitly (no cwd needed)
 sesh worktree connect 2345 --pr                  # force the pull-request path
 sesh worktree connect 2345 --switch              # switch (not attach) — for invocation outside tmux
+sesh worktree connect 2345 -c 'claude'          # also run claude in a new window named claude
+sesh worktree connect 2345 --background         # create without attaching or switching the client
+sesh worktree connect https://github.com/nutiliti/nutiliti/issues/2345   # a URL works in place of a number
+sesh worktree connect --clipboard                # read the reference (number or URL) from the clipboard
 ```
 
-Each flag also has a short form: `--repo`/`-r`, `--pr`/`-p`, `--switch`/`-s`.
+Most flags also have a short form: `--repo`/`-r`, `--pr`/`-p`, `--switch`/`-s`, `--command`/`-c`, `--clipboard`/`-l`.
+
+`--command` runs alongside the session's startup command rather than replacing it: the
+session starts (or is reused) as usual, then the command runs in a newly created window
+named after its program, so a second run never types into one already running. Combine it
+with `--background` to start several worktrees in a row without leaving where you are.
 
 `sesh` auto-detects whether `<number>` is an issue or a PR via `gh`. For your own
 PRs it resolves the closing issue (falling back to the first `#N` reference in the
 PR title or body); for others' PRs it creates a detached worktree and runs `gh pr checkout`.
 When invoked outside tmux with `--switch`, `sesh` switches the active tmux client to
 the new session and (on macOS) activates the `terminal` app.
+
+##### Jujutsu (jj) repositories
+
+When `path` contains a `.jj` directory (jj-only or colocated), `sesh worktree` creates
+jj workspaces instead of git worktrees:
+
+- Issues run `jj workspace add --name <number> -r <base_branch>`, then create a bookmark
+  named from `branch_template` on the new working-copy commit. Move it along with
+  `jj bookmark set` as you commit.
+- `base_branch` in git form (`origin/main`) is translated to `main@origin`; a value
+  containing `@` or `(` (`main@origin`, `trunk()`) is used as a revset as-is.
+- Others' PRs fetch the PR branch with `jj git fetch --branch` and add a workspace on
+  it. PRs from forks add a remote named after the fork owner first. Reconnecting
+  fetches again and runs `jj new` on the updated head.
+- `sesh worktree browse --pr` looks up the PR by bookmark name, falling back to the
+  workspace's PR number.
 
 ##### `create_command` vs `startup_command`
 
@@ -1259,8 +1567,45 @@ application = "Helium"
 sesh worktree connect --browser   # or: sesh wt c -b
 ```
 
-The URL's `org/repo` is matched against your `[[worktree]]` entries by `repo`. Both
-`/issues/N` and `/pull/N` URLs are supported. macOS only.
+The URL's `org/repo` (or GitLab `group/project`) is matched against your `[[worktree]]`
+entries by `repo`. GitHub `/issues/N` and `/pull/N` and GitLab `/-/issues/N` and
+`/-/merge_requests/N` URLs are supported, including custom hosts. macOS only.
+
+On other platforms, you can copy the browser URL and either paste it as positional
+argument or use the `--clipboard` flag.
+
+#### Connecting to a worktree from the clipboard
+
+`--clipboard` (`-l`) reads the issue/PR reference from the system clipboard instead,
+and accepts either a URL or a bare number:
+
+```bash
+sesh worktree connect --clipboard   # or: sesh wt c -l
+```
+
+Like with `--browser`, a URL reference's `org/repo` is matched against your
+`[[worktree]]` entries by `repo`, and `--repo` overrides it.
+
+On Linux, the clipboard is read through Wayland's data-control protocol when available,
+falling back to X11. In a session with neither — a headless server, or tmux over SSH
+with no `DISPLAY` — `--clipboard` fails with an error.
+
+#### Opening a worktree's issue or PR in the browser
+
+`sesh worktree browse` goes the other way: from the tmux session you're focused on,
+it opens the issue the worktree belongs to. Inside tmux it uses the calling session;
+from outside (a Leader Key or Raycast binding) it uses the session on the client sesh
+resolves.
+
+```bash
+sesh worktree browse           # open https://github.com/<repo>/issues/<n>
+sesh worktree browse --pr      # open the PR for the worktree's branch (via gh)
+sesh worktree browse --print   # print the URL instead of opening it
+```
+
+The URL opens in `[browser].application` when set (macOS), otherwise in the system
+default browser. GitHub redirects `/issues/<n>` to `/pull/<n>` when the number is a
+PR, so foreign PR checkouts work without `--pr`.
 
 #### Listing worktrees with their issue titles
 
@@ -1278,7 +1623,7 @@ sesh worktree list --refresh                # refetch every title, ignoring the 
 ```
 89   Tmuxifier Support
 409  Add git worktree support: `sesh worktree create <number>`
-411  feat: configurable dashboard for sesh
+411  Add Windows and psmux compatibility
 ```
 
 `--path` and `--repo` are two ways to select the same `[[worktree]]` block. Only
@@ -1315,7 +1660,7 @@ sesh worktree picker --refresh                # refetch titles on the way in
 ```
 >  89   OPEN    Tmuxifier Support
   409   MERGED  Add git worktree support: `sesh worktree connect <number>`
-  411   CLOSED  feat: configurable dashboard for sesh
+  411   CLOSED  Add Windows and psmux compatibility
   412
 ```
 
@@ -1364,6 +1709,27 @@ Sesh is the successor to my popular [t-smart-tmux-session-manager](https://githu
 I've decided to start over and build a session manager from the ground up. This time, I'm using a language that's more suited for the task: Go. Go is a compiled language that's fast, statically typed, and has a great standard library. It's perfect for a project like this. I've also decided to make this session manager multiplexer agnostic. It will be able to work with any terminal multiplexer, including tmux, zellij, Wezterm, and more.
 
 The first step is to build a CLI that can interact with tmux and be a drop-in replacement for my previous tmux plugin. Once that's complete, I'll extend it to support other terminal multiplexers.
+
+## Alternatives
+
+If you use a terminal or multiplexer other than tmux, these projects bring the sesh workflow to it.
+
+### Herdr
+
+- [herdr-plugin-sesh](https://github.com/fullerzz/herdr-plugin-sesh): sesh-style workspace picker for [Herdr](https://herdr.dev/), with zoxide integration
+
+### Rex
+
+- [resh](https://github.com/CruelAddict/resh): native macOS session manager for [Rex](https://www.superlogical.com/rex), inspired by sesh
+- [sex](https://github.com/rtuszik/sex): session manager for Rex, built on sesh
+
+### WezTerm
+
+- [smart_workspace_switcher.wezterm](https://github.com/MLFlexer/smart_workspace_switcher.wezterm): smart workspace switcher for [WezTerm](https://wezterm.org/), inspired by sesh's predecessor, the "t" script
+
+### Zellij
+
+- [noren](https://github.com/MaySeikatsu/noren): sesh-style session manager for [Zellij](https://zellij.dev), with zoxide and fzf integration
 
 ## StarMapper
 

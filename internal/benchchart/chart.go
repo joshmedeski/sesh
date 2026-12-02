@@ -103,7 +103,7 @@ func header(base, head *run) string {
 		what string
 		run  *run
 	}{{"baseline", base}, {"current ", head}} {
-		b.WriteString(fmt.Sprintf("  %s  %s\n", bold.Render(r.what), r.run.path))
+		fmt.Fprintf(&b, "  %s  %s\n", bold.Render(r.what), r.run.path)
 		b.WriteString("            " + faint.Render(r.run.env.String()) + "\n")
 		for _, note := range r.run.notes {
 			b.WriteString("            " + faint.Render(note) + "\n")
@@ -176,7 +176,7 @@ func section(m metric, base, head *run, opts options) string {
 	b.WriteString(bold.Render(m.title) + "  " + faint.Render(summary(counted{len(moved), len(shaky), len(still), len(missing)}, len(shown) > 0, scale, opts.all)) + "\n\n")
 	b.WriteString(plot(shown, scale, opts))
 	for _, l := range missing {
-		b.WriteString(fmt.Sprintf("  %s  %s  %s\n", l.style.Render(l.note), l.label, faint.Render(l.from+l.to)))
+		fmt.Fprintf(&b, "  %s  %s  %s\n", l.style.Render(l.note), l.label, faint.Render(l.from+l.to))
 	}
 	return b.String() + "\n"
 }
@@ -302,12 +302,12 @@ func plot(lines []line, scale float64, opts options) string {
 
 	var b strings.Builder
 	for _, l := range lines {
-		b.WriteString(fmt.Sprintf("  %s  %s → %s  %s  %s\n",
+		fmt.Fprintf(&b, "  %s  %s → %s  %s  %s\n",
 			pad(shorten(l.label, labelCol, opts.raw), labelCol, false),
 			pad(l.from, fromCol, true),
 			pad(l.to, toCol, true),
 			axis(l, scale, half),
-			l.style.Render(l.note)))
+			l.style.Render(l.note))
 	}
 	return b.String()
 }
@@ -381,6 +381,12 @@ func delta(r row) string {
 	return fmt.Sprintf("%+.1f%%", relative(r)*100)
 }
 
+// noiseFloor is the smallest delta the runner can tell apart from itself.
+// Measured by charting a commit against its own parent: an unchanged
+// BenchmarkView/n=100 moved 8% between two runs, and six samples of it can
+// still report a spread tight enough to call that separation significant.
+const noiseFloor = 0.05
+
 // significant asks whether a delta clears the noise of the runs it came from.
 // It is what decides whether a benchmark is worth a row at all, so the floor
 // matters: without it, a pair of unusually steady runs reports a 0.3%
@@ -389,7 +395,7 @@ func significant(r row) bool {
 	if len(r.base) == 0 || len(r.head) == 0 || median(r.base) == 0 {
 		return false
 	}
-	return math.Abs(relative(r)) > max(spread(r.base)+spread(r.head), 0.02)
+	return math.Abs(relative(r)) > max(spread(r.base)+spread(r.head), noiseFloor)
 }
 
 func style(r row) lipgloss.Style {

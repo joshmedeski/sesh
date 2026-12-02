@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.27"
+          go-version: "1.26"
       - name: Build all release targets
         uses: goreleaser/goreleaser-action@v7
         with:
@@ -32,19 +32,33 @@ jobs:
           version: "~> v2"
           args: build --snapshot --clean
 
+  lint:
+    name: Lint 🔍
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.26"
+      - name: Create mocks
+        run: go tool mockery
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.14.0
+
   tests:
     name: Tests 🧪
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.27"
+          go-version: "1.26"
       - name: Create mocks
         run: go tool mockery
       # Piping go test straight into go-junit-report hides its output: a
@@ -54,9 +68,10 @@ jobs:
       # status, not the report generator's, so a build failure is a failure
       # regardless of how the XML came out.
       - name: Run tests
+        shell: bash
         run: |
-          go test -cover -race -v ./... 2>&1 | tee test.log
-          status=${PIPESTATUS[0]}
+          status=0
+          go test -cover -race -v ./... 2>&1 | tee test.log || status=$?
           go tool go-junit-report < test.log > report.xml
           exit "$status"
       - name: Test Summary
@@ -92,7 +107,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.27"
+          go-version: "1.26"
       - name: Create mocks
         run: go tool mockery
       # -benchtime is a duration, not an iteration count: `-benchtime=100x`
@@ -124,7 +139,7 @@ jobs:
           mkdir -p bin
           build() {
             for pkg in lister picker; do
-              go test -c -o "$PWD/bin/$1-$pkg.test" "./$pkg"
+              go test -c -o "$PWD/bin/$1-$pkg.test" "./$pkg" || return 1
             done
           }
           build head
@@ -137,8 +152,10 @@ jobs:
           head_sha="$(git rev-parse HEAD)"
           git checkout --detach --quiet "$BASE_SHA"
           find . -name 'mock_*.go' -delete
-          go tool mockery
-          build base
+          if ! (go tool mockery && build base); then
+            echo "::warning::the merge base does not build here; charting head alone"
+            rm -f bin/base-*.test
+          fi
           git checkout --detach --quiet "$head_sha"
           find . -name 'mock_*.go' -delete
           go tool mockery

@@ -2,6 +2,7 @@ package lister
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"sync"
 
@@ -21,6 +22,10 @@ type (
 		HideDuplicates bool
 		Panes          bool
 		Blacklisted    bool
+		Format         string
+		FormatSet      bool
+		IconExcludes   []string
+		SortOrder      model.SortOrder
 	}
 	srcStrategy func(*RealLister) (model.SeshSessions, error)
 )
@@ -39,29 +44,18 @@ var srcStrategies = map[string]srcStrategy{
 	"tmux-pane":  listTmuxPanes,
 }
 
-func (l *RealLister) List(opts ListOptions) (model.SeshSessions, error) {
-	fullDirectory := make(model.SeshSessionMap)
-	fullOrderedIndex := make([]string, 0)
-
-	srcGroups := groupSources(srcs(opts), l.config.SortOrder)
-	srcsOrderedIndex := slices.Concat(srcGroups...)
-
-	resultsChan := make(chan strategyResult, len(srcsOrderedIndex))
-	var wg sync.WaitGroup
-
-	// Window names are display-only and fetched once for all sessions, in
-	// parallel with the source strategies, so they never cost a tmux call per
-	// session.
-	var windowNames map[string][]string
-	if l.config.TUI.ShowWindows && slices.Contains(srcsOrderedIndex, "tmux") {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			windowNames = tmuxWindowNames(l)
-		}()
+// ListSources runs the strategies of the named sources concurrently. A name
+// that is not a source fails the call before any strategy starts.
+func (l *RealLister) ListSources(sources []string) (SourceResults, error) {
+	for _, src := range sources {
+		if _, ok := srcStrategies[src]; !ok {
+			return nil, fmt.Errorf("unknown source %q", src)
+		}
 	}
 
-	for _, src := range srcsOrderedIndex {
+	resultsChan := make(chan strategyResult, len(sources))
+	var wg sync.WaitGroup
+	for _, src := range sources {
 		wg.Add(1)
 		go func(s string) {
 			defer wg.Done()
@@ -69,17 +63,74 @@ func (l *RealLister) List(opts ListOptions) (model.SeshSessions, error) {
 			resultsChan <- strategyResult{source: s, sessions: sessions, err: err}
 		}(src)
 	}
-
 	wg.Wait()
 	close(resultsChan)
 
-	// Collect results into a map for easy lookup
-	resultsMap := make(map[string]model.SeshSessions)
+	results := make(SourceResults, len(sources))
 	for res := range resultsChan {
 		if res.err != nil {
-			return model.SeshSessions{}, res.err
+			return nil, res.err
 		}
-		resultsMap[res.source] = res.sessions
+		results[res.source] = res.sessions
+	}
+	return results, nil
+}
+
+func (l *RealLister) List(opts ListOptions) (model.SeshSessions, error) {
+	return l.ListWith(opts, nil)
+}
+
+// ListWith lists the sources opts request. A requested source that is a key of
+// fetched is taken from there, even when its result is empty; the others are
+// fetched. Keys of fetched that opts do not request are never read, so a result
+// fetched for one view cannot leak into the ordering of another.
+func (l *RealLister) ListWith(opts ListOptions, fetched SourceResults) (model.SeshSessions, error) {
+	fullDirectory := make(model.SeshSessionMap)
+	fullOrderedIndex := make([]string, 0)
+
+	sortOrder := l.config.SortOrder
+	if opts.SortOrder != nil {
+		sortOrder = opts.SortOrder
+	}
+	srcGroups := groupSources(srcs(opts), sortOrder)
+	srcsOrderedIndex := slices.Concat(srcGroups...)
+
+	var missing []string
+	for _, src := range srcsOrderedIndex {
+		if _, ok := fetched[src]; !ok {
+			missing = append(missing, src)
+		}
+	}
+
+	// Window names are display-only and fetched once for all sessions, in
+	// parallel with the source strategies, so they never cost a tmux call per
+	// session.
+	var windowNames map[string][]string
+	var windowsWg sync.WaitGroup
+	if l.config.TUI.ShowWindows && slices.Contains(srcsOrderedIndex, "tmux") {
+		windowsWg.Add(1)
+		go func() {
+			defer windowsWg.Done()
+			windowNames = tmuxWindowNames(l)
+		}()
+	}
+
+	fetchedNow, err := l.ListSources(missing)
+	// The window name lookup must not outlive the call, whether or not a
+	// source failed.
+	windowsWg.Wait()
+	if err != nil {
+		return model.SeshSessions{}, err
+	}
+
+	// Collect results into a map for easy lookup
+	resultsMap := make(map[string]model.SeshSessions)
+	for _, src := range srcsOrderedIndex {
+		if sessions, ok := fetched[src]; ok {
+			resultsMap[src] = sessions
+		} else {
+			resultsMap[src] = fetchedNow[src]
+		}
 	}
 
 	// The directory is filled first so a merged group can look a session up by
@@ -116,19 +167,15 @@ func (l *RealLister) List(opts ListOptions) (model.SeshSessions, error) {
 		fullDirectory = filteredDirectory
 	}
 
-	// HideAttached runs before HideDuplicates so the attached tmux session
-	// is removed from the dedup input. Otherwise tmux would win the dedup
-	// against a same-named config/tmuxinator entry and then be hidden,
-	// leaving no entry for the user to pick.
 	if opts.HideAttached {
-		if attachedSession, ok := GetAttachedTmuxSession(l); ok {
-			for i, index := range fullOrderedIndex {
+		if attached, ok := GetAttachedTmuxSession(l); ok {
+			fullOrderedIndex = slices.DeleteFunc(fullOrderedIndex, func(index string) bool {
 				s := fullDirectory[index]
-				if s.Src == "tmux" && s.Name == attachedSession.Name {
-					fullOrderedIndex = slices.Delete(fullOrderedIndex, i, i+1)
-					break
+				if s.Src == "tmux" {
+					return s.Name == attached.Name
 				}
-			}
+				return opts.HideDuplicates && s.Src == "zoxide" && s.Path == attached.Path
+			})
 		}
 	}
 
@@ -145,7 +192,7 @@ func (l *RealLister) List(opts ListOptions) (model.SeshSessions, error) {
 	}
 	attachWindowNames(sessions, windowNames)
 
-	return sessions, nil
+	return l.Format(sessions, opts)
 }
 
 // groupOrder lays out one sort_order group's sessions. A group of one keeps the

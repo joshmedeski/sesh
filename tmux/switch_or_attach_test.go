@@ -61,10 +61,35 @@ func TestSwitchOrAttach(t *testing.T) {
 		mockOs.ExpectedCalls = nil
 		mockShell.ExpectedCalls = nil
 		mockOs.On("Getenv", "TMUX").Return("")
-		mockShell.On("Cmd", "tmux", "attach-session", "-t", mock.Anything).Return("", nil)
+		mockShell.On("CmdWithOutput", "tmux", "attach-session", "-t", mock.Anything).Return("", nil)
 		response, error := tmux.SwitchOrAttach("dotfiles", model.ConnectOpts{Switch: false})
 		assert.Equal(t, "attaching to tmux session: dotfiles", response)
 		assert.Equal(t, nil, error)
+	})
+
+	t.Run("shows the message once attached", func(t *testing.T) {
+		mockOs.ExpectedCalls = nil
+		mockShell.ExpectedCalls = nil
+		mockOs.On("Getenv", "TMUX").Return("")
+		mockShell.On("CmdWithOutput", "tmux", "attach-session", "-t", "dotfiles:",
+			";", "display-message", "-d", "0", "sesh: pane ##1 failed").Return("", nil)
+		response, err := tmux.SwitchOrAttach("dotfiles", model.ConnectOpts{Message: "sesh: pane #1 failed"})
+		assert.Equal(t, "attaching to tmux session: dotfiles", response)
+		assert.NoError(t, err)
+		mockShell.AssertExpectations(t)
+	})
+
+	t.Run("shows the message after switching", func(t *testing.T) {
+		mockOs.ExpectedCalls = nil
+		mockShell.ExpectedCalls = nil
+		mockShell.Calls = nil
+		stubNoClients(mockOs, mockShell, "tmux")
+		mockShell.On("Cmd", "tmux", "switch-client", "-t", "dotfiles:").Return("", nil)
+		mockShell.On("Cmd", "tmux", "display-message", "-d", "0", "sesh: failed").Return("", nil)
+		response, err := tmux.SwitchOrAttach("dotfiles", model.ConnectOpts{Switch: true, Message: "sesh: failed"})
+		assert.Equal(t, "switching to tmux session: dotfiles", response)
+		assert.NoError(t, err)
+		mockShell.AssertCalled(t, "Cmd", "tmux", "display-message", "-d", "0", "sesh: failed")
 	})
 }
 
@@ -83,21 +108,35 @@ func TestCustomBin(t *testing.T) {
 	t.Run("uses psmux binary for switch client", func(t *testing.T) {
 		mockOs.On("Getenv", "TMUX").Return("/private/tmp/tmux-501/default,72439,4")
 		stubNoClients(mockOs, mockShell, "psmux")
-		mockShell.On("Cmd", "psmux", "switch-client", "-t", "dotfiles").Return("", nil)
+		mockShell.On("Cmd", "psmux", "switch-client", "-t", "dotfiles:").Return("", nil)
 		response, err := psmux.SwitchOrAttach("dotfiles", model.ConnectOpts{Switch: true})
 		assert.Nil(t, err)
 		assert.Equal(t, "switching to tmux session: dotfiles", response)
-		mockShell.AssertCalled(t, "Cmd", "psmux", "switch-client", "-t", "dotfiles")
+		mockShell.AssertCalled(t, "Cmd", "psmux", "switch-client", "-t", "dotfiles:")
 	})
 
 	t.Run("uses psmux binary for attach session", func(t *testing.T) {
 		mockOs.ExpectedCalls = nil
 		mockShell.ExpectedCalls = nil
 		mockOs.On("Getenv", "TMUX").Return("")
-		mockShell.On("Cmd", "psmux", "attach-session", "-t", "dotfiles").Return("", nil)
+		mockShell.On("CmdWithOutput", "psmux", "attach-session", "-t", "dotfiles:").Return("", nil)
 		response, err := psmux.SwitchOrAttach("dotfiles", model.ConnectOpts{Switch: false})
 		assert.Nil(t, err)
 		assert.Equal(t, "attaching to tmux session: dotfiles", response)
-		mockShell.AssertCalled(t, "Cmd", "psmux", "attach-session", "-t", "dotfiles")
+		mockShell.AssertCalled(t, "CmdWithOutput", "psmux", "attach-session", "-t", "dotfiles:")
 	})
+}
+
+func TestSwitchOrAttachDottedSessionName(t *testing.T) {
+	mockOs := new(oswrap.MockOs)
+	mockShell := new(shell.MockShell)
+	tmux := NewTmux(mockOs, mockShell, "")
+	stubNoClients(mockOs, mockShell, "tmux")
+	mockShell.On("Cmd", "tmux", "switch-client", "-t", "example.session:").Return("", nil)
+
+	response, err := tmux.SwitchOrAttach("example.session", model.ConnectOpts{Switch: true})
+
+	assert.Nil(t, err)
+	assert.Equal(t, "switching to tmux session: example.session", response)
+	mockShell.AssertCalled(t, "Cmd", "tmux", "switch-client", "-t", "example.session:")
 }

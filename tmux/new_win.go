@@ -15,17 +15,16 @@ const windowTargetFormat = "#{session_name}:#{window_index}"
 func (t *RealTmux) NewWindowInSession(opts model.TmuxWindowOpts) (string, error) {
 	args := []string{"new-window", "-P", "-F", windowTargetFormat}
 	if opts.Name != "" {
-		args = append(args, "-n", opts.Name)
+		args = append(args, "-n", escapeFormatKeepStyles(opts.Name))
 	}
 	if opts.StartDir != "" {
-		args = append(args, "-c", opts.StartDir)
+		args = append(args, "-c", escapeFormat(opts.StartDir))
 	}
 	if opts.Background {
 		args = append(args, "-d")
 	}
 	if opts.TargetSession != "" {
-		// trailing colon forces session (not window) target resolution
-		args = append(args, "-t", opts.TargetSession+":")
+		args = append(args, "-t", sessionTarget(opts.TargetSession))
 	}
 	if opts.Command != "" {
 		args = append(args, "--", opts.Command)

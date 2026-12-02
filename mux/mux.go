@@ -45,6 +45,7 @@ type Mux interface {
 	// call. format is a tmux format string; backends without a format language
 	// ignore it.
 	ListAllWindowNames(format string) (map[string][]string, error)
+	ListAllWindows() (map[string][]model.TmuxWindow, error)
 	NewWindowInSession(opts model.TmuxWindowOpts) (string, error)
 	NextWindowInSession(targetSession string) (string, error)
 	SelectWindow(targetWindow string) (string, error)
@@ -66,4 +67,22 @@ type ClientSwitcher interface {
 	// no better answer than the multiplexer's default.
 	ResolveClient() string
 	SwitchClientTarget(client string, targetSession string) (string, error)
+}
+
+// Messenger shows a transient message in the multiplexer's status area.
+type Messenger interface {
+	DisplayMessage(message string) (string, error)
+}
+
+// PaneLayout splits windows into configured panes and arranges them.
+type PaneLayout interface {
+	NewPaneInWindow(opts model.TmuxPaneOpts) (string, error)
+	SelectLayout(targetWindow string, layout string) (string, error)
+	SelectPaneByID(paneID string) (string, error)
+	ZoomPane(target string) (string, error)
+}
+
+// SessionKiller ends a session, which backs ctrl+x in the picker.
+type SessionKiller interface {
+	KillSession(target string) (string, error)
 }

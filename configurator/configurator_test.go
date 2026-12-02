@@ -33,13 +33,16 @@ func (o *testOs) UserConfigDir() (string, error) {
 }
 
 func (o *testOs) ReadFile(name string) ([]byte, error) {
+	// Slash normalization for Windows compatibility.
+	cleanName := filepath.ToSlash(filepath.Clean(name))
+
 	if o.readFileErr != nil {
-		if err, ok := o.readFileErr[name]; ok {
+		if err, ok := o.readFileErr[cleanName]; ok {
 			return nil, err
 		}
 	}
 	if o.files != nil {
-		if data, ok := o.files[name]; ok {
+		if data, ok := o.files[cleanName]; ok {
 			return data, nil
 		}
 	}
@@ -80,7 +83,8 @@ func (o *testOs) ReadDir(name string) ([]os.DirEntry, error) {
 
 func testdataPath(name string) string {
 	abs, _ := filepath.Abs(filepath.Join("testdata", name))
-	return abs
+	// Slash normalization for Windows compatibility.
+	return filepath.ToSlash(abs)
 }
 
 func TestGetConfig_DefaultPath(t *testing.T) {
@@ -210,14 +214,17 @@ func TestGetConfig_ImportPathWithEnvVar(t *testing.T) {
 
 	mainTOML := []byte(`import = ["$CONFIGS/imported.toml"]` + "\n")
 
+	// Windows-compatible absolute path (with drive letter on Windows)
+	importPath, _ := filepath.Abs("/custom/dir/imported.toml")
+
 	mockOs := &testOs{
 		homeDir: "/home/testuser",
 		envVars: map[string]string{
 			"CONFIGS": "/custom/dir",
 		},
 		files: map[string][]byte{
-			"/main/sesh.toml":           mainTOML,
-			"/custom/dir/imported.toml": importData,
+			"/main/sesh.toml":            mainTOML,
+			filepath.ToSlash(importPath): importData,
 		},
 	}
 	mockPath := pathwrap.NewPath()
@@ -259,6 +266,42 @@ func TestGetConfig_ImportPathWithTilde(t *testing.T) {
 	assert.Equal(t, "test-session", config.SessionConfigs[0].Name)
 }
 
+func TestGetConfig_ImportsWorktreeConfigs(t *testing.T) {
+	mockOs := &testOs{
+		homeDir: "/home/testuser",
+		files: map[string][]byte{
+			"/main/sesh.toml":                []byte(`import = ["~/imports/wt.toml"]` + "\n"),
+			"/home/testuser/imports/wt.toml": []byte("[[worktree]]\nrepo = \"owner/repo\"\npath = \"~/c/repo\"\n"),
+		},
+	}
+	c := NewConfiguratorWithPath(mockOs, pathwrap.NewPath(), &runtimewrap.MockRunTime{}, "/main/sesh.toml")
+	config, err := c.GetConfig()
+
+	require.NoError(t, err)
+	require.Len(t, config.WorktreeConfigs, 1)
+	assert.Equal(t, "owner/repo", config.WorktreeConfigs[0].Repo)
+	assert.Equal(t, model.ForgeGithub, config.WorktreeConfigs[0].Forge)
+}
+
+func TestGetConfig_ImportAbsolutePathResolvesPlatformRoot(t *testing.T) {
+	importPath, err := filepath.Abs("/imports/abs.toml")
+	require.NoError(t, err)
+
+	mockOs := &testOs{
+		homeDir: "/home/testuser",
+		files: map[string][]byte{
+			"/main/sesh.toml":            []byte(`import = ["/imports/abs.toml"]` + "\n"),
+			filepath.ToSlash(importPath): []byte("[[session]]\nname = \"abs\"\npath = \"~/abs\"\n"),
+		},
+	}
+	c := NewConfiguratorWithPath(mockOs, pathwrap.NewPath(), &runtimewrap.MockRunTime{}, "/main/sesh.toml")
+	config, err := c.GetConfig()
+
+	require.NoError(t, err)
+	require.Len(t, config.SessionConfigs, 1)
+	assert.Equal(t, "abs", config.SessionConfigs[0].Name)
+}
+
 // configFromTOML loads a config straight from TOML content, going through the
 // same defaults and validation as a real config file.
 func configFromTOML(t *testing.T, contents string) (model.Config, error) {
@@ -287,6 +330,28 @@ func TestGetConfig_AliasAutoConnectDelayInvalid(t *testing.T) {
 	_, err := configFromTOML(t, "[tui]\nalias_auto_connect_delay = \"soon\"\n")
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "invalid alias_auto_connect_delay")
+}
+
+func TestGetConfig_WindowPanes(t *testing.T) {
+	const pane = "[[pane]]\nname = \"logs\"\n"
+
+	t.Run("accepts a preset layout and defined panes", func(t *testing.T) {
+		config, err := configFromTOML(t, pane+"[[window]]\nname = \"dev\"\npanes = [\"logs\"]\nlayout = \"main-vertical\"\n")
+		assert.NoError(t, err)
+		assert.Equal(t, []string{"logs"}, config.WindowConfigs[0].Panes)
+	})
+
+	t.Run("accepts a custom layout string", func(t *testing.T) {
+		const layout = "bb62,80x24,0,0{40x24,0,0,0,39x24,41,0,1}"
+		config, err := configFromTOML(t, pane+"[[window]]\nname = \"dev\"\npanes = [\"logs\"]\nlayout = \""+layout+"\"\n")
+		assert.NoError(t, err)
+		assert.Equal(t, layout, config.WindowConfigs[0].Layout)
+	})
+
+	t.Run("rejects a pane that is not defined", func(t *testing.T) {
+		_, err := configFromTOML(t, "[[window]]\nname = \"dev\"\npanes = [\"logs\"]\n")
+		assert.ErrorContains(t, err, `window "dev" uses pane "logs", which is not defined in config`)
+	})
 }
 
 func TestGetConfig_AliasFilterPrefixDefault(t *testing.T) {
@@ -359,6 +424,31 @@ path = "~/.config"
 	assert.Equal(t, "📓", config.SessionConfigs[0].Icon)
 	assert.Equal(t, "", config.SessionConfigs[1].Icon,
 		"a session without an icon keeps its source glyph")
+}
+
+func TestGetConfig_SourceIcons(t *testing.T) {
+	config, err := configFromTOML(t, `
+[icons]
+tmux = { icon = "T", color = "magenta" }
+
+[icons.zoxide]
+icon = "📁"
+`)
+	assert.NoError(t, err)
+	assert.Equal(t, map[string]model.SourceIcon{
+		"tmux":   {Icon: "T", Color: "magenta"},
+		"zoxide": {Icon: "📁"},
+	}, config.Icons)
+}
+
+func TestGetConfig_SourceIconInvalidColor(t *testing.T) {
+	_, err := configFromTOML(t, "[icons]\ntmux = { color = \"purple\" }\n")
+	assert.ErrorContains(t, err, `icons.tmux.color: unknown color "purple"`)
+}
+
+func TestGetConfig_SourceIconUnknownSource(t *testing.T) {
+	_, err := configFromTOML(t, "[icons]\nzoxdie = { icon = \"Z\" }\n")
+	assert.ErrorContains(t, err, `icons: unknown source "zoxdie"`)
 }
 
 func TestGetConfig_DuplicateAliases(t *testing.T) {
@@ -507,4 +597,14 @@ func TestGetConfig_GroupSeparator(t *testing.T) {
 	config, err = configFromTOML(t, "[tui]\ngroup_separator = true\n")
 	assert.NoError(t, err)
 	assert.True(t, config.TUI.GroupSeparator)
+}
+
+func TestGetConfig_Pointer(t *testing.T) {
+	config, err := configFromTOML(t, "")
+	assert.NoError(t, err)
+	assert.Equal(t, "> ", config.TUI.Pointer, "the default marker")
+
+	config, err = configFromTOML(t, "[tui]\npointer = \"❯ \"\n")
+	assert.NoError(t, err)
+	assert.Equal(t, "❯ ", config.TUI.Pointer)
 }

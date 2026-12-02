@@ -2,14 +2,17 @@ package picker
 
 import (
 	"fmt"
-	"image/color"
+	"log/slog"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/sahilm/fuzzy"
 
 	"github.com/joshmedeski/sesh/v2/icon"
@@ -22,6 +25,8 @@ type sessionItem struct {
 	searchName string // normalized name used for fuzzy matching
 	src        string // source type (tmux, config, zoxide, tmuxinator)
 	icon       string // custom icon from config, "" to use the source glyph
+	title      string // worktree issue title shown after the name, "" for none
+	number     int
 }
 
 // sessionItems implements fuzzy.Source for fuzzy matching.
@@ -54,6 +59,10 @@ type FetchFunc func() (model.SeshSessions, error)
 // IconFunc resolves the icon configured for a session, returning "" when none
 // is and the source glyph should be used instead.
 type IconFunc func(session model.SeshSession) string
+
+// WorktreeFunc resolves the [[worktree]] issue a session path sits under,
+// returning nil for a path outside every worktree root.
+type WorktreeFunc func(path string) *model.WorktreeInfo
 
 // PreviewFunc renders the preview of a single session. It is called from a
 // tea.Cmd, never from Update or View: some strategies shell out, and blocking
@@ -111,6 +120,9 @@ type Options struct {
 	SeparatorAware bool
 	Prompt         string
 	Placeholder    string
+	// Pointer marks the highlighted row. It is padded on the right to the
+	// two-cell gutter; a wider one falls back to the default with a warning.
+	Pointer string
 	// Query pre-fills the filter input. It goes in as if it had been typed —
 	// the sigils for alias and index mode included — but never triggers alias
 	// auto-connect on its own, which stays a reward for an actual keystroke.
@@ -128,9 +140,13 @@ type Options struct {
 	// Icon resolves the icon configured for a session. Nil means no session
 	// declares one, so every row keeps its source glyph.
 	Icon IconFunc
+	// Worktree resolves the worktree issue whose title is shown after a
+	// session's name. Nil means no worktree is configured.
+	Worktree WorktreeFunc
 	// IconWidth is the display width the icon column is padded to. Anything
 	// below 1 means the single cell the source glyphs need.
 	IconWidth int
+	Glyphs    icon.Glyphs
 	// Preview starts the picker with the preview pane showing. It can still be
 	// toggled at runtime, and is ignored on a terminal narrower than
 	// PreviewMinWidth.
@@ -146,13 +162,21 @@ type Options struct {
 	PreviewBorder string
 	// PreviewFunc renders previews. Nil disables the pane entirely.
 	PreviewFunc PreviewFunc
-	// GroupSeparator draws a faint rule between sort_order groups. It is
+	// GroupSeparator draws a gray rule between sort_order groups. It is
 	// suppressed while the list is filtered, where the groups no longer occupy
 	// contiguous ranges.
 	GroupSeparator bool
-	// Remove drops an entry from the frecency backend. Nil leaves ctrl+x
-	// inert.
+	// Remove drops an entry from the frecency backend, and Kill ends a live
+	// tmux session. Nil leaves ctrl+x inert on the rows it would have owned.
 	Remove RemoveFunc
+	Kill   KillFunc
+	// PreviewFormat rewraps a fetched preview to the width of the pane it is
+	// drawn in. Nil shows previews as fetched.
+	PreviewFormat func(content string, width int) string
+	// MultiSelect lets tab mark rows; enter then returns every marked row.
+	MultiSelect bool
+	// Numbered prefixes each row with its position in the fetched list.
+	Numbered bool
 }
 
 type Model struct {
@@ -176,15 +200,20 @@ type Model struct {
 	showIcons      bool
 	showWindows    bool
 	separatorAware bool
-	focusCmd       tea.Cmd
-	loading        bool
-	fetchFunc      FetchFunc
-	loadErr        error
+	// pointer is the configured highlight marker, already checked against the
+	// gutter so the row loop only has to pad it.
+	pointer   string
+	focusCmd  tea.Cmd
+	loading   bool
+	fetchFunc FetchFunc
+	loadErr   error
 
 	// iconFunc resolves a session's configured icon, and iconWidth is the width
 	// the icon column is padded to so wide icons keep the names aligned.
-	iconFunc  IconFunc
-	iconWidth int
+	iconFunc     IconFunc
+	worktreeFunc WorktreeFunc
+	iconWidth    int
+	glyphs       icon.Glyphs
 
 	// aliases is keyed by lowercased alias; aliasByName is keyed by session
 	// name so rows can be tagged while rendering.
@@ -197,11 +226,12 @@ type Model struct {
 	// tick can tell whether it is stale.
 	aliasSeq int
 
-	// removeFunc drops an entry from the frecency backend, and confirm is the
-	// dialog guarding it — non-nil only while it is open, so its presence is
-	// the mode. status is a one-line message under the filter input,
-	// cleared by the next keypress.
+	// removeFunc drops an entry from the frecency backend and killFunc ends a
+	// live tmux session; confirm is the dialog guarding both — non-nil only
+	// while it is open, so its presence is the mode. status is a one-line
+	// message under the filter input, cleared by the next keypress.
 	removeFunc RemoveFunc
+	killFunc   KillFunc
 	confirm    *confirmState
 	status     string
 
@@ -222,25 +252,13 @@ type Model struct {
 	// previewSeq increments on every request so a result that arrives after the
 	// cursor moved on can be told apart from the current one.
 	previewSeq int
-}
 
-// srcIcon returns the nerd font icon and color for a session source. The icon
-// carries a trailing space, so it is the whole icon cell for the single-width
-// glyphs it comes from; iconCell pads it when a wider icon is in play.
-func srcIcon(src string) (string, color.Color) {
-	if g, ok := icon.Glyphs[src]; ok {
-		var ansi int
-		switch {
-		case g.ColorCode >= 90 && g.ColorCode <= 97:
-			ansi = g.ColorCode - 82
-		case g.ColorCode >= 30 && g.ColorCode <= 37:
-			ansi = g.ColorCode - 30
-		default:
-			ansi = g.ColorCode
-		}
-		return g.Icon + " ", lipgloss.ANSIColor(ansi)
-	}
-	return "? ", lipgloss.ANSIColor(8)
+	previewFormat func(content string, width int) string
+
+	multiSelect bool
+	numbered    bool
+	marked      map[string]bool
+	chosenAll   []string
 }
 
 // iconCell renders the icon column for a row: the icon configured for the
@@ -259,17 +277,7 @@ func srcIcon(src string) (string, color.Color) {
 // space makes up the difference for that one icon without shifting any other
 // row.
 func (m Model) iconCell(item sessionItem) string {
-	if item.icon == "" {
-		glyph, clr := srcIcon(item.src)
-		return padIcon(lipgloss.NewStyle().Foreground(clr).Render(glyph), m.iconWidth+1)
-	}
-	override := strings.TrimRight(item.icon, " ")
-	return item.icon + " " + padding(m.iconWidth+1-lipgloss.Width(override+" "))
-}
-
-// padIcon right-pads an icon cell to width.
-func padIcon(cell string, width int) string {
-	return cell + padding(width-lipgloss.Width(cell))
+	return m.glyphs.Cell(item.icon, item.src, m.iconWidth)
 }
 
 func padding(n int) string {
@@ -277,6 +285,37 @@ func padding(n int) string {
 		return ""
 	}
 	return strings.Repeat(" ", n)
+}
+
+// pointerGutter is the width of the column before every row's content. The
+// filter indent, the separator rule, and the status line all assume it.
+const pointerGutter = 2
+
+// normalizePointer keeps the highlight marker inside the row gutter. A wider
+// one would push the content of every row out of line, and truncating it would
+// cut a glyph, so it falls back to the default and says so once when the picker
+// starts.
+func normalizePointer(pointer string) string {
+	if pointer == "" {
+		return model.DefaultPointer
+	}
+	if width := lipgloss.Width(pointer); width > pointerGutter {
+		slog.Warn("tui pointer is wider than the row gutter, using the default",
+			"pointer", pointer, "width", width)
+		return model.DefaultPointer
+	}
+	return pointer
+}
+
+// pointerPrefixes renders the gutter for the highlighted row and for every
+// other row. Both are exactly pointerGutter cells, so names stay in one column
+// whichever marker is configured. It is called once per frame, not per row.
+func pointerPrefixes(pointer string) (highlighted, blank string) {
+	highlighted = lipgloss.NewStyle().
+		Foreground(lipgloss.ANSIColor(2)).
+		Bold(true).
+		Render(pointer + padding(pointerGutter-lipgloss.Width(pointer)))
+	return highlighted, padding(pointerGutter)
 }
 
 // Powerline half circles used to round off the alias chip. They are nerd font
@@ -361,13 +400,20 @@ func normalizeSeparators(s string) string {
 	return separatorReplacer.Replace(s)
 }
 
-func buildItems(sessions model.SeshSessions, separatorAware bool, resolveIcon IconFunc) sessionItems {
+func buildItems(sessions model.SeshSessions, separatorAware bool, resolveIcon IconFunc, resolveWorktree WorktreeFunc) sessionItems {
 	items := make(sessionItems, 0, len(sessions.OrderedIndex))
 	for _, key := range sessions.OrderedIndex {
 		s := sessions.Directory[key]
+		if s.Worktree == nil && resolveWorktree != nil {
+			s.Worktree = resolveWorktree(s.Path)
+		}
+		title := worktreeTitle(s)
 		searchName := s.Name
+		if title != "" {
+			searchName += titleGap + title
+		}
 		if separatorAware {
-			searchName = normalizeSeparators(s.Name)
+			searchName = normalizeSeparators(searchName)
 		}
 		var icn string
 		if resolveIcon != nil {
@@ -379,15 +425,44 @@ func buildItems(sessions model.SeshSessions, separatorAware bool, resolveIcon Ic
 			searchName: searchName,
 			src:        s.Src,
 			icon:       icn,
+			title:      title,
+			number:     len(items) + 1,
 		})
 	}
 	return items
+}
+
+const titleGap = " "
+
+func worktreeTitle(s model.SeshSession) string {
+	if s.Worktree == nil || strings.Contains(s.Name, s.Worktree.Title) {
+		return ""
+	}
+	return s.Worktree.Title
+}
+
+func splitMatches(indexes []int, name, title string) (nameMatches, titleMatches []int) {
+	titleStart := len(name) + len(titleGap)
+	for _, idx := range indexes {
+		switch {
+		case idx < len(name):
+			nameMatches = append(nameMatches, utf8.RuneCountInString(name[:idx]))
+		case idx >= titleStart && idx-titleStart < len(title):
+			titleMatches = append(titleMatches, utf8.RuneCountInString(title[:idx-titleStart]))
+		}
+	}
+	return nameMatches, titleMatches
 }
 
 func New(fetchFunc FetchFunc, opts Options) Model {
 	ti := textinput.New()
 	ti.Placeholder = opts.Placeholder
 	ti.Prompt = opts.Prompt
+	ti.SetVirtualCursor(false)
+	styles := ti.Styles()
+	styles.Cursor.Blink = false
+	styles.Cursor.Color = nil
+	ti.SetStyles(styles)
 	// SetValue leaves the cursor at the end, so the pre-filled query reads as
 	// something just typed and can be backspaced away.
 	ti.SetValue(opts.Query)
@@ -397,13 +472,21 @@ func New(fetchFunc FetchFunc, opts Options) Model {
 		aliasByName[alias.Target] = alias.Alias
 	}
 
+	glyphs := opts.Glyphs
+	if glyphs == nil {
+		glyphs, _ = icon.SourceGlyphs(nil)
+	}
+
 	m := Model{
 		filterInput:             ti,
 		showIcons:               opts.ShowIcons,
 		showWindows:             opts.ShowWindows,
 		separatorAware:          opts.SeparatorAware,
+		pointer:                 normalizePointer(opts.Pointer),
 		iconFunc:                opts.Icon,
+		worktreeFunc:            opts.Worktree,
 		iconWidth:               max(opts.IconWidth, 1),
+		glyphs:                  glyphs,
 		loading:                 true,
 		fetchFunc:               fetchFunc,
 		aliases:                 opts.Aliases,
@@ -412,12 +495,17 @@ func New(fetchFunc FetchFunc, opts Options) Model {
 		aliasAutoConnectDelay:   opts.AliasAutoConnectDelay,
 		disableAliasAutoConnect: opts.DisableAliasAutoConnect,
 		removeFunc:              opts.Remove,
+		killFunc:                opts.Kill,
 		previewFunc:             opts.PreviewFunc,
 		previewOn:               opts.Preview,
 		previewWidthPct:         previewWidth(opts.PreviewWidth),
 		previewMinWidth:         previewMinWidth(opts.PreviewMinWidth),
 		previewBorderName:       previewBorder(opts.PreviewBorder),
 		groupSeparator:          opts.GroupSeparator,
+		previewFormat:           opts.PreviewFormat,
+		multiSelect:             opts.MultiSelect,
+		numbered:                opts.Numbered,
+		marked:                  map[string]bool{},
 	}
 	m.focusCmd = m.filterInput.Focus()
 	return m
@@ -481,8 +569,13 @@ func (m *Model) schedulePreview() tea.Cmd {
 
 func (m Model) fetchPreview(seq int, name string) tea.Cmd {
 	previewFunc := m.previewFunc
+	format := m.previewFormat
+	width := m.previewCols() - m.previewChrome()
 	return func() tea.Msg {
 		content, err := previewFunc(name)
+		if err == nil && format != nil {
+			content = format(content, width)
+		}
 		return previewLoadedMsg{seq: seq, name: name, content: content, err: err}
 	}
 }
@@ -525,7 +618,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		m.loading = false
-		m.allItems = buildItems(msg.sessions, m.separatorAware, m.iconFunc)
+		m.allItems = buildItems(msg.sessions, m.separatorAware, m.iconFunc, m.worktreeFunc)
 		m.applyFilter()
 		return m, m.schedulePreview()
 
@@ -533,10 +626,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			// The row is still in the list, and saying nothing would read as a
 			// removal that worked.
-			m.status = removalFailed(msg.err)
+			m.status = removalFailed(msg.action, msg.err)
 			return m, nil
 		}
-		m.dropItem(msg.name, msg.path)
+		m.dropItem(msg.action, msg.name, msg.path)
 		return m, m.schedulePreview()
 
 	case tea.WindowSizeMsg:
@@ -564,6 +657,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				selected := m.filtered[m.cursor]
 				m.chosen = selected.item.name
 			}
+			m.chosenAll = m.markedNames()
+			if len(m.chosenAll) == 0 && m.chosen != "" {
+				m.chosenAll = []string{m.chosen}
+			}
 			return m, tea.Quit
 
 		case "esc", "ctrl+c":
@@ -584,6 +681,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		case "ctrl+d":
 			m.cursorDown(m.visibleCount() / 2)
+			return m, m.schedulePreview()
+
+		case "tab":
+			if !m.multiSelect {
+				break
+			}
+			if name, ok := m.highlightedName(); ok {
+				m.marked[name] = !m.marked[name]
+			}
+			m.cursorDown(1)
 			return m, m.schedulePreview()
 
 		case "ctrl+x":
@@ -1003,7 +1110,7 @@ func (m Model) visibleCount() int {
 }
 
 const (
-	// maxListWidth is the widest the session list gets, split or not.
+	// maxListWidth is the widest the session list gets beside the preview.
 	maxListWidth = 60
 	// minListWidth is the narrowest list worth splitting off; the preview gives
 	// columns back to stay above it.
@@ -1067,11 +1174,12 @@ func (m Model) previewCols() int {
 }
 
 func (m Model) contentWidth() int {
-	w := m.width - m.previewCols()
+	cols := m.previewCols()
+	w := m.width - cols
 	if w < 30 {
 		w = minListWidth
 	}
-	if w > maxListWidth {
+	if cols > 0 && w > maxListWidth {
 		w = maxListWidth
 	}
 	return w
@@ -1081,7 +1189,7 @@ func (m Model) View() tea.View {
 	var b strings.Builder
 
 	// Filter input
-	b.WriteString("  " + m.filterInput.View())
+	b.WriteString(filterIndent + m.filterInput.View())
 	b.WriteString("\n")
 	// The status shares the blank line under the filter, so showing one never
 	// moves the list.
@@ -1115,7 +1223,7 @@ func (m Model) View() tea.View {
 			end = len(m.rows)
 		}
 
-		cursorStyle := lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(2)).Bold(true)
+		cursorPrefix, blankPrefix := pointerPrefixes(m.pointer)
 		matchStyle := lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(2)).Bold(true)
 		normalStyle := lipgloss.NewStyle()
 		windowStyle := lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(8)).Faint(true)
@@ -1124,6 +1232,8 @@ func (m Model) View() tea.View {
 		// Index mode numbers the rows so the jump target can be read off the
 		// list instead of counted.
 		_, indexMode := m.indexFilterQuery(m.filterInput.Value())
+		numberWidth := len(strconv.Itoa(len(m.allItems)))
+		cursorPrefixStyle := lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(2)).Bold(true)
 
 		for r := m.offset; r < end; r++ {
 			if m.rows[r].separator {
@@ -1133,12 +1243,18 @@ func (m Model) View() tea.View {
 			}
 			i := m.rows[r].index
 			item := m.filtered[i]
-			prefix := "  "
+			prefix := blankPrefix
 			if i == m.cursor {
-				prefix = cursorStyle.Render("> ")
+				prefix = cursorPrefix
 			}
 			if indexMode {
 				prefix += indexGutter(i, indexStyle)
+			}
+			if m.multiSelect {
+				prefix += markGutter(m.marked[item.item.name], cursorPrefixStyle)
+			}
+			if m.numbered {
+				prefix += indexStyle.Render(fmt.Sprintf("%*d ", numberWidth, item.item.number))
 			}
 
 			var tag string
@@ -1146,19 +1262,26 @@ func (m Model) View() tea.View {
 				tag = m.iconCell(item.item)
 			}
 			chip := m.aliasChip(item.item.name, item.chipMatchLen)
-			name := highlightMatches(item.item.name, item.matchedIndexes, matchStyle, normalStyle)
+			nameMatches, titleMatches := splitMatches(item.matchedIndexes, item.item.name, item.item.title)
+			name := highlightMatches(item.item.name, nameMatches, matchStyle, normalStyle)
+			used := lipgloss.Width(prefix) + lipgloss.Width(tag) + lipgloss.Width(chip) + lipgloss.Width(item.item.name)
+
+			var title string
+			if budget := m.contentWidth() - used; item.item.title != "" && budget > len(titleGap) {
+				title = ansi.Truncate(titleGap+highlightMatches(item.item.title, titleMatches, matchStyle, normalStyle), budget, "…")
+				used += lipgloss.Width(title)
+			}
 
 			var windows string
 			if m.showWindows {
 				// Window names are display-only: they are never highlighted as
 				// matches and never become part of the selected value.
-				used := lipgloss.Width(prefix) + lipgloss.Width(tag) + lipgloss.Width(chip) + lipgloss.Width(item.item.name)
 				if text := windowsText(item.item.session.WindowNames, m.contentWidth()-used); text != "" {
 					windows = windowStyle.Render(text)
 				}
 			}
 
-			b.WriteString(fmt.Sprintf("%s%s%s%s%s\n", prefix, tag, chip, name, windows))
+			fmt.Fprintf(&b, "%s%s%s%s%s%s\n", prefix, tag, chip, name, title, windows)
 		}
 
 		// Pad remaining visible lines
@@ -1188,10 +1311,16 @@ func (m Model) View() tea.View {
 	// Full window mode: the picker fills the terminal and hands the user's
 	// scrollback back untouched when it quits.
 	v.AltScreen = true
+	if c := m.filterInput.Cursor(); c != nil && m.confirm == nil {
+		c.X += len(filterIndent)
+		v.Cursor = c
+	}
 	return v
 }
 
-// separatorRule draws the boundary between two sort_order groups: a faint rule
+const filterIndent = "  "
+
+// separatorRule draws the boundary between two sort_order groups: a gray rule
 // across the list column, so a glance says whether the row under the cursor is
 // a live tmux session or somewhere to go.
 func (m Model) separatorRule() string {
@@ -1199,7 +1328,7 @@ func (m Model) separatorRule() string {
 	if width < 1 {
 		width = 1
 	}
-	return lipgloss.NewStyle().Faint(true).Render("  " + strings.Repeat("─", width))
+	return lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(8)).Render("  " + strings.Repeat("─", width))
 }
 
 // indexGutter renders the jump number for the row at position i, or blanks of
@@ -1351,6 +1480,28 @@ func highlightMatches(s string, indexes []int, matchStyle, normalStyle lipgloss.
 }
 
 func (m Model) Chosen() string { return m.chosen }
+
+// ChosenAll returns the marked rows in list order, or the highlighted row when
+// none were marked.
+func (m Model) ChosenAll() []string { return m.chosenAll }
+
 func (m Model) Quit() bool     { return m.quit }
 func (m Model) LoadErr() error { return m.loadErr }
 func (m Model) Loading() bool  { return m.loading }
+
+func (m Model) markedNames() []string {
+	var names []string
+	for _, item := range m.allItems {
+		if m.marked[item.name] {
+			names = append(names, item.name)
+		}
+	}
+	return names
+}
+
+func markGutter(marked bool, style lipgloss.Style) string {
+	if marked {
+		return style.Render("+ ")
+	}
+	return "  "
+}

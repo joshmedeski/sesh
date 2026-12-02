@@ -22,6 +22,9 @@ func NewListCommand(base *BaseDeps) *cobra.Command {
 			}
 			if deps.CachingLister != nil {
 				defer deps.CachingLister.Wait()
+				if noCache, _ := cmd.Flags().GetBool("no-cache"); noCache {
+					deps.CachingLister.SkipRead()
+				}
 			}
 
 			config, _ := cmd.Flags().GetBool("config")
@@ -35,6 +38,13 @@ func NewListCommand(base *BaseDeps) *cobra.Command {
 			hideDuplicates, _ := cmd.Flags().GetBool("hide-duplicates")
 			panes, _ := cmd.Flags().GetBool("panes")
 			blacklisted, _ := cmd.Flags().GetBool("blacklisted")
+			listFormat, _ := cmd.Flags().GetString("format")
+			formatChanged := cmd.Flags().Changed("format")
+			iconExcludes, _ := cmd.Flags().GetStringSlice("icons-exclude")
+
+			if jsonOutput && formatChanged {
+				return errors.New("--format cannot be used with --json")
+			}
 
 			if panes && !deps.Mux.IsAttached() {
 				return errors.New("--panes requires being inside a tmux session")
@@ -52,13 +62,16 @@ func NewListCommand(base *BaseDeps) *cobra.Command {
 				HideDuplicates: hideDuplicates,
 				Panes:          panes,
 				Blacklisted:    blacklisted,
+				Format:         listFormat,
+				FormatSet:      formatChanged,
+				IconExcludes:   iconExcludes,
 			})
 			if err != nil {
 				return fmt.Errorf("couldn't list sessions: %q", err)
 			}
 
 			if jsonOutput {
-				var sessionsArray []model.SeshSession
+				sessionsArray := make([]model.SeshSession, 0, len(sessions.OrderedIndex))
 				for _, i := range sessions.OrderedIndex {
 					sessionsArray = append(sessionsArray, sessions.Directory[i])
 				}
@@ -67,15 +80,7 @@ func NewListCommand(base *BaseDeps) *cobra.Command {
 			}
 
 			for _, i := range sessions.OrderedIndex {
-				name := sessions.Directory[i].Name
-				if icons {
-					if noColor {
-						name = deps.Icon.AddIconNoColor(sessions.Directory[i])
-					} else {
-						name = deps.Icon.AddIcon(sessions.Directory[i])
-					}
-				}
-				fmt.Println(name)
+				fmt.Println(sessions.Directory[i].Name)
 			}
 
 			return nil
@@ -93,6 +98,9 @@ func NewListCommand(base *BaseDeps) *cobra.Command {
 	cmd.Flags().BoolP("hide-duplicates", "d", false, "hide duplicate entries")
 	cmd.Flags().BoolP("panes", "p", false, "show panes in current session")
 	cmd.Flags().BoolP("blacklisted", "b", false, "show blacklisted sessions")
+	cmd.Flags().String("format", "", "format each session row ({name}, {session}, {source}, {path}, {active_window_name}, {active_window_name_prefix}; colors: {fg:yellow}...{/fg})")
+	cmd.Flags().StringSlice("icons-exclude", nil, "don't show source icons for these session sources (for example: tmux)")
+	cmd.Flags().Bool("no-cache", false, "list live sessions instead of reading the cache (still refreshes it)")
 
 	return cmd
 }

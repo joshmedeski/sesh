@@ -33,7 +33,7 @@ func TestListTmuxSessions(t *testing.T) {
 			GroupList:         []string{""},
 			GroupAttachedList: []string{""},
 			Stack:             []int{2, 1},
-			Alerts:            []int{},
+			Alerts:            []string{},
 			GroupSize:         0,
 			GroupAttached:     0,
 			Attached:          0,
@@ -60,7 +60,7 @@ func TestListTmuxSessions(t *testing.T) {
 			GroupList:         []string{""},
 			GroupAttachedList: []string{""},
 			Stack:             []int{2, 1},
-			Alerts:            []int{},
+			Alerts:            []string{},
 			GroupSize:         0,
 			GroupAttached:     0,
 			Attached:          0,
@@ -77,7 +77,7 @@ func TestListTmuxSessions(t *testing.T) {
 		mockHome := new(home.MockHome)
 		mockZoxide := new(zoxide.MockZoxide)
 		mockTmuxinator := new(tmuxinator.MockTmuxinator)
-		lister := NewLister(mockConfig, mockHome, mockTmux, mockZoxide, mockTmuxinator)
+		lister := NewLister(mockConfig, mockHome, mockTmux, mockZoxide, mockTmuxinator, nil, nil, nil)
 
 		realLister, ok := lister.(*RealLister)
 		if !ok {
@@ -168,7 +168,7 @@ func TestGetLastTmuxSession(t *testing.T) {
 			mockTmux.On("ListSessions").Return(tt.sessions, nil)
 
 			config := model.Config{Blacklist: tt.blacklist}
-			lister := NewLister(config, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), new(tmuxinator.MockTmuxinator))
+			lister := NewLister(config, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), new(tmuxinator.MockTmuxinator), nil, nil, nil)
 
 			session, ok := lister.GetLastTmuxSession()
 			assert.Equal(t, tt.wantOk, ok)
@@ -188,7 +188,7 @@ func TestListTmuxSessionsError(t *testing.T) {
 		mockHome := new(home.MockHome)
 		mockZoxide := new(zoxide.MockZoxide)
 		mockTmuxinator := new(tmuxinator.MockTmuxinator)
-		lister := NewLister(mockConfig, mockHome, mockTmux, mockZoxide, mockTmuxinator)
+		lister := NewLister(mockConfig, mockHome, mockTmux, mockZoxide, mockTmuxinator, nil, nil, nil)
 
 		realLister, ok := lister.(*RealLister)
 		if !ok {
@@ -200,6 +200,34 @@ func TestListTmuxSessionsError(t *testing.T) {
 		assert.NotNil(t, err)
 		assert.Contains(t, err.Error(), "couldn't list tmux sessions")
 	})
+}
+
+func TestListTmuxInheritsAliasFromConfig(t *testing.T) {
+	mockTmux := new(tmux.MockTmux)
+	mockTmux.On("ListSessions").Return([]*model.TmuxSession{
+		makeTmuxSession("wallpaper", "/home/user/wallpaper"),
+		makeTmuxSession("dotfiles", "/home/user/dotfiles"),
+		makeTmuxSession("notes", "/home/user/notes"),
+	}, nil)
+
+	config := model.Config{
+		SessionConfigs: []model.SessionConfig{
+			{Name: "wallpaper", Alias: "wp"},
+			{Name: "dotfiles", Alias: "DOT"},
+		},
+	}
+	lister := NewLister(config, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), new(tmuxinator.MockTmuxinator), nil, nil, nil)
+
+	realLister, ok := lister.(*RealLister)
+	if !ok {
+		log.Fatal("Cannot convert lister to *RealLister")
+	}
+
+	sessions, err := listTmux(realLister)
+	assert.Nil(t, err)
+	assert.Equal(t, "wp", sessions.Directory["tmux:wallpaper"].Alias)
+	assert.Equal(t, "DOT", sessions.Directory["tmux:dotfiles"].Alias)
+	assert.Equal(t, "", sessions.Directory["tmux:notes"].Alias)
 }
 
 func TestAttachWindowNames(t *testing.T) {

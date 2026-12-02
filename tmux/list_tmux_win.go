@@ -21,11 +21,11 @@ func (t *RealTmux) ListWindows(targetSession string) ([]*model.TmuxWindow, error
 	var args []string
 	args = append(args, "list-windows")
 	if targetSession != "" {
-		args = append(args, "-t", targetSession)
+		args = append(args, "-t", sessionTarget(targetSession))
 	}
 	args = append(args, "-F", listWindowsFormat())
 
-	output, err := t.shell.ListCmd("tmux", args...)
+	output, err := t.shell.ListCmd(t.bin, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -51,6 +51,31 @@ func (t *RealTmux) ListAllWindowNames(format string) (map[string][]string, error
 		return nil, err
 	}
 	return parseAllWindowNamesOutput(output), nil
+}
+
+// ListAllWindows returns the windows of every session, keyed by session name,
+// in a single tmux invocation.
+func (t *RealTmux) ListAllWindows() (map[string][]model.TmuxWindow, error) {
+	output, err := t.shell.ListCmd(t.bin, "list-windows", "-a", "-F", "#{session_name}"+separator+listWindowsFormat())
+	if err != nil {
+		return nil, err
+	}
+	return parseAllWindowsOutput(output), nil
+}
+
+func parseAllWindowsOutput(rawList []string) map[string][]model.TmuxWindow {
+	windows := make(map[string][]model.TmuxWindow)
+	for _, line := range rawList {
+		session, rest, found := strings.Cut(line, separator)
+		if !found || session == "" {
+			continue
+		}
+		parsed, _ := parseTmuxWindowsOutput([]string{rest})
+		for _, window := range parsed {
+			windows[session] = append(windows[session], *window)
+		}
+	}
+	return windows
 }
 
 func parseAllWindowNamesOutput(rawList []string) map[string][]string {

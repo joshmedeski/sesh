@@ -1,8 +1,10 @@
 package picker
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -77,19 +79,6 @@ func TestNew_StartsInLoadingState(t *testing.T) {
 	assert.True(t, m.loading)
 	assert.Len(t, m.allItems, 0)
 	assert.Len(t, m.filtered, 0)
-}
-
-func TestSrcIcon(t *testing.T) {
-	for _, src := range []string{"tmux", "config", "zoxide", "tmuxinator"} {
-		icn, clr := srcIcon(src)
-		assert.NotEmpty(t, icn, "icon for %s should not be empty", src)
-		assert.NotEqual(t, "? ", icn, "icon for %s should not be fallback", src)
-		assert.NotNil(t, clr, "color for %s should not be nil", src)
-	}
-
-	icn, clr := srcIcon("other")
-	assert.Equal(t, "? ", icn)
-	assert.NotNil(t, clr)
 }
 
 func TestApplyFilter_EmptyPattern(t *testing.T) {
@@ -412,6 +401,20 @@ func TestView_ReturnsNonEmpty(t *testing.T) {
 
 	v := m.View()
 	assert.NotZero(t, v)
+}
+
+func TestView_UsesTerminalCursorAfterQuery(t *testing.T) {
+	m := New(testFetchFunc(testSessions()), testOptionsWith(func(o *Options) { o.Query = "dot" }))
+	m.width = 60
+	m.height = 24
+
+	c := m.View().Cursor
+	assert.NotNil(t, c)
+	assert.Equal(t, len("  > dot"), c.X)
+	assert.Equal(t, 0, c.Y)
+	assert.False(t, c.Blink)
+	assert.Nil(t, c.Color)
+	assert.NotContains(t, m.View().Content, "\x1b[7m", "the virtual cursor would draw itself in reverse video")
 }
 
 func TestView_LoadingState(t *testing.T) {
@@ -885,7 +888,7 @@ func TestApplyFilter_DoesNotMatchWindowNames(t *testing.T) {
 }
 
 func TestSessionItems_StringIgnoresWindowNames(t *testing.T) {
-	items := buildItems(sessionsWithWindows(), false, nil)
+	items := buildItems(sessionsWithWindows(), false, nil, nil)
 	for i := range items {
 		assert.Equal(t, items[i].name, items.String(i),
 			"fuzzy source must expose the session name only")
@@ -1614,7 +1617,7 @@ func TestPreview_OffByDefault(t *testing.T) {
 	assert.False(t, m.previewOn)
 	assert.False(t, m.splitActive())
 	assert.Equal(t, 0, m.previewCols())
-	assert.Equal(t, 60, m.contentWidth(), "list width must be untouched when off")
+	assert.Equal(t, m.width, m.contentWidth(), "the list fills the terminal when off")
 }
 
 func TestPreview_NoFetchWhenDisabled(t *testing.T) {
@@ -1669,8 +1672,7 @@ func TestPreview_AlreadyPreviewedSessionIsNotRefetched(t *testing.T) {
 	m = result.(Model)
 	require.NotNil(t, previewFetch(cmd), "moving away schedules a fetch")
 
-	result, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
-	m = result.(Model)
+	_, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 
 	assert.Nil(t, previewFetch(cmd), "the displayed preview should not be refetched")
 	assert.Len(t, *asked, before, "no preview command should have run")
@@ -1760,7 +1762,7 @@ func TestPreview_CtrlOToggles(t *testing.T) {
 	m = result.(Model)
 	assert.False(t, m.previewOn)
 	assert.False(t, m.splitActive())
-	assert.Equal(t, 60, m.contentWidth(), "the list reclaims the width")
+	assert.Equal(t, m.width, m.contentWidth(), "the list reclaims the width")
 
 	before := len(*asked)
 	result, cmd := m.Update(tea.KeyPressMsg{Code: 'o', Mod: tea.ModCtrl})
@@ -1789,7 +1791,7 @@ func TestPreview_NarrowTerminalFallsBackToListOnly(t *testing.T) {
 
 	assert.True(t, m.previewOn, "the setting stays on")
 	assert.False(t, m.splitActive(), "but the pane isn't rendered")
-	assert.Equal(t, 60, m.contentWidth())
+	assert.Equal(t, m.width, m.contentWidth())
 
 	out := fmt.Sprintf("%v", m.View())
 	assert.NotContains(t, out, "preview of", "no preview content on a narrow terminal")
@@ -2170,4 +2172,157 @@ func TestGroupSeparator_ScrollCountsTheRule(t *testing.T) {
 
 	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
 	assert.Contains(t, lines[len(lines)-1], "rails-app")
+}
+
+// newPointerModel returns a loaded model with the row gutter configured.
+func newPointerModel(pointer string) Model {
+	sessions := testSessions()
+	m := New(testFetchFunc(sessions), testOptionsWith(func(o *Options) {
+		o.Pointer = pointer
+	}))
+	result, _ := m.Update(sessionsLoadedMsg{sessions: sessions})
+	m = result.(Model)
+	m.width = 60
+	m.height = 24
+	return m
+}
+
+func TestPointer_CustomPointerOnHighlightedRow(t *testing.T) {
+	m := newPointerModel("❯ ")
+
+	assert.Equal(t, "❯ my-project", iconRow(t, m, "my-project"))
+}
+
+func TestPointer_DefaultWhenUnset(t *testing.T) {
+	m := newPointerModel("")
+
+	assert.Equal(t, "> my-project", iconRow(t, m, "my-project"))
+}
+
+func TestPointer_UnselectedRowsKeepTheGutter(t *testing.T) {
+	m := newPointerModel("❯ ")
+
+	highlighted := iconRow(t, m, "my-project")
+	unselected := iconRow(t, m, "dotfiles")
+
+	assert.Equal(t, "  dotfiles", unselected)
+	assert.Equal(t,
+		lipgloss.Width(highlighted[:strings.Index(highlighted, "my-project")]),
+		lipgloss.Width(unselected[:strings.Index(unselected, "dotfiles")]),
+		"a blank gutter must be the same width as the pointer")
+	assert.Equal(t, 2, lipgloss.Width(unselected[:strings.Index(unselected, "dotfiles")]))
+}
+
+func TestPointer_NarrowPointerIsPaddedToTheGutter(t *testing.T) {
+	for _, pointer := range []string{">", "❯"} {
+		t.Run(pointer, func(t *testing.T) {
+			m := newPointerModel(pointer)
+
+			row := iconRow(t, m, "my-project")
+			assert.Equal(t, pointer+" my-project", row)
+			assert.Equal(t, 2, lipgloss.Width(row[:strings.Index(row, "my-project")]))
+		})
+	}
+}
+
+func TestPointer_NerdFontGlyph(t *testing.T) {
+	// U+F0A4 is a Nerd Font glyph in the private use area. It measures one
+	// cell, so it needs the same right padding as any other narrow marker.
+	const hand = "\uf0a4"
+
+	for _, pointer := range []string{hand, hand + " "} {
+		t.Run(fmt.Sprintf("%q", pointer), func(t *testing.T) {
+			m := newPointerModel(pointer)
+
+			row := iconRow(t, m, "my-project")
+			assert.Equal(t, hand+" my-project", row)
+			assert.Equal(t, 2, lipgloss.Width(row[:strings.Index(row, "my-project")]))
+			assert.Equal(t, "  dotfiles", iconRow(t, m, "dotfiles"))
+		})
+	}
+}
+
+func TestPointer_WidePointerFallsBackAndWarns(t *testing.T) {
+	var logged bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	m := newPointerModel("wide ")
+
+	assert.Equal(t, "> my-project", iconRow(t, m, "my-project"))
+	assert.Equal(t, 1, strings.Count(logged.String(), "level=WARN"),
+		"a pointer that cannot fit the gutter is reported once, when the picker starts")
+}
+
+func TestWorktreeTitle_ShownAndFilterable(t *testing.T) {
+	sessions := model.SeshSessions{
+		OrderedIndex: []string{"w1", "w2", "w3"},
+		Directory: model.SeshSessionMap{
+			"w1": {Name: "sesh/w/423", Src: "zoxide", Path: "/w/423"},
+			"w2": {Name: "sesh/w/500 — Fix crash", Src: "tmux", Path: "/w/500"},
+			"w3": {Name: "sesh/w/600", Src: "zoxide", Path: "/w/600"},
+		},
+	}
+	titles := map[string]string{"/w/423": "Add preview pane", "/w/500": "Fix crash"}
+	opts := testOptionsWith(func(o *Options) {
+		o.Worktree = func(path string) *model.WorktreeInfo {
+			return &model.WorktreeInfo{Title: titles[path]}
+		}
+	})
+	m := New(testFetchFunc(sessions), opts)
+	result, _ := m.Update(sessionsLoadedMsg{sessions: sessions})
+	result, _ = result.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	m = result.(Model)
+
+	out := ansi.Strip(fmt.Sprintf("%v", m.View()))
+	assert.Contains(t, out, "sesh/w/423 Add preview pane")
+	assert.Equal(t, 1, strings.Count(out, "Fix crash"), "an already-enriched name is not repeated")
+
+	m.filterInput.SetValue("preview")
+	m.applyFilter()
+	require.Len(t, m.filtered, 1)
+	assert.Equal(t, "sesh/w/423", m.filtered[0].item.name, "the selected value stays the bare name")
+
+	nameMatches, titleMatches := splitMatches(m.filtered[0].matchedIndexes, "sesh/w/423", "Add preview pane")
+	assert.Empty(t, nameMatches)
+	assert.Equal(t, []int{4, 5, 6, 7, 8, 9, 10}, titleMatches)
+}
+
+func TestUpdate_MultiSelect_ReturnsMarkedInListOrder(t *testing.T) {
+	sessions := testSessions()
+	m := New(testFetchFunc(sessions), testOptionsWith(func(o *Options) { o.MultiSelect = true }))
+	result, _ := m.Update(sessionsLoadedMsg{sessions: sessions})
+	m = result.(Model)
+	m.height = 30
+
+	tab := tea.KeyPressMsg{Code: tea.KeyTab}
+	m.cursorDown(2)
+	result, _ = m.Update(tab)
+	m = result.(Model)
+	m.cursorUp(3)
+	result, _ = m.Update(tab)
+	m = result.(Model)
+
+	result, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	assert.Equal(t, []string{m.allItems[0].name, m.allItems[2].name}, result.(Model).ChosenAll())
+}
+
+func TestUpdate_MultiSelect_FallsBackToHighlighted(t *testing.T) {
+	sessions := testSessions()
+	m := New(testFetchFunc(sessions), testOptionsWith(func(o *Options) { o.MultiSelect = true }))
+	result, _ := m.Update(sessionsLoadedMsg{sessions: sessions})
+	m = result.(Model)
+
+	result, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	assert.Equal(t, []string{"my-project"}, result.(Model).ChosenAll())
+}
+
+func TestMarkdownFormatterRendersAndWraps(t *testing.T) {
+	out := markdownFormatter("dark")("# Title\n\nsome **bold** text that is long enough to wrap past the narrow width", 30)
+	assert.Contains(t, ansi.Strip(out), "Title")
+	assert.NotContains(t, out, "**")
+	for _, line := range strings.Split(out, "\n") {
+		assert.LessOrEqual(t, lipgloss.Width(line), 30)
+	}
 }

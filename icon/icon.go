@@ -1,9 +1,11 @@
 package icon
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/joshmedeski/sesh/v2/ansi"
 	"github.com/joshmedeski/sesh/v2/model"
 )
 
@@ -14,24 +16,14 @@ type Icon interface {
 }
 
 type RealIcon struct {
-	config model.Config
-	// mux names the running multiplexer backend; live "tmux" sessions take
-	// its glyph so herdr workspaces don't show up with a tmux icon.
-	mux string
+	glyphs Glyphs
+	mux    string
 }
 
 func NewIcon(config model.Config, mux string) Icon {
-	return &RealIcon{config: config, mux: mux}
+	glyphs, _ := SourceGlyphs(config.Icons)
+	return &RealIcon{glyphs: glyphs, mux: mux}
 }
-
-var (
-	zoxideIcon     string = ""
-	tmuxIcon       string = ""
-	herdrIcon      string = "󰳆"
-	configIcon     string = ""
-	tmuxinatorIcon string = ""
-	tmuxPaneIcon   string = ""
-)
 
 // Glyph holds the icon character and ANSI color code for a session source.
 type Glyph struct {
@@ -40,13 +32,44 @@ type Glyph struct {
 }
 
 // Glyphs maps session source names to their icon and color.
-var Glyphs = map[string]Glyph{
-	"tmux":       {Icon: tmuxIcon, ColorCode: 34},
-	"herdr":      {Icon: herdrIcon, ColorCode: 34},
-	"config":     {Icon: configIcon, ColorCode: 90},
-	"zoxide":     {Icon: zoxideIcon, ColorCode: 36},
-	"tmuxinator": {Icon: tmuxinatorIcon, ColorCode: 33},
-	"tmux-pane":  {Icon: tmuxPaneIcon, ColorCode: 32},
+type Glyphs map[string]Glyph
+
+var defaultGlyphs = Glyphs{
+	"tmux":       {Icon: "", ColorCode: ansi.Blue},
+	"herdr":      {Icon: "󰳆", ColorCode: ansi.Blue},
+	"config":     {Icon: "", ColorCode: ansi.BrightBlack},
+	"zoxide":     {Icon: "", ColorCode: ansi.Cyan},
+	"tmuxinator": {Icon: "", ColorCode: ansi.Yellow},
+	"tmux-pane":  {Icon: "", ColorCode: ansi.Green},
+}
+
+func SourceGlyphs(icons map[string]model.SourceIcon) (Glyphs, error) {
+	glyphs := make(Glyphs, len(defaultGlyphs))
+	for src, g := range defaultGlyphs {
+		glyphs[src] = g
+	}
+
+	var errs []error
+	for src, override := range icons {
+		g, ok := glyphs[src]
+		if !ok {
+			errs = append(errs, fmt.Errorf("icons: unknown source %q (use tmux, herdr, config, zoxide, tmuxinator, or tmux-pane)", src))
+			continue
+		}
+		if override.Color != "" {
+			code, ok := ansi.ColorCode(override.Color)
+			if !ok {
+				errs = append(errs, fmt.Errorf("icons.%s.color: unknown color %q (use black, red, green, yellow, blue, magenta, cyan, white, or a bright-* variant)", src, override.Color))
+				continue
+			}
+			g.ColorCode = code
+		}
+		if override.Icon != "" {
+			g.Icon = override.Icon
+		}
+		glyphs[src] = g
+	}
+	return glyphs, errors.Join(errs...)
 }
 
 func ansiString(code int, s string) string {
@@ -58,11 +81,11 @@ func ansiString(code int, s string) string {
 func (i *RealIcon) glyph(s model.SeshSession) (Glyph, bool) {
 	src := s.Src
 	if src == "tmux" && i.mux != "" {
-		if g, ok := Glyphs[i.mux]; ok {
+		if g, ok := i.glyphs[i.mux]; ok {
 			return g, true
 		}
 	}
-	g, ok := Glyphs[src]
+	g, ok := i.glyphs[src]
 	return g, ok
 }
 
@@ -81,9 +104,9 @@ func (i *RealIcon) AddIconNoColor(s model.SeshSession) string {
 }
 
 func (i *RealIcon) RemoveIcon(name string) string {
-	for _, g := range Glyphs {
-		if strings.HasPrefix(name, g.Icon+" ") {
-			return name[len(g.Icon)+1:]
+	for _, g := range i.glyphs {
+		if rest, ok := strings.CutPrefix(name, g.Icon+" "); ok {
+			return rest
 		}
 	}
 	return name

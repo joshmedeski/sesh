@@ -2,16 +2,19 @@ package worktree
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/joshmedeski/sesh/v2/browser"
 	"github.com/joshmedeski/sesh/v2/cache"
+	"github.com/joshmedeski/sesh/v2/clipboard"
 	"github.com/joshmedeski/sesh/v2/connector"
+	"github.com/joshmedeski/sesh/v2/forge"
 	"github.com/joshmedeski/sesh/v2/git"
-	"github.com/joshmedeski/sesh/v2/github"
 	"github.com/joshmedeski/sesh/v2/home"
+	"github.com/joshmedeski/sesh/v2/jj"
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/oswrap"
 	"github.com/joshmedeski/sesh/v2/pathwrap"
@@ -22,45 +25,85 @@ type Worktree interface {
 	Connect(opts model.WorktreeConnectOpts) (string, error)
 	// List returns the worktrees for a repo, each paired with its issue title.
 	List(opts model.WorktreeListOpts) ([]model.WorktreeEntry, error)
+	// BrowseURL returns the GitHub URL for the worktree containing
+	// sessionPath: its issue, or with pr the pull request for its branch.
+	BrowseURL(sessionPath string, pr bool) (string, error)
+	// RepoAt returns the GitHub repo of the [[worktree]] block whose path or
+	// worktree root contains path.
+	RepoAt(path string) (string, bool)
+
+	// MainWorktree returns the primary worktree path (first porcelain entry).
+	MainWorktree(cwd string) (string, error)
+	// ForgeFromConfig returns the forge driver for the given worktree config.
+	ForgeFromConfig(cfg model.WorktreeConfig) (forge.Forge, error)
+	// ForgeFromPath returns the forge driver for the repository at the given path.
+	ForgeFromPath(path string) (forge.Forge, error)
 }
 
 type RealWorktree struct {
 	config    model.Config
 	git       git.Git
-	github    github.Github
+	jj        jj.Jj
+	forges    forge.Resolver
 	connector connector.Connector
 	browser   browser.Browser
+	clipboard clipboard.Clipboard
 	home      home.Home
 	os        oswrap.Os
 	path      pathwrap.Path
 	// issues caches fetched issue titles so listing worktrees does not hit
 	// the network on every keystroke-adjacent invocation.
-	issues *cache.Namespace[github.Issue]
+	issues *cache.Namespace[forge.Issue]
 }
 
 func NewWorktree(
 	config model.Config,
 	g git.Git,
-	gh github.Github,
+	j jj.Jj,
+	f forge.Resolver,
 	c connector.Connector,
 	b browser.Browser,
+	cb clipboard.Clipboard,
 	h home.Home,
 	os oswrap.Os,
 	p pathwrap.Path,
-	issues *cache.Namespace[github.Issue],
+	issues *cache.Namespace[forge.Issue],
 ) Worktree {
-	return &RealWorktree{config, g, gh, c, b, h, os, p, issues}
+	return &RealWorktree{config, g, j, f, c, b, cb, h, os, p, issues}
 }
 
-// connectPlan captures the decisions derived from gh before touching git.
+func (w *RealWorktree) ForgeFromConfig(cfg model.WorktreeConfig) (forge.Forge, error) {
+	return w.forges.FromConfig(cfg)
+}
+
+func (w *RealWorktree) ForgeFromPath(path string) (forge.Forge, error) {
+	return w.forges.FromPath(path)
+}
+
+// connectPlan captures the decisions derived from the forge CLI before touching git.
 type connectPlan struct {
-	key        int  // issue or PR number used for the worktree dir/branch
-	prCheckout bool // create detached + `gh pr checkout` (vs. new branch)
+	key        int  // issue or PR/MR number used for the worktree dir/branch
+	prCheckout bool // key is a PR/MR number ==> create detached + `gh pr checkout`/`glab mr checkout` (vs. new branch)
+	pr         forge.PullRequest
 }
 
 func (w *RealWorktree) Connect(opts model.WorktreeConnectOpts) (string, error) {
 	if opts.FromBrowser {
 		resolved, err := w.resolveFromBrowser(opts)
+		if err != nil {
+			return "", err
+		}
+		opts = resolved
+
+	} else if opts.FromClipboard {
+		resolved, err := w.resolveFromClipboard(opts)
+		if err != nil {
+			return "", err
+		}
+		opts = resolved
+
+	} else if opts.Ref != "" {
+		resolved, err := w.resolveFromRef(opts)
 		if err != nil {
 			return "", err
 		}
@@ -77,8 +120,13 @@ func (w *RealWorktree) Connect(opts model.WorktreeConnectOpts) (string, error) {
 		return "", err
 	}
 
+	isJj := w.isJj(repoPath)
 	if fetchEnabled(cfg) {
-		w.git.Fetch(repoPath) // best-effort; a failed fetch shouldn't block
+		if isJj {
+			_, _ = w.jj.Fetch(repoPath)
+		} else {
+			_, _ = w.git.Fetch(repoPath)
+		}
 	}
 
 	plan, err := w.planConnect(cfg, opts)
@@ -86,28 +134,44 @@ func (w *RealWorktree) Connect(opts model.WorktreeConnectOpts) (string, error) {
 		return "", err
 	}
 
+	f, err := w.ForgeFromConfig(cfg)
+	if err != nil {
+		return "", err
+	}
 	root := w.worktreeRoot(cfg, repoPath)
-	target := w.path.Join(root, strconv.Itoa(plan.key))
+	target := w.path.Join(root, f.WorktreeName(plan.key, plan.prCheckout))
 
+	host, err := forge.Host(cfg)
+	if err != nil {
+		return "", err
+	}
 	created := false
 	if _, statErr := w.os.Stat(target); statErr == nil {
 		// Existing worktree: refresh a PR checkout, then reconnect.
-		if plan.prCheckout {
-			if _, err := w.github.PrCheckout(target, cfg.Repo, opts.Number); err != nil {
+		if plan.prCheckout && isJj {
+			if err := w.jjRefreshPr(repoPath, target, host, plan.pr); err != nil {
 				return "", err
 			}
-			w.git.Pull(target) // best-effort ff-only
+		} else if plan.prCheckout {
+			if _, err := f.PrCheckout(target, host, cfg.Repo, opts.Number); err != nil {
+				return "", err
+			}
+			_, _ = w.git.Pull(target)
 		}
 	} else {
 		created = true
 		if err := w.os.MkdirAll(root, 0o755); err != nil {
 			return "", err
 		}
-		if plan.prCheckout {
+		if isJj {
+			if err := w.jjAdd(cfg, repoPath, target, plan); err != nil {
+				return "", err
+			}
+		} else if plan.prCheckout {
 			if _, err := w.git.WorktreeAddDetached(repoPath, target, baseBranch(cfg)); err != nil {
 				return "", err
 			}
-			if _, err := w.github.PrCheckout(target, cfg.Repo, opts.Number); err != nil {
+			if _, err := f.PrCheckout(target, host, cfg.Repo, opts.Number); err != nil {
 				return "", err
 			}
 		} else {
@@ -118,10 +182,30 @@ func (w *RealWorktree) Connect(opts model.WorktreeConnectOpts) (string, error) {
 		}
 	}
 
-	return w.connector.Connect(target, model.ConnectOpts{
-		Switch:  opts.Switch,
-		Command: connectCommand(cfg, created),
+	sessionName, err := w.connector.Connect(target, model.ConnectOpts{
+		Switch:     opts.Switch,
+		Command:    connectCommand(cfg, created),
+		Background: opts.Background || opts.Command != "",
 	})
+	if err != nil || opts.Command == "" {
+		return sessionName, err
+	}
+	return w.connector.ConnectWindow(model.WindowConnectOpts{
+		Name:       commandProgram(opts.Command),
+		New:        true,
+		Session:    sessionName,
+		Command:    opts.Command,
+		Background: opts.Background,
+		Switch:     opts.Switch,
+	})
+}
+
+func commandProgram(command string) string {
+	fields := strings.Fields(command)
+	if len(fields) == 0 {
+		return ""
+	}
+	return filepath.Base(fields[0])
 }
 
 // connectCommand picks the command the new session runs. The two are exclusive:
@@ -149,9 +233,30 @@ func (w *RealWorktree) resolveFromBrowser(opts model.WorktreeConnectOpts) (model
 	if !ok {
 		return opts, fmt.Errorf("browser tab lookup unavailable: set [browser].application (macOS only)")
 	}
-	repo, number, isPR, ok := parseGitHubRef(url)
+	opts.Ref = url
+	return w.resolveFromRef(opts)
+}
+
+// resolveFromClipboard reads the clipboard and fills Number/Repo/Pr from the
+// GitHub issue/PR it points at.
+func (w *RealWorktree) resolveFromClipboard(opts model.WorktreeConnectOpts) (model.WorktreeConnectOpts, error) {
+	ref, err := w.clipboard.Read()
+	if err != nil {
+		return opts, err
+	}
+	ref = strings.TrimSpace(ref)
+	if number, err := strconv.Atoi(ref); err == nil {
+		opts.Number = number
+		return opts, nil
+	}
+	opts.Ref = ref
+	return w.resolveFromRef(opts)
+}
+
+func (w *RealWorktree) resolveFromRef(opts model.WorktreeConnectOpts) (model.WorktreeConnectOpts, error) {
+	repo, number, isPR, ok := parseForgeRef(opts.Ref)
 	if !ok {
-		return opts, fmt.Errorf("could not parse a GitHub issue/PR from browser URL %q", url)
+		return opts, fmt.Errorf("could not parse an issue/PR/MR URL from %q", opts.Ref)
 	}
 	if opts.Repo == "" {
 		opts.Repo = repo
@@ -162,7 +267,15 @@ func (w *RealWorktree) resolveFromBrowser(opts model.WorktreeConnectOpts) (model
 }
 
 func (w *RealWorktree) planConnect(cfg model.WorktreeConfig, opts model.WorktreeConnectOpts) (connectPlan, error) {
-	pr, found, err := w.github.PrView(cfg.Repo, opts.Number)
+	f, err := w.ForgeFromConfig(cfg)
+	if err != nil {
+		return connectPlan{}, err
+	}
+	host, err := forge.Host(cfg)
+	if err != nil {
+		return connectPlan{}, err
+	}
+	pr, found, err := f.PrView(host, cfg.Repo, opts.Number)
 	if err != nil {
 		return connectPlan{}, err
 	}
@@ -171,13 +284,13 @@ func (w *RealWorktree) planConnect(cfg model.WorktreeConfig, opts model.Worktree
 		return connectPlan{key: opts.Number, prCheckout: false}, nil
 	}
 
-	me, err := w.github.CurrentUser()
+	me, err := f.CurrentUser(host)
 	if err != nil {
 		return connectPlan{}, err
 	}
 	if pr.Author != "" && pr.Author != me {
 		// Foreign PR: detached checkout keyed on the PR number.
-		return connectPlan{key: opts.Number, prCheckout: true}, nil
+		return connectPlan{key: opts.Number, prCheckout: true, pr: pr}, nil
 	}
 
 	// Own PR: prefer the closing issue; else scan title/body for #N.
@@ -190,7 +303,72 @@ func (w *RealWorktree) planConnect(cfg model.WorktreeConfig, opts model.Worktree
 	if issue > 0 {
 		return connectPlan{key: issue, prCheckout: false}, nil
 	}
-	return connectPlan{key: opts.Number, prCheckout: true}, nil
+	return connectPlan{key: opts.Number, prCheckout: true, pr: pr}, nil
+}
+
+func (w *RealWorktree) isJj(dir string) bool {
+	info, err := w.os.Stat(w.path.Join(dir, ".jj"))
+	return err == nil && info.IsDir()
+}
+
+func (w *RealWorktree) jjAdd(cfg model.WorktreeConfig, repoPath, target string, plan connectPlan) error {
+	name := strconv.Itoa(plan.key)
+	if !plan.prCheckout {
+		if _, err := w.jj.WorkspaceAdd(repoPath, name, jjRevset(baseBranch(cfg)), target); err != nil {
+			return err
+		}
+		_, err := w.jj.BookmarkCreate(target, renderBranch(cfg, plan.key), "@")
+		return err
+	}
+	host, err := forge.Host(cfg)
+	if err != nil {
+		return err
+	}
+	rev, err := w.jjFetchPr(repoPath, host, plan.pr)
+	if err != nil {
+		return err
+	}
+	_, err = w.jj.WorkspaceAdd(repoPath, name, rev, target)
+	return err
+}
+
+func (w *RealWorktree) jjRefreshPr(repoPath, target, host string, pr forge.PullRequest) error {
+	rev, err := w.jjFetchPr(repoPath, host, pr)
+	if err != nil {
+		return err
+	}
+	_, err = w.jj.New(target, rev)
+	return err
+}
+
+func (w *RealWorktree) jjFetchPr(repoPath, host string, pr forge.PullRequest) (string, error) {
+	if pr.HeadRefName == "" {
+		return "", fmt.Errorf("could not find the head branch of the pull request")
+	}
+	remote := "origin"
+	if pr.IsFork {
+		remote = pr.HeadOwner
+		_, _ = w.jj.RemoteAdd(repoPath, remote, fmt.Sprintf("https://%s/%s/%s.git", host, pr.HeadOwner, pr.HeadRepo))
+	}
+	if _, err := w.jj.Fetch(repoPath, "--remote", remote, "--branch", pr.HeadRefName); err != nil {
+		return "", err
+	}
+	return remoteRevset(pr.HeadRefName, remote), nil
+}
+
+func remoteRevset(branch, remote string) string {
+	return fmt.Sprintf("%q@%q", branch, remote)
+}
+
+func jjRevset(base string) string {
+	if strings.ContainsAny(base, "@()") {
+		return base
+	}
+	remote, branch, ok := strings.Cut(base, "/")
+	if !ok {
+		return base
+	}
+	return remoteRevset(branch, remote)
 }
 
 func (w *RealWorktree) resolveConfig(repoOverride string) (model.WorktreeConfig, error) {
@@ -207,7 +385,7 @@ func (w *RealWorktree) resolveConfig(repoOverride string) (model.WorktreeConfig,
 	if err != nil {
 		return model.WorktreeConfig{}, err
 	}
-	mainWt, err := w.mainWorktree(cwd)
+	mainWt, err := w.repoRoot(cwd)
 	if err != nil {
 		return model.WorktreeConfig{}, err
 	}
@@ -223,21 +401,34 @@ func (w *RealWorktree) resolveConfig(repoOverride string) (model.WorktreeConfig,
 	return model.WorktreeConfig{}, fmt.Errorf("no [[worktree]] config matches current repo %q", mainWt)
 }
 
-// mainWorktree returns the primary worktree path (first porcelain entry).
-func (w *RealWorktree) mainWorktree(cwd string) (string, error) {
-	ok, out, err := w.git.WorktreeList(cwd)
+func (w *RealWorktree) repoRoot(cwd string) (string, error) {
+	if isJj, _, repo := w.jj.Roots(cwd); isJj {
+		return repo, nil
+	}
+	return w.MainWorktree(cwd)
+}
+
+// MainWorktree returns the primary worktree path (first porcelain entry).
+func (w *RealWorktree) MainWorktree(path string) (string, error) {
+	ok, out, err := w.git.WorktreeList(path)
 	if err != nil || !ok {
-		return "", fmt.Errorf("not in a git repository: %s", cwd)
+		return "", fmt.Errorf("not in a git repository: %s", path)
 	}
 	for _, line := range strings.Split(out, "\n") {
 		if strings.HasPrefix(line, "worktree ") {
-			return strings.TrimSpace(strings.TrimPrefix(line, "worktree ")), nil
+			return w.path.Abs(strings.TrimSpace(strings.TrimPrefix(line, "worktree ")))
 		}
 	}
-	return "", fmt.Errorf("could not determine main worktree from %q", cwd)
+	return "", fmt.Errorf("could not determine main worktree from %q", path)
 }
 
 func (w *RealWorktree) sameDir(a, b string) bool {
+	aa, err1 := w.path.Abs(a)
+	ab, err2 := w.path.Abs(b)
+	if err1 == nil && err2 == nil {
+		a = aa
+		b = ab
+	}
 	ea, err1 := w.path.EvalSymlinks(a)
 	eb, err2 := w.path.EvalSymlinks(b)
 	if err1 == nil && err2 == nil {
@@ -247,14 +438,111 @@ func (w *RealWorktree) sameDir(a, b string) bool {
 }
 
 func (w *RealWorktree) worktreeRoot(cfg model.WorktreeConfig, repoPath string) string {
-	dir := cfg.WorktreeDir
-	if dir == "" {
-		dir = ".wk"
+	return cfg.Root(repoPath)
+}
+
+func (w *RealWorktree) BrowseURL(sessionPath string, pr bool) (string, error) {
+	if sessionPath == "" {
+		return "", fmt.Errorf("no focused tmux session")
 	}
-	if strings.HasPrefix(dir, "/") {
-		return dir
+	cfg, number, isExplicitPr, dir, ok := w.worktreeAt(sessionPath)
+	if !ok {
+		return "", fmt.Errorf("%s is not a worktree (no [[worktree]] root contains it)", sessionPath)
 	}
-	return w.path.Join(repoPath, dir)
+	if isExplicitPr {
+		pr = true
+	}
+	f, err := w.ForgeFromConfig(cfg)
+	if err != nil {
+		return "", err
+	}
+	host, err := forge.Host(cfg)
+	if err != nil {
+		return "", err
+	}
+	if !pr {
+		if cfg.Repo == "" {
+			return "", fmt.Errorf(
+				"the [[worktree]] block for path %q is missing `repo = \"org/repo\"`", cfg.Path)
+		}
+		return f.IssueURL(host, cfg.Repo, number, false), nil
+	}
+	if w.isJj(dir) {
+		return w.jjPrURL(cfg, number)
+	}
+	if isExplicitPr {
+		return f.IssueURL(host, cfg.Repo, number, true), nil
+	}
+	url, found, err := f.PrURL(dir)
+	if err != nil {
+		return "", err
+	}
+	if !found {
+		return "", fmt.Errorf("no pull request found for worktree %d", number)
+	}
+	return url, nil
+}
+
+func (w *RealWorktree) jjPrURL(cfg model.WorktreeConfig, number int) (string, error) {
+	if cfg.Repo == "" {
+		return "", fmt.Errorf(
+			"the [[worktree]] block for path %q is missing `repo = \"org/repo\"`", cfg.Path)
+	}
+	f, err := w.ForgeFromConfig(cfg)
+	if err != nil {
+		return "", err
+	}
+	host, err := forge.Host(cfg)
+	if err != nil {
+		return "", err
+	}
+	url, found, err := f.PrURLForHead(host, cfg.Repo, renderBranch(cfg, number))
+	if err != nil || found {
+		return url, err
+	}
+	pr, found, err := f.PrView(host, cfg.Repo, number)
+	if err != nil {
+		return "", err
+	}
+	if !found {
+		return "", fmt.Errorf("no pull request found for worktree %d", number)
+	}
+	return pr.URL, nil
+}
+
+// worktreeAt finds the [[worktree]] block whose root contains path, and the
+// numbered worktree directory under that root.
+func (w *RealWorktree) worktreeAt(path string) (model.WorktreeConfig, int, bool, string, bool) {
+	path = w.resolveSymlinks(path)
+	for _, cfg := range w.config.WorktreeConfigs {
+		repoPath, err := w.home.ExpandPath(cfg.Path)
+		if err != nil {
+			continue
+		}
+		root := w.resolveSymlinks(w.worktreeRoot(cfg, repoPath))
+		rel, err := w.path.Rel(root, path)
+		if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+			continue
+		}
+		f, err := w.ForgeFromConfig(cfg)
+		if err != nil {
+			continue
+		}
+		name := strings.Split(w.path.ToSlash(rel), "/")[0]
+		number, isExplicitPr, err := f.WorktreeNumber(name)
+		if err != nil {
+			continue
+		}
+		return cfg, number, isExplicitPr, w.path.Join(root, name), true
+	}
+	return model.WorktreeConfig{}, 0, false, "", false
+}
+
+func (w *RealWorktree) resolveSymlinks(path string) string {
+	if resolved, err := w.path.EvalSymlinks(path); err == nil {
+		return resolved
+	}
+	return path
 }
 
 var issueRefRe = regexp.MustCompile(`#(\d+)`)
@@ -273,9 +561,24 @@ func firstIssueRef(text string) int {
 // query, and fragment.
 var githubRefRe = regexp.MustCompile(`(?:^|https?://)(?:www\.)?github\.com/([^/]+/[^/]+)/(issues|pull)/(\d+)`)
 
-// parseGitHubRef extracts repo, number, and kind from a GitHub issue/PR URL.
+var (
+	gitlabRefRe = regexp.MustCompile(`(?:^|https?://)[^/\s:]+(?::\d+)?/([^\s?#]+?)/-/(issues|merge_requests)/(\d+)`)
+	forgeRefRe  = regexp.MustCompile(`(?:^|https?://)[^/\s:]+(?::\d+)?/([^/\s]+/[^/\s]+)/(issues|pull)/(\d+)`)
+)
+
+func parseForgeRef(rawURL string) (repo string, number int, isPR bool, ok bool) {
+	for _, re := range []*regexp.Regexp{gitlabRefRe, forgeRefRe} {
+		if m := re.FindStringSubmatch(rawURL); m != nil {
+			n, err := strconv.Atoi(m[3])
+			return m[1], n, m[2] != "issues", err == nil
+		}
+	}
+	return "", 0, false, false
+}
+
+// ParseGitHubRef extracts repo, number, and kind from a GitHub issue/PR URL.
 // ok is false for any URL that is not a recognizable issue/PR reference.
-func parseGitHubRef(rawURL string) (repo string, number int, isPR bool, ok bool) {
+func ParseGitHubRef(rawURL string) (repo string, number int, isPR bool, ok bool) {
 	m := githubRefRe.FindStringSubmatch(rawURL)
 	if len(m) < 4 {
 		return "", 0, false, false
@@ -307,4 +610,24 @@ func renderBranch(cfg model.WorktreeConfig, key int) string {
 		tmpl = "{number}"
 	}
 	return strings.ReplaceAll(tmpl, "{number}", strconv.Itoa(key))
+}
+
+func (w *RealWorktree) RepoAt(path string) (string, bool) {
+	path = w.resolveSymlinks(path)
+	for _, cfg := range w.config.WorktreeConfigs {
+		if host, err := forge.Host(cfg); err != nil || host != "github.com" {
+			continue
+		}
+		repoPath, err := w.home.ExpandPath(cfg.Path)
+		if err != nil || cfg.Repo == "" {
+			continue
+		}
+		for _, root := range []string{repoPath, w.worktreeRoot(cfg, repoPath)} {
+			rel, err := w.path.Rel(w.resolveSymlinks(root), path)
+			if err == nil && !strings.HasPrefix(rel, "..") {
+				return cfg.Repo, true
+			}
+		}
+	}
+	return "", false
 }

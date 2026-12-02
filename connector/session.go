@@ -37,7 +37,7 @@ func (c *RealConnector) ensureSession(name string) (model.SeshSession, error) {
 		return model.SeshSession{}, fmt.Errorf("'%s' is a pane, not a session", name)
 	}
 	if connection.AddToZoxide {
-		c.zoxide.Add(connection.Session.Path)
+		_ = c.zoxide.Add(connection.Session.Path)
 	}
 	if !connection.New {
 		return connection.Session, nil
@@ -51,18 +51,24 @@ func (c *RealConnector) ensureSession(name string) (model.SeshSession, error) {
 	if _, err := c.mux.NewSession(connection.Session.Name, connection.Session.Path); err != nil {
 		return model.SeshSession{}, fmt.Errorf("failed to create tmux session: %w", err)
 	}
-	c.startup.Exec(connection.Session)
+	if _, err := c.startup.Exec(connection.Session); err != nil {
+		c.showStartupError(err)
+	}
 	return connection.Session, nil
 }
 
 // focusSession brings the client to a session, honouring the same
 // switch-vs-attach rules as Connect.
-func (c *RealConnector) focusSession(sessionName string, doSwitch bool) (string, error) {
+func (c *RealConnector) focusSession(sessionName string, doSwitch bool, statusMessage string) (string, error) {
 	// When invoked from outside tmux (e.g. osascript/browser dispatcher),
 	// `switch-client -t` has no current client to act on. Find the active
 	// client, switch it explicitly, and bring the terminal to the front.
 	if doSwitch && !c.mux.IsAttached() {
-		return c.connectDetached(sessionName)
+		message, err := c.connectDetached(sessionName)
+		if err == nil && statusMessage != "" {
+			c.displayMessage(statusMessage)
+		}
+		return message, err
 	}
-	return c.mux.SwitchOrAttach(sessionName, model.ConnectOpts{Switch: doSwitch})
+	return c.mux.SwitchOrAttach(sessionName, model.ConnectOpts{Switch: doSwitch, Message: statusMessage})
 }

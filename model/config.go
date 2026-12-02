@@ -1,5 +1,11 @@
 package model
 
+import (
+	"cmp"
+	"fmt"
+	"path/filepath"
+)
+
 // DefaultAliasAutoConnectDelay is the grace period used when
 // [tui] alias_auto_connect_delay is not set.
 const DefaultAliasAutoConnectDelay = "150ms"
@@ -7,6 +13,10 @@ const DefaultAliasAutoConnectDelay = "150ms"
 // DefaultAliasFilterPrefix is the sigil that enters alias-filter mode when
 // [tui] alias_filter_prefix is not set.
 const DefaultAliasFilterPrefix = "/"
+
+// DefaultPointer marks the highlighted row in the picker when [tui] pointer is
+// not set.
+const DefaultPointer = "> "
 
 // DefaultWindowNameFormat is the tmux format used for window names when
 // [tui] window_name_format is not set.
@@ -37,30 +47,61 @@ const (
 	DefaultPreviewBorder = PreviewBorderLine
 )
 
+// Forge selects the git forge backend in a [[worktree]] config.
+type Forge string
+
+const (
+	ForgeGithub  Forge = "github"
+	ForgeGitlab  Forge = "gitlab"
+	DefaultForge       = ForgeGithub
+)
+
+// Normalize returns a valid forge, defaulting to DefaultForge when empty. It
+func (f Forge) Normalize() (Forge, error) {
+	switch f {
+	case "":
+		return DefaultForge, nil
+
+	case ForgeGithub, ForgeGitlab:
+		return f, nil
+	}
+	return "", fmt.Errorf("invalid forge %q (expected %q or %q)", f, ForgeGithub, ForgeGitlab)
+}
+
 type (
 	Config struct {
-		Cache                   bool                 `toml:"cache"`
-		StrictMode              bool                 `toml:"strict_mode"`
-		ImportPaths             []string             `toml:"import"`
-		DefaultSessionConfig    DefaultSessionConfig `toml:"default_session"`
-		Blacklist               []string             `toml:"blacklist"`
-		SessionConfigs          []SessionConfig      `toml:"session"`
-		SortOrder               SortOrder            `toml:"sort_order"`
-		WindowConfigs           []WindowConfig       `toml:"window"`
-		WildcardConfigs         []WildcardConfig     `toml:"wildcard"`
-		WorktreeConfigs         []WorktreeConfig     `toml:"worktree"`
-		DirLength               int                  `toml:"dir_length"`
-		NameSubstitutions       []NameSubstitution   `toml:"name_substitution"`
-		GitNamerUseWorktreeRoot bool                 `toml:"git_namer_use_worktree_root"`
-		GitDirLength            int                  `toml:"git_dir_length"`
-		SeparatorAware          bool                 `toml:"separator_aware"`
-		Multiplexer             string               `toml:"multiplexer"`
-		TmuxCommand             string               `toml:"tmux_command"`
-		Terminal                string               `toml:"terminal"`
-		Browser                 BrowserConfig        `toml:"browser"`
-		Frecency                FrecencyConfig       `toml:"frecency"`
-		TUI                     TUIConfig            `toml:"tui"`
+		Cache                   bool                  `toml:"cache"`
+		StrictMode              bool                  `toml:"strict_mode"`
+		ImportPaths             []string              `toml:"import"`
+		DefaultSessionConfig    DefaultSessionConfig  `toml:"default_session"`
+		Blacklist               []string              `toml:"blacklist"`
+		SessionConfigs          []SessionConfig       `toml:"session"`
+		SortOrder               SortOrder             `toml:"sort_order"`
+		WindowConfigs           []WindowConfig        `toml:"window"`
+		PaneConfigs             []PaneConfig          `toml:"pane"`
+		WildcardConfigs         []WildcardConfig      `toml:"wildcard"`
+		WorktreeConfigs         []WorktreeConfig      `toml:"worktree"`
+		DirLength               int                   `toml:"dir_length"`
+		NameSubstitutions       []NameSubstitution    `toml:"name_substitution"`
+		GitNamerUseWorktreeRoot bool                  `toml:"git_namer_use_worktree_root"`
+		GitDirLength            int                   `toml:"git_dir_length"`
+		Vcs                     string                `toml:"vcs"`
+		SeparatorAware          bool                  `toml:"separator_aware"`
+		Multiplexer             string                `toml:"multiplexer"`
+		TmuxCommand             string                `toml:"tmux_command"`
+		Terminal                string                `toml:"terminal"`
+		Browser                 BrowserConfig         `toml:"browser"`
+		URL                     URLConfig             `toml:"url"`
+		Frecency                FrecencyConfig        `toml:"frecency"`
+		TUI                     TUIConfig             `toml:"tui"`
+		Icons                   map[string]SourceIcon `toml:"icons"`
 	}
+
+	SourceIcon struct {
+		Icon  string `toml:"icon"`
+		Color string `toml:"color"`
+	}
+
 	Evaluation struct {
 		StrictMode bool `toml:"strict_mode"`
 	}
@@ -128,6 +169,7 @@ type (
 		Tmuxinator     string   `toml:"tmuxinator"`
 		PreviewCommand string   `toml:"preview_command"`
 		Windows        []string `toml:"windows"`
+		WindowPanes
 	}
 
 	SessionConfig struct {
@@ -143,8 +185,9 @@ type (
 		// since it is only desirable for sessions you jump to constantly.
 		AliasAutoConnect bool `toml:"alias_auto_connect"`
 		// Icon replaces the source glyph this session gets in the picker with
-		// any string — a nerd font glyph or an emoji. Picker-only: `sesh list`
-		// consumers trim a known-width glyph, so a custom one would break them.
+		// any string — a nerd font glyph or an emoji. `sesh list --icons` keeps
+		// the source glyph, since its consumers trim a known-width one; `sesh
+		// list --json` reports this as Icon instead.
 		Icon string `toml:"icon"`
 		DefaultSessionConfig
 	}
@@ -153,6 +196,20 @@ type (
 		Name          string `toml:"name"`
 		StartupScript string `toml:"startup_script"`
 		Path          string `toml:"path"`
+		WindowPanes
+	}
+
+	WindowPanes struct {
+		Panes  []string `toml:"panes"`
+		Layout string   `toml:"layout"`
+		Zoom   bool     `toml:"zoom"`
+	}
+
+	PaneConfig struct {
+		Name           string `toml:"name"`
+		StartupCommand string `toml:"startup_command"`
+		Focus          bool   `toml:"focus"`
+		Zoom           bool   `toml:"zoom"`
 	}
 
 	TUIConfig struct {
@@ -164,6 +221,10 @@ type (
 		WindowNameFormat string `toml:"window_name_format"`
 		Prompt           string `toml:"prompt"`
 		Placeholder      string `toml:"placeholder"`
+		// Pointer marks the highlighted row in the picker. It is padded on the
+		// right to the two-cell row gutter, and a wider one falls back to
+		// DefaultPointer rather than being truncated.
+		Pointer string `toml:"pointer"`
 		// AliasAutoConnectDelay is the grace period between typing an alias and
 		// auto-connecting to it, giving longer aliases that share a prefix time
 		// to be typed. Any duration string time.ParseDuration accepts.
@@ -188,12 +249,13 @@ type (
 		// pane: "line" (default), "thick", "double", or "none" for no divider.
 		// Empty means unset.
 		PreviewBorder string `toml:"preview_border"`
-		// GroupSeparator draws a faint rule between the sort_order groups in
+		// GroupSeparator draws a gray rule between the sort_order groups in
 		// the picker, so the boundary between live tmux sessions and everywhere
 		// else is visible once a merged group interleaves the sources. Opt-in:
 		// with a flat sort_order every source is its own group, and a rule
 		// between each of them is more lines than most lists want.
-		GroupSeparator bool `toml:"group_separator"`
+		GroupSeparator     bool `toml:"group_separator"`
+		ShowWorktreeTitles bool `toml:"show_worktree_titles"`
 	}
 
 	WildcardConfig struct {
@@ -202,16 +264,19 @@ type (
 		DisableStartCommand bool     `toml:"disable_startup_command"`
 		PreviewCommand      string   `toml:"preview_command"`
 		Windows             []string `toml:"windows"`
+		WindowPanes
 		// Icon replaces the source glyph every session under this pattern gets
 		// in the picker. See SessionConfig.Icon.
 		Icon string `toml:"icon"`
 	}
 
-	// WorktreeConfig maps a GitHub "org/repo" to a local repository so
+	// WorktreeConfig maps a repository to a local repository so
 	// `sesh worktree connect <number>` knows where to add worktrees, how to
 	// name their branches, and what to run on connect.
 	WorktreeConfig struct {
-		Repo           string `toml:"repo"`            // GitHub "org/repo"
+		Repo           string `toml:"repo"`            // GitHub "org/repo", GitLab "group/project", etc.
+		Forge          Forge  `toml:"forge"`           // git forge type ("github" | "gitlab"; default "github")
+		Host           string `toml:"host"`            // custom hosting domain, e.g. "gitlab.example.com"
 		Path           string `toml:"path"`            // local repo root (supports ~)
 		WorktreeDir    string `toml:"worktree_dir"`    // default ".wk"; relative to Path or absolute
 		BranchTemplate string `toml:"branch_template"` // default "{number}"
@@ -219,6 +284,13 @@ type (
 		Fetch          *bool  `toml:"fetch"`           // default true (nil => true)
 		StartupCommand string `toml:"startup_command"` // runs when connecting to a worktree that already existed
 		CreateCommand  string `toml:"create_command"`  // runs instead, on the connect that creates the worktree
+		Icon           string `toml:"icon"`
+	}
+
+	URLConfig struct {
+		History        int    `toml:"history"`
+		ExtraFilter    string `toml:"extra_filter"`
+		PreviewCommand string `toml:"preview_command"`
 	}
 
 	// BrowserConfig configures reading the active browser tab's URL so
@@ -256,4 +328,12 @@ func (s SortOrder) SortGroups() []SortGroup {
 		}
 	}
 	return groups
+}
+
+func (c WorktreeConfig) Root(repoPath string) string {
+	dir := cmp.Or(c.WorktreeDir, ".wk")
+	if filepath.IsAbs(dir) {
+		return filepath.Clean(dir)
+	}
+	return filepath.Join(repoPath, dir)
 }

@@ -1,15 +1,25 @@
 package picker
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/glamour/v2"
+	"charm.land/glamour/v2/styles"
+	"charm.land/lipgloss/v2"
 
+	"github.com/joshmedeski/sesh/v2/cache"
+	"github.com/joshmedeski/sesh/v2/forge"
 	"github.com/joshmedeski/sesh/v2/home"
+	"github.com/joshmedeski/sesh/v2/icon"
+	"github.com/joshmedeski/sesh/v2/lister"
 	"github.com/joshmedeski/sesh/v2/model"
+	"github.com/joshmedeski/sesh/v2/mux"
 	"github.com/joshmedeski/sesh/v2/previewer"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 )
@@ -18,6 +28,7 @@ const (
 	defaultPrompt              = "> "
 	defaultPlaceholder         = "Filter sessions..."
 	defaultWorktreePlaceholder = "Filter worktrees..."
+	defaultURLPlaceholder      = "Filter URLs..."
 )
 
 type PickerOptions struct {
@@ -26,6 +37,7 @@ type PickerOptions struct {
 	SeparatorAware          *bool
 	Prompt                  *string
 	Placeholder             *string
+	Pointer                 *string
 	DisableAliasAutoConnect *bool
 	Preview                 *bool
 	Query                   *string
@@ -37,6 +49,7 @@ type WorktreePickerOptions struct {
 	ShowIcons   *bool
 	Prompt      *string
 	Placeholder *string
+	Pointer     *string
 	Query       *string
 	AutoRefresh *bool
 }
@@ -46,6 +59,9 @@ type Picker interface {
 	// PickWorktree picks a worktree by issue number or title. The second return
 	// is false when nothing was chosen — the picker was quit, or had no rows.
 	PickWorktree(fetchFunc WorktreeFetchFunc, opts WorktreePickerOptions) (model.WorktreeEntry, bool, error)
+	// PickURLs lists urls numbered in order and returns the ones chosen, or nil
+	// when the picker was quit.
+	PickURLs(urls []string, preview PreviewFunc) ([]string, error)
 }
 
 type RealPicker struct {
@@ -56,29 +72,39 @@ type RealPicker struct {
 	home home.Home
 	// wildcards matches a session path to a [[wildcard]] block, for icons
 	// declared on a pattern rather than a single session.
-	wildcards WildcardFinder
+	wildcards lister.WildcardFinder
 	// zoxide is the frecency backend, reached only to remove an entry the user
 	// confirmed removing from the picker.
 	zoxide zoxide.Zoxide
-	// refreshCache refetches the session list into the cache after a removal.
-	// Nil when caching is off, which is also when there is nothing to refresh.
+	// mux is reached only to kill a live session the user confirmed killing
+	// from the picker.
+	mux mux.Mux
+	// forges provides methods for determining forge drivers for repositories.
+	forges forge.Resolver
+	// refreshCache refetches the cached sources into the cache after a frecency
+	// entry is removed. Nil when caching is off, which is also when there is
+	// nothing to refresh.
 	refreshCache CacheRefreshFunc
+	issues       *cache.Namespace[forge.Issue]
 }
 
 // CacheRefreshFunc rewrites the session cache from live data. The picker calls
-// it after removing an entry: the cache is what the next launch reads, and
-// without this it would list a directory the frecency backend has already
+// it after removing a frecency entry: the cache is what the next launch reads,
+// and without this it would list a directory the frecency backend has already
 // forgotten until the entry aged out on its own.
 type CacheRefreshFunc func()
 
-func NewPicker(config model.Config, previewer previewer.Previewer, home home.Home, wildcards WildcardFinder, zoxide zoxide.Zoxide, refreshCache CacheRefreshFunc) Picker {
+func NewPicker(config model.Config, previewer previewer.Previewer, home home.Home, wildcards lister.WildcardFinder, zoxide zoxide.Zoxide, m mux.Mux, forges forge.Resolver, refreshCache CacheRefreshFunc, issues *cache.Namespace[forge.Issue]) Picker {
 	return &RealPicker{
 		config:       config,
 		previewer:    previewer,
 		home:         home,
 		wildcards:    wildcards,
 		zoxide:       zoxide,
+		mux:          m,
+		forges:       forges,
 		refreshCache: refreshCache,
+		issues:       issues,
 	}
 }
 
@@ -94,6 +120,17 @@ func (p *RealPicker) removeEntry(path string) error {
 		p.refreshCache()
 	}
 	return nil
+}
+
+// killSession ends a live tmux session. The cache does not hold tmux sessions,
+// so there is nothing to refresh behind it.
+func (p *RealPicker) killSession(name string) error {
+	killer, ok := p.mux.(mux.SessionKiller)
+	if !ok {
+		return fmt.Errorf("killing sessions is not supported on %s", p.mux.Name())
+	}
+	_, err := killer.KillSession(name)
+	return err
 }
 
 // buildAliases collects the aliases defined on [[session]] blocks, keyed by
@@ -123,6 +160,13 @@ func aliasAutoConnectDelay(configured string) time.Duration {
 	}
 	d, _ := time.ParseDuration(model.DefaultAliasAutoConnectDelay)
 	return d
+}
+
+func worktreeResolver(config model.Config, h home.Home, forges forge.Resolver, issues *cache.Namespace[forge.Issue]) WorktreeFunc {
+	if !config.TUI.ShowWorktreeTitles {
+		return nil
+	}
+	return lister.WorktreeResolver(config, h, forges, issues)
 }
 
 // previewWidth resolves the percent of the terminal guaranteed to the preview
@@ -201,6 +245,13 @@ func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, erro
 		placeholder = p.config.TUI.Placeholder
 	}
 
+	pointer := model.DefaultPointer
+	if opts.Pointer != nil {
+		pointer = *opts.Pointer
+	} else if p.config.TUI.Pointer != "" {
+		pointer = p.config.TUI.Pointer
+	}
+
 	disableAliasAutoConnect := false
 	if opts.DisableAliasAutoConnect != nil {
 		disableAliasAutoConnect = *opts.DisableAliasAutoConnect
@@ -232,6 +283,15 @@ func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, erro
 	if p.zoxide != nil {
 		removeFunc = p.removeEntry
 	}
+	var killFunc KillFunc
+	if _, ok := p.mux.(mux.SessionKiller); ok {
+		killFunc = p.killSession
+	}
+
+	glyphs, err := icon.SourceGlyphs(p.config.Icons)
+	if err != nil {
+		return "", err
+	}
 
 	m := New(fetchFunc, Options{
 		ShowIcons:               showIcons,
@@ -239,13 +299,16 @@ func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, erro
 		SeparatorAware:          p.config.SeparatorAware,
 		Prompt:                  prompt,
 		Placeholder:             placeholder,
+		Pointer:                 pointer,
 		Query:                   query,
 		Aliases:                 buildAliases(p.config.SessionConfigs),
 		AliasFilterPrefix:       aliasFilterPrefix(p.config.TUI.AliasFilterPrefix),
 		AliasAutoConnectDelay:   aliasAutoConnectDelay(p.config.TUI.AliasAutoConnectDelay),
 		DisableAliasAutoConnect: disableAliasAutoConnect,
-		Icon:                    buildIconResolver(p.config, p.home, p.wildcards),
+		Icon:                    lister.IconResolver(p.config, p.home, p.wildcards),
+		Worktree:                worktreeResolver(p.config, p.home, p.forges, p.issues),
 		IconWidth:               iconColWidth(p.config),
+		Glyphs:                  glyphs,
 		Preview:                 preview,
 		PreviewWidth:            previewWidth(p.config.TUI.PreviewWidth),
 		PreviewMinWidth:         previewMinWidth(p.config.TUI.PreviewMinWidth),
@@ -253,6 +316,7 @@ func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, erro
 		PreviewFunc:             previewFunc,
 		GroupSeparator:          p.config.TUI.GroupSeparator,
 		Remove:                  removeFunc,
+		Kill:                    killFunc,
 	})
 	prog := tea.NewProgram(m)
 	result, err := prog.Run()
@@ -291,6 +355,13 @@ func (p *RealPicker) PickWorktree(fetchFunc WorktreeFetchFunc, opts WorktreePick
 		placeholder = p.config.TUI.Placeholder
 	}
 
+	pointer := model.DefaultPointer
+	if opts.Pointer != nil {
+		pointer = *opts.Pointer
+	} else if p.config.TUI.Pointer != "" {
+		pointer = p.config.TUI.Pointer
+	}
+
 	// A pre-filled query is per-invocation only: a configured default would
 	// silently hide worktrees on every launch.
 	query := ""
@@ -316,6 +387,7 @@ func (p *RealPicker) PickWorktree(fetchFunc WorktreeFetchFunc, opts WorktreePick
 	m := NewWorktreeModel(fetchFunc, WorktreeOptions{
 		Prompt:      prompt,
 		Placeholder: placeholder,
+		Pointer:     pointer,
 		ShowIcons:   showIcons,
 		Query:       query,
 		AutoRefresh: autoRefresh,
@@ -334,4 +406,61 @@ func (p *RealPicker) PickWorktree(fetchFunc WorktreeFetchFunc, opts WorktreePick
 	}
 	entry, picked := pickerModel.Chosen()
 	return entry, picked, nil
+}
+
+func (p *RealPicker) PickURLs(urls []string, preview PreviewFunc) ([]string, error) {
+	sessions := model.SeshSessions{Directory: make(map[string]model.SeshSession, len(urls))}
+	for _, url := range urls {
+		sessions.OrderedIndex = append(sessions.OrderedIndex, url)
+		sessions.Directory[url] = model.SeshSession{Src: "url", Name: url}
+	}
+	fetch := func() (model.SeshSessions, error) { return sessions, nil }
+
+	prompt := cmp.Or(p.config.TUI.Prompt, defaultPrompt)
+	m := New(fetch, Options{
+		Prompt:          prompt,
+		Placeholder:     defaultURLPlaceholder,
+		Pointer:         cmp.Or(p.config.TUI.Pointer, model.DefaultPointer),
+		Preview:         true,
+		PreviewWidth:    previewWidth(p.config.TUI.PreviewWidth),
+		PreviewMinWidth: previewMinWidth(p.config.TUI.PreviewMinWidth),
+		PreviewBorder:   p.config.TUI.PreviewBorder,
+		PreviewFunc:     preview,
+		PreviewFormat:   markdownFormatter(markdownStyle()),
+		MultiSelect:     true,
+		Numbered:        true,
+	})
+	result, err := tea.NewProgram(m).Run()
+	if err != nil {
+		return nil, fmt.Errorf("picker error: %w", err)
+	}
+	pickerModel, ok := result.(Model)
+	if !ok {
+		return nil, errors.New("unexpected model type")
+	}
+	if pickerModel.Quit() {
+		return nil, nil
+	}
+	return pickerModel.ChosenAll(), nil
+}
+
+func markdownStyle() string {
+	if lipgloss.HasDarkBackground(os.Stdin, os.Stdout) {
+		return styles.DarkStyle
+	}
+	return styles.LightStyle
+}
+
+func markdownFormatter(style string) func(string, int) string {
+	return func(content string, width int) string {
+		r, err := glamour.NewTermRenderer(glamour.WithStandardStyle(style), glamour.WithWordWrap(width))
+		if err != nil {
+			return content
+		}
+		out, err := r.Render(content)
+		if err != nil {
+			return content
+		}
+		return out
+	}
 }

@@ -224,6 +224,24 @@ func (h *Herdr) ListAllWindowNames(_ string) (map[string][]string, error) {
 	return names, nil
 }
 
+func (h *Herdr) ListAllWindows() (map[string][]model.TmuxWindow, error) {
+	snap, err := h.snapshot()
+	if err != nil {
+		return nil, err
+	}
+	all := make(map[string][]model.TmuxWindow, len(snap.Workspaces))
+	for _, w := range snap.Workspaces {
+		windows, err := h.ListWindows(w.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, win := range windows {
+			all[w.Label] = append(all[w.Label], *win)
+		}
+	}
+	return all, nil
+}
+
 // NewWindowInSession creates a tab and returns its ID, which every other
 // window method accepts as a target. A command is typed into the new tab
 // rather than becoming its process: herdr tabs always run a shell.
@@ -373,6 +391,7 @@ func (h *Herdr) resolveTab(target string) (tab, error) {
 // pane ID, a tab's focused pane for a tab target, and the active tab's focused
 // pane for a workspace.
 func (h *Herdr) resolvePane(target string) (pane, error) {
+	target = strings.TrimSuffix(target, ":")
 	snap, err := h.snapshot()
 	if err != nil {
 		return pane{}, err

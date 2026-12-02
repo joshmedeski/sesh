@@ -9,6 +9,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/sahilm/fuzzy"
 
+	"github.com/joshmedeski/sesh/v2/forge"
 	"github.com/joshmedeski/sesh/v2/model"
 )
 
@@ -34,6 +35,9 @@ type worktreesLoadedMsg struct {
 type WorktreeOptions struct {
 	Prompt      string
 	Placeholder string
+	// Pointer marks the highlighted row, padded to the two-cell gutter like the
+	// session picker's.
+	Pointer string
 	// ShowIcons declares that the terminal's font has the nerd font glyphs, so
 	// the state badges are rounded off into pills rather than squared off with
 	// filled spaces.
@@ -75,12 +79,14 @@ type filteredWorktree struct {
 	titleIndexes  []int
 }
 
-// Issue and PR states as GitHub's GraphQL API spells them. A PR also reports
-// MERGED; an issue only ever reports the first two.
+// The states a badge can show, taken from the forge-neutral enum rather than spelled
+// out again: one source of truth means the picker cannot drift from what the forges
+// report. A pull or merge request also reports merged; an issue only ever reports the
+// first two.
 const (
-	stateOpen   = "OPEN"
-	stateClosed = "CLOSED"
-	stateMerged = "MERGED"
+	stateOpen   = string(forge.IssueStateOpen)
+	stateClosed = string(forge.IssueStateClosed)
+	stateMerged = string(forge.IssueStateMerged)
 )
 
 // badgeCellWidth is the width the badge column is padded to: the longest label,
@@ -88,7 +94,7 @@ const (
 // pill never butts up against the title. Padding the column rather than the pill
 // keeps every pill hugging its own text, so the badges read as one column of
 // tags rather than bars of differing length.
-const badgeCellWidth = len("MERGED") + badgeCapWidth*2 + 1
+const badgeCellWidth = len(stateMerged) + badgeCapWidth*2 + 1
 
 // badgeCapWidth is the display width of each end cap, a half circle or the space
 // standing in for one. Taken as a constant rather than measured so a font that
@@ -97,7 +103,7 @@ const badgeCellWidth = len("MERGED") + badgeCapWidth*2 + 1
 const badgeCapWidth = 1
 
 // badgeColor returns the ANSI color a state's badge is filled with, and whether
-// the state is one that gets a badge at all. The coding follows GitHub's own:
+// the state is one that gets a badge at all. The coding follows GitHub's:
 // green for open, purple for merged, red for closed.
 func badgeColor(state string) (lipgloss.ANSIColor, bool) {
 	switch strings.ToUpper(state) {
@@ -153,7 +159,11 @@ func stateBadge(state string, showIcons bool) string {
 func buildWorktreeItems(entries []model.WorktreeEntry) worktreeItems {
 	items := make(worktreeItems, 0, len(entries))
 	for _, entry := range entries {
-		number := strconv.Itoa(entry.Number)
+		// First check for a forge-specific name derived from the issue/PR number.
+		number := entry.Name
+		if number == "" {
+			number = strconv.Itoa(entry.Number)
+		}
 		searchText := number
 		if entry.Title != "" {
 			searchText += " " + entry.Title
@@ -200,6 +210,9 @@ type WorktreeModel struct {
 	// enough because refreshing already admits a single refresh at a time.
 	refreshIsAuto bool
 	showIcons     bool
+	// pointer is the configured highlight marker, already checked against the
+	// gutter so rowView only has to draw it.
+	pointer string
 	// numberWidth is the width of the widest number, which the column is
 	// right-aligned to so the numbers read as a column.
 	numberWidth int
@@ -218,6 +231,7 @@ func NewWorktreeModel(fetchFunc WorktreeFetchFunc, opts WorktreeOptions) Worktre
 		loading:     true,
 		fetchFunc:   fetchFunc,
 		showIcons:   opts.ShowIcons,
+		pointer:     normalizePointer(opts.Pointer),
 		autoRefresh: opts.AutoRefresh,
 	}
 	m.focusCmd = m.filterInput.Focus()
@@ -483,12 +497,16 @@ func (m WorktreeModel) View() tea.View {
 	default:
 		end := min(m.offset+visible, len(m.filtered))
 
-		cursorStyle := lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(2)).Bold(true)
+		cursorPrefix, blankPrefix := pointerPrefixes(m.pointer)
 		matchStyle := lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(1)).Bold(true)
 		normalStyle := lipgloss.NewStyle()
 
 		for i := m.offset; i < end; i++ {
-			b.WriteString(m.rowView(m.filtered[i], i == m.cursor, cursorStyle, matchStyle, normalStyle))
+			prefix := blankPrefix
+			if i == m.cursor {
+				prefix = cursorPrefix
+			}
+			b.WriteString(m.rowView(m.filtered[i], prefix, matchStyle, normalStyle))
 			b.WriteString("\n")
 		}
 
@@ -532,12 +550,7 @@ const numberGap = "  "
 
 // rowView renders one row: the number, the state badge, then the title, with
 // the query's matches highlighted in the number and the title.
-func (m WorktreeModel) rowView(row filteredWorktree, atCursor bool, cursorStyle, matchStyle, normalStyle lipgloss.Style) string {
-	prefix := "  "
-	if atCursor {
-		prefix = cursorStyle.Render("> ")
-	}
-
+func (m WorktreeModel) rowView(row filteredWorktree, prefix string, matchStyle, normalStyle lipgloss.Style) string {
 	number := padding(m.numberWidth-len(row.item.number)) +
 		highlightMatches(row.item.number, row.numberIndexes, matchStyle, normalStyle)
 	badge := stateBadge(row.item.entry.State, m.showIcons)

@@ -81,6 +81,9 @@ func (c *RealShell) CmdInDir(dir string, cmd string, args ...string) (string, er
 	command.Stdout = &stdout
 	command.Stderr = &stderr
 	if err := command.Run(); err != nil {
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			return "", fmt.Errorf("%s: %w: %s", cmd, err, msg)
+		}
 		return "", err
 	}
 	return strings.TrimSuffix(stdout.String(), "\n"), nil
@@ -150,13 +153,13 @@ func (c *RealShell) PrepareCmd(cmd string, replacements map[string]string) ([]st
 
 // userShell returns the shell binary to run script commands with. It
 // prefers $SHELL (the user's configured login shell) so aliases, functions
-// and syntax the user expects are honored, and falls back to /bin/sh when
+// and syntax the user expects are honored, and falls back to sh when
 // $SHELL is unset (e.g. minimal/CI environments).
 func userShell() string {
 	if sh := os.Getenv("SHELL"); sh != "" {
 		return sh
 	}
-	return "/bin/sh"
+	return "sh"
 }
 
 // shellQuote wraps s in single quotes so it is treated as one literal shell

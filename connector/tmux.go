@@ -1,6 +1,7 @@
 package connector
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -21,7 +22,22 @@ func tmuxStrategy(c *RealConnector, name string) (model.Connection, error) {
 	}, nil
 }
 
+func startupErrorMessage(err error) string {
+	return "sesh: " + err.Error()
+}
+
+func (c *RealConnector) showStartupError(err error) {
+	c.displayMessage(startupErrorMessage(err))
+}
+
+func (c *RealConnector) displayMessage(message string) {
+	if m, ok := c.mux.(mux.Messenger); ok {
+		_, _ = m.DisplayMessage(message)
+	}
+}
+
 func connectToTmux(c *RealConnector, connection model.Connection, opts model.ConnectOpts) (string, error) {
+	var startupErr error
 	if connection.New {
 		// Everything below assumes the session now exists, so a failure here
 		// makes the rest meaningless — and it is how "tmux isn't on the PATH"
@@ -30,13 +46,26 @@ func connectToTmux(c *RealConnector, connection model.Connection, opts model.Con
 			return "", fmt.Errorf("failed to create tmux session %q: %w", connection.Session.Name, err)
 		}
 		if opts.Command != "" {
-			c.mux.SendKeys(connection.Session.Name, opts.Command)
+			_, _ = c.mux.SendKeys(connection.Session.Name+":", opts.Command)
 		} else {
-			c.startup.Exec(connection.Session)
+			_, startupErr = c.startup.Exec(connection.Session)
 		}
 	}
 
-	return c.focusSession(connection.Session.Name, opts.Switch)
+	if opts.Background {
+		if startupErr != nil {
+			return connection.Session.Name, fmt.Errorf("session %s startup failed: %w", connection.Session.Name, startupErr)
+		}
+		return connection.Session.Name, nil
+	}
+	if startupErr == nil {
+		return c.focusSession(connection.Session.Name, opts.Switch, "")
+	}
+	message, err := c.focusSession(connection.Session.Name, opts.Switch, startupErrorMessage(startupErr))
+	if err != nil {
+		return message, errors.Join(err, startupErr)
+	}
+	return message, fmt.Errorf("session %s startup failed: %w", connection.Session.Name, startupErr)
 }
 
 func (c *RealConnector) connectDetached(sessionName string) (string, error) {
@@ -67,7 +96,7 @@ func (c *RealConnector) connectDetached(sessionName string) (string, error) {
 	// forward is still the useful thing to do: the user lands where they can
 	// attach.
 	if len(clients) == 0 {
-		c.focuser.Activate(c.config.Terminal)
+		_, _ = c.focuser.Activate(c.config.Terminal)
 		return fmt.Sprintf("connected to tmux session: %s", sessionName), nil
 	}
 
@@ -80,7 +109,7 @@ func (c *RealConnector) connectDetached(sessionName string) (string, error) {
 
 	// Worth focusing either way: on failure the user at least lands on the tmux
 	// they need to sort out.
-	c.focuser.Activate(c.config.Terminal)
+	_, _ = c.focuser.Activate(c.config.Terminal)
 
 	if err != nil {
 		slog.Error("failed to switch client", "client", client, "session", sessionName, "error", err)

@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
+	"github.com/joshmedeski/sesh/v2/clipboard"
 	"github.com/spf13/cobra"
 
 	"github.com/joshmedeski/sesh/v2/browser"
@@ -15,11 +17,15 @@ import (
 	"github.com/joshmedeski/sesh/v2/dir"
 	"github.com/joshmedeski/sesh/v2/execwrap"
 	"github.com/joshmedeski/sesh/v2/focuser"
+	"github.com/joshmedeski/sesh/v2/forge"
+	"github.com/joshmedeski/sesh/v2/formatter"
 	"github.com/joshmedeski/sesh/v2/git"
 	"github.com/joshmedeski/sesh/v2/github"
+	"github.com/joshmedeski/sesh/v2/gitlab"
 	"github.com/joshmedeski/sesh/v2/herdr"
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/icon"
+	"github.com/joshmedeski/sesh/v2/jj"
 	"github.com/joshmedeski/sesh/v2/json"
 	"github.com/joshmedeski/sesh/v2/lister"
 	"github.com/joshmedeski/sesh/v2/ls"
@@ -52,7 +58,10 @@ type BaseDeps struct {
 	Json       json.Json
 	Replacer   replacer.Replacer
 	Git        git.Git
-	Github     github.Github
+	Jj         jj.Jj
+	Github     forge.Forge
+	Gitlab     forge.Forge
+	Issues     github.IssueDetailer
 	Focuser    focuser.Focuser
 	Dir        dir.Dir
 	Zoxide     zoxide.Zoxide
@@ -64,6 +73,7 @@ type Deps struct {
 	BaseDeps
 	Config        model.Config
 	Mux           mux.Mux
+	Tmux          tmux.Tmux
 	Lister        lister.Lister
 	Picker        picker.Picker
 	CachingLister *lister.CachingLister
@@ -73,6 +83,7 @@ type Deps struct {
 	Icon          icon.Icon
 	Previewer     previewer.Previewer
 	Cloner        cloner.Cloner
+	ForgeResolver forge.Resolver
 	Worktree      worktree.Worktree
 	Browser       browser.Browser
 	Mkdirer       mkdirer.Mkdirer
@@ -92,8 +103,10 @@ func NewBaseDeps() *BaseDeps {
 
 	g := git.NewGit(sh)
 	gh := github.NewGithub(sh, g)
+	gl := gitlab.NewGitlab(sh, g)
 	fo := focuser.NewFocuser(runtime, sh)
-	d := dir.NewDir(os, g, path)
+	jjr := jj.NewJj(os, sh)
+	d := dir.NewDir(os, g, jjr, path)
 	ti := tmuxinator.NewTmuxinator(sh)
 
 	return &BaseDeps{
@@ -106,7 +119,10 @@ func NewBaseDeps() *BaseDeps {
 		Json:       j,
 		Replacer:   r,
 		Git:        g,
+		Jj:         jjr,
 		Github:     gh,
+		Issues:     gh,
+		Gitlab:     gl,
 		Focuser:    fo,
 		Dir:        d,
 		Tmuxinator: ti,
@@ -127,13 +143,60 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 	b.Zoxide = zoxide.NewZoxide(b.Shell, config.Frecency)
 
 	t := selectMux(config, b.Os, b.Shell)
+	tx, isTmux := t.(tmux.Tmux)
+	if !isTmux {
+		tx = tmux.NewTmux(b.Os, b.Shell, config.TmuxCommand)
+	}
 	ti := b.Tmuxinator
-	if t.Name() != "tmux" {
+	if !isTmux {
 		ti = tmuxinator.NewDisabled()
 	}
 
 	l := ls.NewLs(config, b.Shell)
-	li := lister.NewLister(config, b.Home, t, b.Zoxide, ti)
+	ic := icon.NewIcon(config, t.Name())
+	fm := formatter.NewFormatter(ic)
+	issueCache := cache.NewNamespace[forge.Issue](
+		worktree.IssueCacheName, worktree.IssueCacheVersion, worktree.IssueCacheTTL,
+	).WithMissingTTL(worktree.IssueCacheMissingTTL)
+
+	forgeFromConfig := func(cfg model.WorktreeConfig) (forge.Forge, error) {
+		switch cfg.Forge {
+		case model.ForgeGithub, "":
+			return b.Github, nil
+
+		case model.ForgeGitlab:
+			return b.Gitlab, nil
+		}
+		return nil, fmt.Errorf("unsupported forge %q", cfg.Forge)
+	}
+	var wt worktree.Worktree
+	fr := forge.NewResolver(
+		forgeFromConfig,
+		func(path string) (forge.Forge, error) {
+			mainWt, err := wt.MainWorktree(path)
+			if err != nil {
+				return nil, err
+			}
+			for _, cfg := range config.WorktreeConfigs {
+				expanded, err := b.Home.ExpandPath(cfg.Path)
+				if err != nil {
+					return nil, err
+				}
+				if expanded == mainWt {
+					return forgeFromConfig(cfg)
+				}
+			}
+			ok, host, err := b.Git.RemoteHost(path, "origin")
+			if err != nil {
+				return nil, err
+			}
+			if ok && strings.Contains(host, "gitlab") {
+				return b.Gitlab, nil
+			}
+			return b.Github, nil
+		},
+	)
+	li := lister.NewLister(config, b.Home, t, b.Zoxide, ti, fm, fr, issueCache)
 
 	var usedLister lister.Lister = li
 	var cachedLi *lister.CachingLister
@@ -144,30 +207,29 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 	}
 
 	s := startup.NewStartup(config, usedLister, t, b.Home, b.Replacer)
-	n := namer.NewNamer(b.Path, b.Git, b.Home, config)
+	n := namer.NewNamer(b.Path, b.Git, b.Jj, b.Home, config)
 	c := connector.NewConnector(config, b.Dir, b.Home, usedLister, n, s, t, b.Zoxide, ti, b.Focuser)
-	ic := icon.NewIcon(config, t.Name())
 	p := previewer.NewPreviewer(usedLister, t, ic, b.Dir, b.Home, l, config, b.Shell)
-	cl := cloner.NewCloner(c, b.Git)
+	cl := cloner.NewCloner(c, b.Git, b.Jj)
 	br := browser.NewBrowser(b.Runtime, b.Shell, config.Browser)
-	issueCache := cache.NewNamespace[github.Issue](
-		worktree.IssueCacheName, worktree.IssueCacheVersion, worktree.IssueCacheTTL,
-	).WithMissingTTL(worktree.IssueCacheMissingTTL)
-	wt := worktree.NewWorktree(config, b.Git, b.Github, c, br, b.Home, b.Os, b.Path, issueCache)
+
+	cb := clipboard.NewClipboard()
+	wt = worktree.NewWorktree(config, b.Git, b.Jj, fr, c, br, cb, b.Home, b.Os, b.Path, issueCache)
 	// Removing an entry from the picker has to be written through to the cache,
 	// or the next launch reads back the directory that was just removed. Nil
 	// when caching is off: the picker refetches every time anyway.
 	var refreshCache picker.CacheRefreshFunc
 	if cachedLi != nil {
-		refreshCache = func() { cachedLi.RefreshCache(lister.ListOptions{}) }
+		refreshCache = func() { cachedLi.RefreshCache() }
 	}
-	pk := picker.NewPicker(config, p, b.Home, usedLister, b.Zoxide, refreshCache)
+	pk := picker.NewPicker(config, p, b.Home, usedLister, b.Zoxide, t, fr, refreshCache, issueCache)
 	mk := mkdirer.NewMkdirer(b.Os, b.Home, c)
 
 	return &Deps{
 		BaseDeps:      *b,
 		Config:        config,
 		Mux:           t,
+		Tmux:          tx,
 		Lister:        usedLister,
 		Picker:        pk,
 		CachingLister: cachedLi,
@@ -178,6 +240,7 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 		Previewer:     p,
 		Cloner:        cl,
 		Worktree:      wt,
+		ForgeResolver: fr,
 		Browser:       br,
 		Mkdirer:       mk,
 	}, nil
