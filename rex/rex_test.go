@@ -97,3 +97,25 @@ func TestCapturePaneUsesTiledBlockNotFocusedLayer(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "screen", out)
 }
+
+func TestCaptureCurrentPaneKeepsScreenPlusHistory(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "whoami", "--json").Return(`{"session_id":"session:c"}`, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").
+		Return(`{"sessions":[{"id":"session:c","label":"current","cwd":"/cur","block_id":"block:base","rows":2}]}`, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-b", "block:base", "--unwrap").Return("old\nolder\nhist\nscreen1\nscreen2\n", nil)
+
+	out, err := New(oswrap.NewMockOs(t), sh).CaptureCurrentPane(1)
+
+	require.NoError(t, err)
+	assert.Equal(t, "hist\nscreen1\nscreen2", out)
+}
+
+func TestCurrentPanePathOutsideRexFails(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "whoami", "--json").Return(`{}`, nil)
+
+	_, err := New(oswrap.NewMockOs(t), sh).CurrentPanePath()
+
+	require.Error(t, err)
+}

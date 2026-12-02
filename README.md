@@ -713,9 +713,10 @@ reattaches to the enriched session rather than creating a duplicate.
 
 ### Open URLs from the pane
 
-`sesh url` lists every link in the current tmux pane in a picker and opens the
+`sesh url` lists every link in the current tmux or Rex pane in a picker and opens the
 ones you choose in the browser. Enter opens the highlighted URL; tab marks
-several to open at once. The preview pane shows GitHub issues and PRs (title,
+several to open at once. Pass `--preview` to show a preview pane beside the
+list (off by default). It shows GitHub issues and PRs (title,
 state and body) and other pages as markdown. sesh extracts the main content of
 the page itself; set `preview_command` or install
 [defuddle](https://github.com/kepano/defuddle) to use that instead.
@@ -851,31 +852,36 @@ Notes when running on Rex:
 
 ##### Picker popup and keybindings
 
-To open `sesh picker` in a Rex popup (with your aliases, previews, and icons) and jump back with `sesh last`, add two actions to Rex's `init.lua` (`~/.config/rex/init.lua`) and run `rex config reload`:
+To open `sesh picker` (with your aliases, previews, and icons) and `sesh url` in a Rex popup, and jump back with `sesh last`, add these actions to Rex's `init.lua` (`~/.config/rex/init.lua`) and run `rex config reload`:
 
 ```lua
 local home = os.getenv("HOME")
 local sesh = home .. "/go/bin/sesh"
 local rex_dir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
 
-rex.action({
-  name = "sesh_pick",
-  title = "Sesh Picker",
-  category = "Sessions",
-  run = function()
-    local ok, err = rex.session.new_layer({
-      bounds = { 0.1, 0.1, 0.8, 0.8 },
-      focus = true,
-      layout = rex.layout.block({
-        flavor = "com.superlogical.terminal.shell",
-        options = { command = { sesh, "picker" } },
-      }),
-    })
-    if ok == nil then
-      error(err, 0)
-    end
-  end,
-})
+local function popup(name, title, args)
+  rex.action({
+    name = name,
+    title = title,
+    category = "Sessions",
+    run = function()
+      local ok, err = rex.session.new_layer({
+        bounds = { 0.1, 0.1, 0.8, 0.8 },
+        focus = true,
+        layout = rex.layout.block({
+          flavor = "com.superlogical.terminal.shell",
+          options = { command = { sesh, unpack(args) } },
+        }),
+      })
+      if ok == nil then
+        error(err, 0)
+      end
+    end,
+  })
+end
+
+popup("sesh_pick", "Sesh Picker", { "picker" })
+popup("sesh_url", "Sesh Open URLs", { "url" })
 
 rex.action({
   name = "sesh_last",
@@ -894,10 +900,12 @@ rex.action({
 
 rex.bind("cmd+k", "sesh_pick")
 rex.bind("cmd+l", "sesh_last")
+rex.bind("cmd+o", "sesh_url")
 ```
 
 - Set `sesh` to the path `which sesh` prints. Rex runs actions without your shell's `PATH`, so use a full path.
-- `sesh_pick` opens the picker in a layer covering 80% of the window. Choosing a session switches to it and the popup closes. Pass flags as usual, e.g. `{ sesh, "picker", "--icons" }`.
+- `sesh_pick` opens the picker in a layer covering 80% of the window. Choosing a session switches to it and the popup closes. Pass flags as usual, e.g. `{ "picker", "--icons" }`.
+- `sesh_url` lists the links in the pane behind the popup. Add `"--history", "2000"` to search scrollback too.
 - `sesh_last` runs through `rex.exec`, which starts with a bare environment: `PATH` has to include the folder holding the `rex` binary (`rex_dir`, inside the Rex Server app), and `REX_BLOCK` tells sesh it is running under Rex.
 - Both need **Remote Control** turned on (see above).
 

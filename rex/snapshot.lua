@@ -27,6 +27,7 @@ for _, s in ipairs(list.sessions or {}) do
   if item.block_id ~= nil then
     local args = { session_id = s.session_id, block_id = item.block_id, args = {}, method = "size" }
     local size = rex.call("block.method", args)
+    item.rows = size and size.rows
     for _, d in ipairs((size and size.desired) or {}) do
       if item.shown_at == nil or d.updated_at > item.shown_at then item.shown_at = d.updated_at end
     end

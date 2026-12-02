@@ -76,6 +76,7 @@ type Deps struct {
 	Config        model.Config
 	Mux           mux.Mux
 	Tmux          tmux.Tmux
+	Pane          mux.PaneReader
 	Lister        lister.Lister
 	Picker        picker.Picker
 	CachingLister *lister.CachingLister
@@ -232,6 +233,7 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 		Config:        config,
 		Mux:           t,
 		Tmux:          tx,
+		Pane:          paneReader(t, tx),
 		Lister:        usedLister,
 		Picker:        pk,
 		CachingLister: cachedLi,
@@ -261,6 +263,13 @@ func buildDeps(cmd *cobra.Command, base *BaseDeps) (*Deps, error) {
 		return nil, err
 	}
 	return deps, nil
+}
+
+func paneReader(m mux.Mux, fallback mux.PaneReader) mux.PaneReader {
+	if p, ok := m.(mux.PaneReader); ok {
+		return p
+	}
+	return fallback
 }
 
 // selectMux picks the multiplexer backend. "auto" follows the environment:

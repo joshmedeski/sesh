@@ -34,6 +34,7 @@ var (
 	_ mux.Mux            = (*Rex)(nil)
 	_ mux.ClientSwitcher = (*Rex)(nil)
 	_ mux.SessionKiller  = (*Rex)(nil)
+	_ mux.PaneReader     = (*Rex)(nil)
 )
 
 func New(os oswrap.Os, shell shell.Shell) *Rex {
@@ -46,15 +47,18 @@ func (r *Rex) run(args ...string) (string, error) {
 	return r.shell.CmdCapture(bin, args...)
 }
 
+type snapshotSession struct {
+	ID      string     `json:"id"`
+	Label   string     `json:"label"`
+	Cwd     string     `json:"cwd"`
+	Windows int        `json:"windows"`
+	BlockID string     `json:"block_id"`
+	Rows    int        `json:"rows"`
+	ShownAt *time.Time `json:"shown_at"`
+}
+
 type snapshot struct {
-	Sessions []struct {
-		ID      string     `json:"id"`
-		Label   string     `json:"label"`
-		Cwd     string     `json:"cwd"`
-		Windows int        `json:"windows"`
-		BlockID string     `json:"block_id"`
-		ShownAt *time.Time `json:"shown_at"`
-	} `json:"sessions"`
+	Sessions []snapshotSession `json:"sessions"`
 }
 
 func (r *Rex) snapshot() (snapshot, error) {
@@ -239,4 +243,61 @@ func (r *Rex) NextWindowInSession(_ string) (string, error) {
 
 func (r *Rex) SelectWindow(_ string) (string, error) {
 	return "", ErrUnsupported
+}
+
+func (r *Rex) currentSession() (snapshotSession, error) {
+	out, err := r.run("--autostart=false", "whoami", "--json")
+	if err != nil {
+		return snapshotSession{}, err
+	}
+	var who struct {
+		SessionID string `json:"session_id"`
+	}
+	if err := json.Unmarshal([]byte(out), &who); err != nil {
+		return snapshotSession{}, fmt.Errorf("rex: decoding whoami: %w", err)
+	}
+	if who.SessionID == "" {
+		return snapshotSession{}, errors.New("rex: not running inside a rex session")
+	}
+	snap, err := r.snapshot()
+	if err != nil {
+		return snapshotSession{}, err
+	}
+	for _, s := range snap.Sessions {
+		if s.ID == who.SessionID {
+			return s, nil
+		}
+	}
+	return snapshotSession{}, fmt.Errorf("rex: session %s not found", who.SessionID)
+}
+
+func (r *Rex) CaptureCurrentPane(history int) (string, error) {
+	s, err := r.currentSession()
+	if err != nil {
+		return "", err
+	}
+	if s.BlockID == "" {
+		return "", fmt.Errorf("rex: session %s has no terminal pane", s.Label)
+	}
+	out, err := r.run("--autostart=false", "capture", "-b", s.BlockID, "--unwrap")
+	if err != nil {
+		return "", err
+	}
+	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	if keep := s.Rows + history; s.Rows > 0 && len(lines) > keep {
+		lines = lines[len(lines)-keep:]
+	}
+	return strings.Join(lines, "\n"), nil
+}
+
+func (r *Rex) CurrentPanePath() (string, error) {
+	s, err := r.currentSession()
+	if err != nil {
+		return "", err
+	}
+	return s.Cwd, nil
+}
+
+func (r *Rex) FocusedSessionPath() (string, error) {
+	return r.CurrentPanePath()
 }

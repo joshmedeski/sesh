@@ -708,8 +708,8 @@ set-hook -g session-created 'run-shell -b "sesh rename --enrich"'
 
 ### 打开窗格中的 URL
 
-`sesh url` 会在选择器中列出当前 tmux 窗格里的所有链接，并在浏览器中打开你选中的链接。
-按 Enter 打开高亮的 URL；按 Tab 可以标记多个一次性打开。预览窗格会显示 GitHub issue
+`sesh url` 会在选择器中列出当前 tmux 或 Rex 窗格里的所有链接，并在浏览器中打开你选中的链接。
+按 Enter 打开高亮的 URL；按 Tab 可以标记多个一次性打开。传入 `--preview` 可在列表旁显示预览窗格（默认关闭），它会显示 GitHub issue
 和 PR（标题、状态和正文），其他页面则以 markdown 形式显示。
 sesh 会自行提取页面的主要内容；设置 `preview_command` 或安装
 [defuddle](https://github.com/kepano/defuddle) 即可改用它们。
@@ -842,31 +842,36 @@ Sesh 可以驱动 [Rex](https://www.superlogical.com/rex)。一个 sesh 会话�
 
 ##### 选择器弹窗与快捷键
 
-要在 Rex 弹窗中打开 `sesh picker`（支持别名、预览和图标），并用 `sesh last` 跳回上一个会话，请在 Rex 的 `init.lua`（`~/.config/rex/init.lua`）中添加两个 action，然后运行 `rex config reload`：
+要在 Rex 弹窗中打开 `sesh picker`（支持别名、预览和图标）和 `sesh url`，并用 `sesh last` 跳回上一个会话，请在 Rex 的 `init.lua`（`~/.config/rex/init.lua`）中添加以下 action，然后运行 `rex config reload`：
 
 ```lua
 local home = os.getenv("HOME")
 local sesh = home .. "/go/bin/sesh"
 local rex_dir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
 
-rex.action({
-  name = "sesh_pick",
-  title = "Sesh Picker",
-  category = "Sessions",
-  run = function()
-    local ok, err = rex.session.new_layer({
-      bounds = { 0.1, 0.1, 0.8, 0.8 },
-      focus = true,
-      layout = rex.layout.block({
-        flavor = "com.superlogical.terminal.shell",
-        options = { command = { sesh, "picker" } },
-      }),
-    })
-    if ok == nil then
-      error(err, 0)
-    end
-  end,
-})
+local function popup(name, title, args)
+  rex.action({
+    name = name,
+    title = title,
+    category = "Sessions",
+    run = function()
+      local ok, err = rex.session.new_layer({
+        bounds = { 0.1, 0.1, 0.8, 0.8 },
+        focus = true,
+        layout = rex.layout.block({
+          flavor = "com.superlogical.terminal.shell",
+          options = { command = { sesh, unpack(args) } },
+        }),
+      })
+      if ok == nil then
+        error(err, 0)
+      end
+    end,
+  })
+end
+
+popup("sesh_pick", "Sesh Picker", { "picker" })
+popup("sesh_url", "Sesh Open URLs", { "url" })
 
 rex.action({
   name = "sesh_last",
@@ -885,10 +890,12 @@ rex.action({
 
 rex.bind("cmd+k", "sesh_pick")
 rex.bind("cmd+l", "sesh_last")
+rex.bind("cmd+o", "sesh_url")
 ```
 
 - 将 `sesh` 设置为 `which sesh` 输出的路径。Rex 运行 action 时不会使用你 shell 的 `PATH`，因此请使用完整路径。
-- `sesh_pick` 会在占窗口 80% 的图层中打开选择器。选中会话后会切换过去，弹窗随之关闭。可以照常传入参数，例如 `{ sesh, "picker", "--icons" }`。
+- `sesh_pick` 会在占窗口 80% 的图层中打开选择器。选中会话后会切换过去，弹窗随之关闭。可以照常传入参数，例如 `{ "picker", "--icons" }`。
+- `sesh_url` 会列出弹窗后面那个窗格中的链接。加上 `"--history", "2000"` 即可同时搜索回滚历史。
 - `sesh_last` 通过 `rex.exec` 运行，其环境变量几乎为空：`PATH` 必须包含 `rex` 可执行文件所在的目录（即 Rex Server 应用中的 `rex_dir`），`REX_BLOCK` 则告诉 sesh 当前运行在 Rex 下。
 - 两者都需要开启 **Remote Control（远程控制）**（见上文）。
 
