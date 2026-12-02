@@ -777,6 +777,22 @@ tmux_command = "psmux"
 
 这会替换 sesh 运行的所有命令（创建会话、切换、附加等）中的 `tmux` 可执行文件。所配置的多路复用器必须支持 tmux 的 CLI 接口。
 
+### Herdr
+
+Sesh 可以驱动 [herdr](https://herdr.dev) 来代替 tmux。一个 sesh 会话对应一个 herdr 工作区（workspace），一个 sesh 窗口对应一个标签页（tab）；列出、连接、预览、启动命令、`sesh window` 和 `sesh rename` 的用法都完全相同。Sesh 通过 herdr 的 socket API 与其通信，因此需要一个正在运行的 herdr 服务（herdr 0.8.2 或更高版本）。
+
+默认情况下，sesh 根据运行环境选择后端：在 herdr 窗格内驱动 herdr，在其他地方驱动 tmux，因此同一份配置可同时适用于两者。如需固定后端，请在 `sesh.toml` 中设置 `multiplexer`：
+
+```toml
+multiplexer = "herdr" # "auto"（默认）、"tmux" 或 "herdr"
+```
+
+在 herdr 上运行时的注意事项：
+
+- Herdr 工作区标签不要求唯一。Sesh 会连接到第一个标签匹配的工作区，并且在任何接受会话名称的地方都接受工作区 ID（例如 `wJ`）。
+- `sesh list --panes` 和窗格目标（`window/pane`）仅适用于 tmux，tmuxinator 也是如此。
+- 从 herdr 外部附加时，会先聚焦该工作区，然后启动 `herdr` 客户端（如果设置了 `HERDR_BIN_PATH` 则使用它，否则使用 `PATH` 中的 `herdr`）。
+
 ### 自定义 frecency 后端（fasd、autojump 等）
 
 Sesh 默认使用 [zoxide](https://github.com/ajeetdsouza/zoxide) 作为基于 frecency 的目录跳转后端，但您可以通过在 `[frecency]` 表中覆盖命令，将其指向 [fasd](https://github.com/clvv/fasd)、[fasder](https://github.com/khwang0/fasder)、[autojump](https://github.com/wting/autojump) 或 [memy](https://github.com/xvello/memy) 等替代工具。这对于同时跟踪文件 _和_ 目录的工具很有用，而 zoxide 只跟踪目录。
