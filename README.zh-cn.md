@@ -22,7 +22,7 @@
 
 </div>
 
-Sesh 是一个 CLI 工具，可帮助您使用 zoxide 快速轻松地创建和管理终端多路复用器会话。它支持 [tmux](https://github.com/tmux/tmux)、[herdr](https://herdr.dev) 和 [Rex](https://www.superlogical.com/rex)（即将推出）。
+Sesh 是一个 CLI 工具，可帮助您使用 zoxide 快速轻松地创建和管理终端多路复用器会话。它支持 [tmux](https://github.com/tmux/tmux)、[herdr](https://herdr.dev)（包括其终端界面和桌面应用）和 [Rex](https://www.superlogical.com/rex)（即将推出）。
 
 - **智能创建会话** - 根据 git 仓库、git 远程或目录自动为会话命名
 - **集成 zoxide** - 立即跳转到您最常用的项目
@@ -405,7 +405,8 @@ npx skills add joshmedeski/sesh
 | 多路复用器 | 状态 |
 | --- | --- |
 | [tmux](https://github.com/tmux/tmux) | 已支持（默认） |
-| [herdr](https://herdr.dev) | 已支持 |
+| [herdr](https://herdr.dev)（终端界面） | 已支持 |
+| [Herdr 桌面应用](https://herdr.dev) | 已支持 |
 | [Rex](https://www.superlogical.com/rex) | 即将推出 |
 
 请参阅 [多路复用器](#多路复用器) 了解如何选择。
@@ -780,13 +781,14 @@ sesh --config /path/to/custom/sesh.toml connect my-session
 Sesh 支持以下终端多路复用器：
 
 - **tmux**（默认）
-- **herdr**
+- **herdr**（终端界面）
+- **herdr-app**（Herdr 桌面应用）
 - **Rex**（即将推出）
 
-默认情况下，sesh 根据运行环境选择多路复用器：在 herdr 窗格内驱动 herdr，在其他地方驱动 tmux，因此同一份配置可同时适用于两者。如需固定，请在 `sesh.toml` 中设置 `multiplexer`：
+默认情况下，sesh 根据运行环境选择多路复用器：在 herdr 终端界面的窗格内（设置了 `HERDR_ENV`）驱动 herdr，在 Herdr 桌面应用的终端内（设置了 `HC_TERMINAL_ID`）驱动 herdr-app，在其他地方驱动 tmux，因此同一份配置可同时适用于所有这些环境。如需固定，请在 `sesh.toml` 中设置 `multiplexer`：
 
 ```toml
-multiplexer = "herdr" # "auto"（默认）、"tmux" 或 "herdr"
+multiplexer = "herdr" # "auto"（默认）、"tmux"、"herdr" 或 "herdr-app"
 ```
 
 #### 兼容 tmux 的多路复用器 (psmux)
@@ -799,15 +801,26 @@ tmux_command = "psmux"
 
 这会替换 sesh 运行的所有命令（创建会话、切换、附加等）中的 `tmux` 可执行文件。所配置的多路复用器必须支持 tmux 的 CLI 接口。
 
-#### Herdr
+#### Herdr（终端界面）
 
-Sesh 可以驱动 [herdr](https://herdr.dev)。一个 sesh 会话对应一个 herdr 工作区（workspace），一个 sesh 窗口对应一个标签页（tab）；列出、连接、预览、启动命令、`sesh window` 和 `sesh rename` 的用法都完全相同。Sesh 通过 herdr 的 socket API 与其通信，因此需要一个正在运行的 herdr 服务（herdr 0.8.2 或更高版本）。
+Sesh 可以驱动 [herdr](https://herdr.dev) 终端界面。一个 sesh 会话对应一个 herdr 工作区（workspace），一个 sesh 窗口对应一个标签页（tab）；列出、连接、预览、启动命令、`sesh window` 和 `sesh rename` 的用法都完全相同。Sesh 通过 herdr 的 socket API 与其通信，因此需要一个正在运行的 herdr 服务（herdr 0.8.2 或更高版本）。
 
 在 herdr 上运行时的注意事项：
 
 - Herdr 工作区标签不要求唯一。Sesh 会连接到第一个标签匹配的工作区，并且在任何接受会话名称的地方都接受工作区 ID（例如 `wJ`）。
 - `sesh list --panes` 和窗格目标（`window/pane`）仅适用于 tmux，tmuxinator 也是如此。
 - 从 herdr 外部附加时，会先聚焦该工作区，然后启动 `herdr` 客户端（如果设置了 `HERDR_BIN_PATH` 则使用它，否则使用 `PATH` 中的 `herdr`）。
+
+#### Herdr 桌面应用
+
+Sesh 也可以驱动 Herdr 桌面应用（`herdr-app`）。一个 sesh 会话对应一个空间（space），一个 sesh 窗口对应一个标签页（tab）；列出、连接、预览、启动命令、`sesh window` 和 `sesh rename` 的用法都完全相同。Sesh 不使用 socket，而是调用应用的命令行工具：用 `herdr-app ls` 和 `herdr-app do` 管理空间和标签页，用 herdr-core 的 `hc send` 和 `hc read` 向终端输入和预览终端。两者都需要在 `PATH` 中，并且应用窗口必须处于打开状态。
+
+在桌面应用上运行时的注意事项：
+
+- 空间名称不要求唯一。Sesh 会连接到第一个名称匹配的空间，并且在任何接受会话名称的地方都接受空间 ID。
+- `sesh list --panes` 和窗格目标（`window/pane`）仅适用于 tmux，tmuxinator 也是如此。
+- 从应用外部连接时，会选中该空间并将窗口置于前台；没有可附加的终端。
+- 如需以弹窗形式打开 `sesh picker`，请在用 `hc run --bg` 启动的终端中运行它，并在 mod 中用覆盖层显示该终端（`openOverlay({ layout: { type: "block", content: { terminal } } })`）；选择器退出时覆盖层会自动关闭。
 
 ### 自定义 frecency 后端（fasd、autojump 等）
 

@@ -37,6 +37,7 @@ type Glyphs map[string]Glyph
 var defaultGlyphs = Glyphs{
 	"tmux":       {Icon: "", ColorCode: ansi.Blue},
 	"herdr":      {Icon: "󰳆", ColorCode: ansi.Blue},
+	"herdr-app":  {Icon: "󰳆", ColorCode: ansi.Blue},
 	"config":     {Icon: "", ColorCode: ansi.BrightBlack},
 	"zoxide":     {Icon: "", ColorCode: ansi.Cyan},
 	"tmuxinator": {Icon: "", ColorCode: ansi.Yellow},
@@ -53,7 +54,7 @@ func SourceGlyphs(icons map[string]model.SourceIcon) (Glyphs, error) {
 	for src, override := range icons {
 		g, ok := glyphs[src]
 		if !ok {
-			errs = append(errs, fmt.Errorf("icons: unknown source %q (use tmux, herdr, config, zoxide, tmuxinator, or tmux-pane)", src))
+			errs = append(errs, fmt.Errorf("icons: unknown source %q (use tmux, herdr, herdr-app, config, zoxide, tmuxinator, or tmux-pane)", src))
 			continue
 		}
 		if override.Color != "" {

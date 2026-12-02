@@ -3,8 +3,8 @@
 // Everything that lists, creates, focuses or types into sessions goes through
 // Mux rather than a concrete tmux client, so a second backend (herdr) can slot
 // in behind the connector, lister, startup and previewer without those
-// packages knowing which multiplexer is running. tmux is the only
-// implementation today; its own interface is a superset of these.
+// packages knowing which multiplexer is running. tmux, herdr and herdr-app
+// implement it; tmux's own interface is a superset of these.
 //
 // Operations that only make sense on one multiplexer live on the optional
 // capability interfaces below. Callers type-assert for them and degrade when
@@ -17,7 +17,7 @@ import "github.com/joshmedeski/sesh/v2/model"
 // multiplexer's own identifiers (a tmux session name, a herdr workspace ID);
 // sesh passes back what the backend handed out.
 type Mux interface {
-	// Name identifies the backend ("tmux", "herdr"). Sources and strategies
+	// Name identifies the backend ("tmux", "herdr", "herdr-app"). Sources and strategies
 	// that only make sense on one multiplexer check it.
 	Name() string
 

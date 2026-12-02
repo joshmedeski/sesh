@@ -104,8 +104,8 @@
     },
     "multiplexer": {
       "type": "string",
-      "enum": ["auto", "tmux", "herdr"],
-      "description": "Which multiplexer backend sessions live in. \"auto\" picks herdr when sesh runs inside a herdr pane (HERDR_ENV is set) and tmux everywhere else",
+      "enum": ["auto", "tmux", "herdr", "herdr-app"],
+      "description": "Which multiplexer backend sessions live in. \"auto\" picks herdr when sesh runs inside a herdr pane (HERDR_ENV is set), herdr-app inside a Herdr desktop app terminal (HC_TERMINAL_ID is set), and tmux everywhere else",
       "default": "auto"
     },
     "tmux_command": {
@@ -263,6 +263,7 @@
       "properties": {
         "tmux": { "$ref": "#/definitions/sourceIcon" },
         "herdr": { "$ref": "#/definitions/sourceIcon" },
+        "herdr-app": { "$ref": "#/definitions/sourceIcon" },
         "config": { "$ref": "#/definitions/sourceIcon" },
         "zoxide": { "$ref": "#/definitions/sourceIcon" },
         "tmuxinator": { "$ref": "#/definitions/sourceIcon" },

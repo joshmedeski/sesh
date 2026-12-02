@@ -23,6 +23,7 @@ import (
 	"github.com/joshmedeski/sesh/v2/github"
 	"github.com/joshmedeski/sesh/v2/gitlab"
 	"github.com/joshmedeski/sesh/v2/herdr"
+	"github.com/joshmedeski/sesh/v2/herdrapp"
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/icon"
 	"github.com/joshmedeski/sesh/v2/jj"
@@ -270,11 +271,15 @@ func selectMux(config model.Config, os oswrap.Os, sh shell.Shell) mux.Mux {
 		choice = "tmux"
 		if os.Getenv("HERDR_ENV") != "" || os.Getenv("HERDR_WORKSPACE_ID") != "" {
 			choice = herdr.Name
+		} else if os.Getenv("HC_TERMINAL_ID") != "" {
+			choice = herdrapp.Name
 		}
 	}
 	switch choice {
 	case herdr.Name:
 		return herdr.NewHerdr(os, sh, herdr.NewSocketClient(herdr.SocketPath(os)), "")
+	case herdrapp.Name:
+		return herdrapp.NewApp(os, sh)
 	default:
 		return tmux.NewTmux(os, sh, config.TmuxCommand)
 	}
