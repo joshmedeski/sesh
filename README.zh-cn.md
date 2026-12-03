@@ -851,6 +851,9 @@ all_hosts = true
 
 远程会话显示为 `<会话>@<主机>`（例如 `api@Mini`）。它们与本地会话一起按 Rex 应用最近一次显示的时间排序，因此 `sesh last` 可以在机器之间跳转。连接时 sesh 会请求 Rex 应用显示该远程会话，所以应用也需要已连接到该主机。2 秒内无法连接的主机不会出现在列表中。
 
+> [!NOTE]
+> 每台远程机器也需要配置好 sesh，否则机器之间的切换会失效。在每台主机上安装 sesh，在其 `sesh.toml` 中设置 `all_hosts = true`，把你的其他机器加入它的 `rex hosts`，并把[选择器弹窗与快捷键](#选择器弹窗与快捷键)中的 Rex action 添加到它的 `init.lua`。否则，当前显示的是该机器上的会话时，选择器和 `sesh last` 都无法使用。
+
 ##### 选择器弹窗与快捷键
 
 要在 Rex 弹窗中打开 `sesh picker`（支持别名、预览和图标）和 `sesh url`，并用 `sesh last` 跳回上一个会话，请在 Rex 的 `init.lua`（`~/.config/rex/init.lua`）中添加以下 action，然后运行 `rex config reload`：
@@ -866,6 +869,7 @@ local function run_sesh(ctx, args)
       HOME = home,
       PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir,
       REX_BLOCK = ctx.block_id or "rex",
+      SESH_REX_CLIENT = ctx.client_id or "",
     },
     timeout = 10,
   })
@@ -875,13 +879,13 @@ local function run_sesh(ctx, args)
   return r.stdout
 end
 
-local function popup(args, bounds)
+local function popup(ctx, args, bounds)
   local ok, err = rex.session.new_layer({
     bounds = bounds,
     focus = true,
     layout = rex.layout.block({
       flavor = "com.superlogical.terminal.shell",
-      options = { command = { sesh, unpack(args) } },
+      options = { command = { "env", "SESH_REX_CLIENT=" .. (ctx.client_id or ""), sesh, unpack(args) } },
     }),
   })
   if ok == nil then
@@ -893,8 +897,8 @@ rex.action({
   name = "sesh_pick",
   title = "Sesh Picker",
   category = "Sessions",
-  run = function()
-    popup({ "picker" }, { 0.1, 0.1, 0.8, 0.8 })
+  run = function(ctx)
+    popup(ctx, { "picker" }, { 0.1, 0.1, 0.8, 0.8 })
   end,
 })
 
@@ -906,7 +910,7 @@ rex.action({
     if run_sesh(ctx, { "url", "--list" }):match("^%s*$") then
       error("No URLs in this pane", 0)
     end
-    popup({ "url" }, { 0.25, 0.1, 0.5, 0.8 })
+    popup(ctx, { "url" }, { 0.25, 0.1, 0.5, 0.8 })
   end,
 })
 
@@ -929,6 +933,7 @@ rex.bind("cmd+o", "sesh_url")
 - `sesh_url` 会在一个较窄的弹窗中列出弹窗后面那个窗格中的链接。它会先运行 `sesh url --list` 检查，因此没有链接的窗格会显示“No URLs in this pane”提示，而不是闪一下空弹窗。在两处 `url` 调用中都加上 `"--history", "2000"` 即可同时搜索回滚历史。
 - `sesh_last` 和链接检查通过 `rex.exec` 运行，其环境变量几乎为空：`PATH` 必须包含 `rex` 可执行文件所在的目录（即 Rex Server 应用中的 `rex_dir`），`REX_BLOCK` 则告诉 sesh 它代表哪个窗格运行。
 - `bounds` 为 `{ x, y, 宽度, 高度 }`，取值是相对窗口的比例。
+- `SESH_REX_CLIENT` 告诉 sesh 是哪个 Rex 应用按下了快捷键，因此开启 `all_hosts` 后，即使多个应用显示同一个会话，切换也会发生在该应用中。
 - 切换会话需要开启 **Remote Control（远程控制）**（见上文）。
 
 ### 自定义 frecency 后端（fasd、autojump 等）

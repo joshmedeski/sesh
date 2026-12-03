@@ -861,6 +861,9 @@ all_hosts = true
 
 Remote sessions show up as `<session>@<host>` (for example `api@Mini`). They're sorted alongside your local sessions by when the Rex app last showed them, so `sesh last` can jump between machines. Connecting asks your Rex app to show the remote session, so the app has to be connected to that host too. A host that can't be reached within 2 seconds is left out of the list.
 
+> [!NOTE]
+> Every remote machine needs sesh set up too, or the handoff between machines breaks. On each host, install sesh, set `all_hosts = true` in its `sesh.toml`, add your other machines to its `rex hosts`, and add the Rex actions from [Picker popup and keybindings](#picker-popup-and-keybindings) to its `init.lua`. Otherwise the picker and `sesh last` don't work while a session on that machine is in front.
+
 ##### Picker popup and keybindings
 
 To open `sesh picker` (with your aliases, previews, and icons) and `sesh url` in a Rex popup, and jump back with `sesh last`, add these actions to Rex's `init.lua` (`~/.config/rex/init.lua`) and run `rex config reload`:
@@ -876,6 +879,7 @@ local function run_sesh(ctx, args)
       HOME = home,
       PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir,
       REX_BLOCK = ctx.block_id or "rex",
+      SESH_REX_CLIENT = ctx.client_id or "",
     },
     timeout = 10,
   })
@@ -885,13 +889,13 @@ local function run_sesh(ctx, args)
   return r.stdout
 end
 
-local function popup(args, bounds)
+local function popup(ctx, args, bounds)
   local ok, err = rex.session.new_layer({
     bounds = bounds,
     focus = true,
     layout = rex.layout.block({
       flavor = "com.superlogical.terminal.shell",
-      options = { command = { sesh, unpack(args) } },
+      options = { command = { "env", "SESH_REX_CLIENT=" .. (ctx.client_id or ""), sesh, unpack(args) } },
     }),
   })
   if ok == nil then
@@ -903,8 +907,8 @@ rex.action({
   name = "sesh_pick",
   title = "Sesh Picker",
   category = "Sessions",
-  run = function()
-    popup({ "picker" }, { 0.1, 0.1, 0.8, 0.8 })
+  run = function(ctx)
+    popup(ctx, { "picker" }, { 0.1, 0.1, 0.8, 0.8 })
   end,
 })
 
@@ -916,7 +920,7 @@ rex.action({
     if run_sesh(ctx, { "url", "--list" }):match("^%s*$") then
       error("No URLs in this pane", 0)
     end
-    popup({ "url" }, { 0.25, 0.1, 0.5, 0.8 })
+    popup(ctx, { "url" }, { 0.25, 0.1, 0.5, 0.8 })
   end,
 })
 
@@ -939,6 +943,7 @@ rex.bind("cmd+o", "sesh_url")
 - `sesh_url` lists the links in the pane behind the popup, in a narrower popup. It checks `sesh url --list` first, so a pane with no links shows a "No URLs in this pane" toast instead of flashing an empty popup. Add `"--history", "2000"` to both `url` calls to search scrollback too.
 - `sesh_last` and the URL check run through `rex.exec`, which starts with a bare environment: `PATH` has to include the folder holding the `rex` binary (`rex_dir`, inside the Rex Server app), and `REX_BLOCK` tells sesh which pane it is acting for.
 - `bounds` is `{ x, y, width, height }` as fractions of the window.
+- `SESH_REX_CLIENT` tells sesh which Rex app pressed the key, so with `all_hosts` on, the switch lands in that app even when several apps show the same session.
 - Switching sessions needs **Remote Control** turned on (see above).
 
 ### Custom Frecency Backend (fasd, autojump, etc.)
