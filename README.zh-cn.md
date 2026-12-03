@@ -791,6 +791,8 @@ Sesh 支持以下终端多路复用器：
 multiplexer = "herdr" # "auto"（默认）、"tmux"、"herdr"、"herdr-app" 或 "rex"
 ```
 
+每个多路复用器都有各自的运行中会话图标；如需更改，请参阅[来源图标](#来源图标)。
+
 #### 兼容 tmux 的多路复用器 (psmux)
 
 使用 tmux 后端时，您可以在 `sesh.toml` 中设置 `tmux_command`，将 sesh 配置为使用任何兼容 tmux 的多路复用器，例如 [psmux](https://github.com/psmux/psmux)：
@@ -1229,11 +1231,27 @@ icon = "⬆️ "   # 注意末尾的空格
 
 #### 来源图标
 
-来源图标本身可以在 `[icons]` 下按来源更改：`tmux`、`config`、`zoxide`、`tmuxinator` 和 `tmux-pane`。每一项可以设置 `icon`、`color` 或两者；未设置的部分保留内置值。
+来源图标本身可以在 `[icons]` 下按来源更改。每一项可以设置 `icon`、`color` 或两者；未设置的部分保留内置值。
+
+| 键 | 用于 | 默认图标 | 默认颜色 |
+|---|---|---|---|
+| `tmux` | 在 tmux 上运行的会话 | `` | `blue` |
+| `herdr` | 在 herdr 终端 UI 上运行的会话 | `󰳆` | `blue` |
+| `herdr-app` | 在 Herdr 桌面应用上运行的会话 | `󰳆` | `blue` |
+| `rex` | 在 Rex 上运行的会话，包括其他 `rex hosts` | `󰘳` | `magenta` |
+| `config` | `[[session]]` 条目 | `` | `bright-black` |
+| `zoxide` | zoxide 目录 | `` | `cyan` |
+| `tmuxinator` | tmuxinator 项目 | `` | `yellow` |
+| `tmux-pane` | `sesh list --panes` 条目 | `` | `green` |
+
+正在运行的会话使用 sesh 当前驱动的[多路复用器](#多路复用器)对应的图标，因此在 Rex 上应修改 `rex`，而不是 `tmux`。如果您在多个多路复用器之间切换，请分别设置：
 
 ```toml
 [icons]
 tmux = { icon = "", color = "magenta" }
+herdr = { icon = "🐑" }
+herdr-app = { icon = "🐑", color = "green" }
+rex = { icon = "🦖", color = "bright-magenta" }
 zoxide = { icon = "📁" }
 config = { color = "bright-yellow" }
 ```

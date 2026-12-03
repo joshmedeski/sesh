@@ -801,6 +801,8 @@ By default sesh picks the multiplexer from its environment: inside a herdr termi
 multiplexer = "herdr" # "auto" (default), "tmux", "herdr", "herdr-app", or "rex"
 ```
 
+Each multiplexer has its own icon for running sessions; see [Source icons](#source-icons) to change them.
+
 #### tmux-compatible multiplexers (psmux)
 
 On the tmux backend you can configure sesh to use any tmux-compatible multiplexer like [psmux](https://github.com/psmux/psmux) by setting `tmux_command` in your `sesh.toml`:
@@ -1255,11 +1257,27 @@ This is picker-only. `sesh list --icons` keeps the source glyphs, because the sc
 
 #### Source icons
 
-The source glyphs themselves can be changed under `[icons]`, keyed by source: `tmux`, `config`, `zoxide`, `tmuxinator`, and `tmux-pane`. Each takes an `icon`, a `color`, or both; whatever you leave out keeps its built-in value.
+The source glyphs themselves can be changed under `[icons]`, keyed by source. Each takes an `icon`, a `color`, or both; whatever you leave out keeps its built-in value.
+
+| Key | Used for | Default icon | Default color |
+|---|---|---|---|
+| `tmux` | Running sessions on tmux | `` | `blue` |
+| `herdr` | Running sessions on the herdr terminal UI | `󰳆` | `blue` |
+| `herdr-app` | Running sessions on the Herdr desktop app | `󰳆` | `blue` |
+| `rex` | Running sessions on Rex, including other `rex hosts` | `󰘳` | `magenta` |
+| `config` | `[[session]]` entries | `` | `bright-black` |
+| `zoxide` | zoxide directories | `` | `cyan` |
+| `tmuxinator` | tmuxinator projects | `` | `yellow` |
+| `tmux-pane` | `sesh list --panes` entries | `` | `green` |
+
+Running sessions take the icon of the [multiplexer](#multiplexers) sesh is driving, so on Rex you change `rex`, not `tmux`. Set each one you use if you switch between them:
 
 ```toml
 [icons]
 tmux = { icon = "", color = "magenta" }
+herdr = { icon = "🐑" }
+herdr-app = { icon = "🐑", color = "green" }
+rex = { icon = "🦖", color = "bright-magenta" }
 zoxide = { icon = "📁" }
 config = { color = "bright-yellow" }
 ```
