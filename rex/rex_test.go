@@ -25,7 +25,7 @@ func TestListSessionsSortsByShownAndMarksCurrent(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
 
-	sessions, err := New(oswrap.NewMockOs(t), sh).ListSessions()
+	sessions, err := New(oswrap.NewMockOs(t), sh, false).ListSessions()
 
 	require.NoError(t, err)
 	names := []string{}
@@ -43,8 +43,10 @@ func TestSwitchOrAttachSelectsSessionByID(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "session", "ls", "--json", "--short=false").Return(lsJSON, nil)
 	sh.EXPECT().CmdCapture("rex", "do", "session.select", "session_id=session:a").Return("", nil)
+	os := oswrap.NewMockOs(t)
+	os.EXPECT().Getenv("SESH_REX_CLIENT").Return("")
 
-	msg, err := New(oswrap.NewMockOs(t), sh).SwitchOrAttach("old", model.ConnectOpts{})
+	msg, err := New(os, sh, false).SwitchOrAttach("old", model.ConnectOpts{})
 
 	require.NoError(t, err)
 	assert.Equal(t, "switching to rex session: old", msg)
@@ -53,9 +55,11 @@ func TestSwitchOrAttachSelectsSessionByID(t *testing.T) {
 func TestSwitchClientTargetPassesClient(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "session", "ls", "--json", "--short=false").Return(lsJSON, nil)
-	sh.EXPECT().CmdCapture("rex", "-C", "client:x", "do", "session.select", "session_id=session:c").Return("", nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "client", "ls", "--json").
+		Return(`{"clients":[{"client_id":"client:x","info":{"kind":"app","label":"MacBook"}}]}`, nil)
+	sh.EXPECT().CmdCapture("rex", "-C", "MacBook", "do", "session.select", "session_id=session:c").Return("", nil)
 
-	_, err := New(oswrap.NewMockOs(t), sh).SwitchClientTarget("client:x", "current:")
+	_, err := New(oswrap.NewMockOs(t), sh, false).SwitchClientTarget("client:x", "current:")
 
 	require.NoError(t, err)
 }
@@ -64,7 +68,7 @@ func TestSwitchUnknownSessionFails(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(lsJSON, nil)
 
-	_, err := New(oswrap.NewMockOs(t), sh).SwitchClient("missing")
+	_, err := New(oswrap.NewMockOs(t), sh, false).SwitchClient("missing")
 
 	assert.ErrorContains(t, err, `no rex session named "missing"`)
 }
@@ -73,7 +77,7 @@ func TestSendKeysStripsTmuxTargetColon(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "send", "-s", "proj", "nvim\n").Return("", nil)
 
-	_, err := New(oswrap.NewMockOs(t), sh).SendKeys("proj:", "nvim")
+	_, err := New(oswrap.NewMockOs(t), sh, false).SendKeys("proj:", "nvim")
 
 	require.NoError(t, err)
 }
@@ -83,7 +87,7 @@ func TestListClientsKeepsOnlyApps(t *testing.T) {
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "api", "call", "client.list").Return(
 		`{"clients":[{"client_id":"client:app","info":{"kind":"app"}},{"client_id":"client:cli","info":{"kind":"cli"}},{"client_id":"client:anon"}]}`, nil)
 
-	clients, err := New(oswrap.NewMockOs(t), sh).ListClients()
+	clients, err := New(oswrap.NewMockOs(t), sh, false).ListClients()
 
 	require.NoError(t, err)
 	assert.Equal(t, []model.TmuxClient{{Name: "client:app"}}, clients)
@@ -94,7 +98,7 @@ func TestCapturePaneUsesTiledBlockNotFocusedLayer(t *testing.T) {
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-b", "block:base", "--format", "vt", "--trim").Return("screen", nil)
 
-	out, err := New(oswrap.NewMockOs(t), sh).CapturePane("current:")
+	out, err := New(oswrap.NewMockOs(t), sh, false).CapturePane("current:")
 
 	require.NoError(t, err)
 	assert.Equal(t, "screen", out)
@@ -107,7 +111,7 @@ func TestCaptureCurrentPaneKeepsScreenPlusHistory(t *testing.T) {
 		Return(`{"sessions":[{"id":"session:c","label":"current","cwd":"/cur","block_id":"block:base","rows":2}]}`, nil)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-b", "block:base", "--unwrap").Return("old\nolder\nhist\nscreen1\nscreen2\n", nil)
 
-	out, err := New(oswrap.NewMockOs(t), sh).CaptureCurrentPane(1)
+	out, err := New(oswrap.NewMockOs(t), sh, false).CaptureCurrentPane(1)
 
 	require.NoError(t, err)
 	assert.Equal(t, "hist\nscreen1\nscreen2", out)
@@ -117,7 +121,7 @@ func TestCurrentPanePathOutsideRexFails(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "whoami", "--json").Return(`{}`, nil)
 
-	_, err := New(oswrap.NewMockOs(t), sh).CurrentPanePath()
+	_, err := New(oswrap.NewMockOs(t), sh, false).CurrentPanePath()
 
 	require.Error(t, err)
 }
@@ -144,7 +148,7 @@ func TestListWindowsUsesOneBasedPositions(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "window", "ls", "-s", "proj", "--json", "--short=false").Return(windowLsJSON, nil)
 
-	windows, err := New(oswrap.NewMockOs(t), sh).ListWindows("proj")
+	windows, err := New(oswrap.NewMockOs(t), sh, false).ListWindows("proj")
 
 	require.NoError(t, err)
 	assert.Equal(t, []*model.TmuxWindow{
@@ -157,7 +161,7 @@ func TestListAllWindowsReadsSnapshot(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
 
-	all, err := New(oswrap.NewMockOs(t), sh).ListAllWindows()
+	all, err := New(oswrap.NewMockOs(t), sh, false).ListAllWindows()
 
 	require.NoError(t, err)
 	assert.Equal(t, []model.TmuxWindow{
@@ -174,7 +178,7 @@ func TestNewWindowRunsCommandAndReturnsIndexTarget(t *testing.T) {
 		Return(`{"window_id":"window:b"}`, nil)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "window", "ls", "-s", "proj", "--json", "--short=false").Return(windowLsJSON, nil)
 
-	target, err := New(oswrap.NewMockOs(t), sh).NewWindowInSession(model.TmuxWindowOpts{
+	target, err := New(oswrap.NewMockOs(t), sh, false).NewWindowInSession(model.TmuxWindowOpts{
 		Name: "tests", StartDir: "/p", TargetSession: "proj", Command: "npm test", Background: true,
 	})
 
@@ -186,7 +190,7 @@ func TestSendKeysToWindowTarget(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "send", "-s", "proj", "-w", "2", "nvim\n").Return("", nil)
 
-	_, err := New(oswrap.NewMockOs(t), sh).SendKeys("proj:2", "nvim")
+	_, err := New(oswrap.NewMockOs(t), sh, false).SendKeys("proj:2", "nvim")
 
 	require.NoError(t, err)
 }
@@ -195,7 +199,109 @@ func TestSelectWindowFocusesByPosition(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "window", "focus", "-s", "proj", "2").Return("", nil)
 
-	_, err := New(oswrap.NewMockOs(t), sh).SelectWindow("proj:2")
+	_, err := New(oswrap.NewMockOs(t), sh, false).SelectWindow("proj:2")
+
+	require.NoError(t, err)
+}
+
+const hostsJSON = `{"hosts":[{"host":{"label":"mini"}}]}`
+
+func TestListSessionsAllHostsMergesRemoteByShown(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "hosts", "--json").Return(hostsJSON, nil)
+	sh.EXPECT().CmdCapture("rex", "-S", "mini", "--autostart=false", "do", "-e", snapshotScript, "--json").
+		Return(`{"sessions":[{"id":"session:r","label":"remote","shown_at":"2026-12-02T15:30:00Z"}]}`, nil)
+
+	sessions, err := New(oswrap.NewMockOs(t), sh, true).ListSessions()
+
+	require.NoError(t, err)
+	names := []string{}
+	for _, s := range sessions {
+		names = append(names, s.Name)
+	}
+	assert.Equal(t, []string{"current", "remote@mini", "old", "never"}, names)
+}
+
+func TestListSessionsAllHostsSkipsFailingHost(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "hosts", "--json").Return(hostsJSON, nil)
+	sh.EXPECT().CmdCapture("rex", "-S", "mini", "--autostart=false", "do", "-e", snapshotScript, "--json").Return("", errors.New("offline"))
+
+	sessions, err := New(oswrap.NewMockOs(t), sh, true).ListSessions()
+
+	require.NoError(t, err)
+	assert.Len(t, sessions, 3)
+}
+
+func TestSwitchToRemoteSessionSelectsThroughHostWithAppLabel(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	os := oswrap.NewMockOs(t)
+	os.EXPECT().Getenv("SESH_REX_CLIENT").Return("")
+	os.EXPECT().Getenv("REX_BLOCK").Return("block:me")
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "hosts", "--json").Return(hostsJSON, nil)
+	sh.EXPECT().CmdCapture("rex", "-S", "mini", "--autostart=false", "session", "ls", "--json", "--short=false").
+		Return(`{"sessions":[{"session_id":"session:r","label":"remote"}]}`, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "client", "ls", "--json", "-s", "block:me").
+		Return(`{"clients":[{"client_id":"client:cli","info":{"kind":"cli"}},{"client_id":"client:app","info":{"kind":"app","label":"MacBook"}}]}`, nil)
+	sh.EXPECT().CmdCapture("rex", "-S", "mini", "-C", "MacBook", "do", "session.select", "session_id=session:r").Return("", nil)
+
+	_, err := New(os, sh, true).SwitchOrAttach("remote@mini", model.ConnectOpts{})
+
+	require.NoError(t, err)
+}
+
+func TestAtSignInLocalSessionNameStaysLocal(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "hosts", "--json").Return(hostsJSON, nil)
+	sh.EXPECT().CmdCapture("rex", "kill", "me@work").Return("", nil)
+
+	_, err := New(oswrap.NewMockOs(t), sh, true).KillSession("me@work")
+
+	require.NoError(t, err)
+}
+
+func TestRemoteNewWindowReturnsQualifiedTarget(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "hosts", "--json").Return(hostsJSON, nil)
+	sh.EXPECT().CmdCapture("rex", "-S", "mini", "window", "new", "-s", "remote", "--json", "--focus=false").Return(`{"window_id":"window:9"}`, nil)
+	sh.EXPECT().CmdCapture("rex", "-S", "mini", "--autostart=false", "window", "ls", "-s", "remote", "--json", "--short=false").
+		Return(`{"windows":[{"window_id":"window:1"},{"window_id":"window:9"}]}`, nil)
+
+	target, err := New(oswrap.NewMockOs(t), sh, true).NewWindowInSession(model.TmuxWindowOpts{TargetSession: "remote@mini:", Background: true})
+
+	require.NoError(t, err)
+	assert.Equal(t, "remote@mini:2", target)
+}
+
+func TestSwitchUsesAppFromSeshRexClient(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	os := oswrap.NewMockOs(t)
+	os.EXPECT().Getenv("SESH_REX_CLIENT").Return("client:mbp")
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "session", "ls", "--json", "--short=false").Return(lsJSON, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "client", "ls", "--json").
+		Return(`{"clients":[{"client_id":"client:mini","info":{"kind":"app","label":"Mac mini"}},{"client_id":"client:mbp","info":{"kind":"app","label":"MacBook"}}]}`, nil)
+	sh.EXPECT().CmdCapture("rex", "-C", "MacBook", "do", "session.select", "session_id=session:a").Return("", nil)
+
+	_, err := New(os, sh, false).SwitchClient("old")
+
+	require.NoError(t, err)
+}
+
+func TestSwitchFindsAppIDFromAnotherServer(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	os := oswrap.NewMockOs(t)
+	os.EXPECT().Getenv("SESH_REX_CLIENT").Return("client:mbp-home")
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "session", "ls", "--json", "--short=false").Return(lsJSON, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "hosts", "--json").Return(hostsJSON, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "client", "ls", "--json").
+		Return(`{"clients":[{"client_id":"client:mbp-here","info":{"kind":"app","label":"MacBook"}}]}`, nil)
+	sh.EXPECT().CmdCapture("rex", "-S", "mini", "--autostart=false", "client", "ls", "--json").
+		Return(`{"clients":[{"client_id":"client:mbp-home","info":{"kind":"app","label":"MacBook"}}]}`, nil)
+	sh.EXPECT().CmdCapture("rex", "-C", "MacBook", "do", "session.select", "session_id=session:a").Return("", nil)
+
+	_, err := New(os, sh, true).SwitchClient("old")
 
 	require.NoError(t, err)
 }

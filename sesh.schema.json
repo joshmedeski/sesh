@@ -108,6 +108,18 @@
       "description": "Which multiplexer backend sessions live in. \"auto\" picks herdr when sesh runs inside a herdr pane (HERDR_ENV is set), herdr-app inside a Herdr desktop app terminal (HC_TERMINAL_ID is set), rex inside a Rex terminal outside tmux (REX_BLOCK is set and TMUX is not), and tmux everywhere else",
       "default": "auto"
     },
+    "rex": {
+      "type": "object",
+      "description": "Settings for the rex multiplexer",
+      "additionalProperties": false,
+      "properties": {
+        "all_hosts": {
+          "type": "boolean",
+          "description": "List sessions from every host in `rex hosts`, not just this machine. Remote sessions are named \"<session>@<host>\" and connecting to one switches your Rex app to that host",
+          "default": false
+        }
+      }
+    },
     "tmux_command": {
       "type": "string",
       "description": "Terminal multiplexer command to use instead of tmux (e.g. \"psmux\")",

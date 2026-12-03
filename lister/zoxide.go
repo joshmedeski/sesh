@@ -1,7 +1,9 @@
 package lister
 
 import (
+	"errors"
 	"fmt"
+	"os/exec"
 
 	"github.com/joshmedeski/sesh/v2/model"
 )
@@ -11,6 +13,9 @@ func listZoxide(l *RealLister) (model.SeshSessions, error) {
 	numZoxideResults := len(zoxideResults)
 	orderedIndex := make([]string, numZoxideResults)
 	directory := make(model.SeshSessionMap)
+	if errors.Is(err, exec.ErrNotFound) {
+		return model.SeshSessions{Directory: directory}, nil
+	}
 	if err != nil {
 		return model.SeshSessions{}, fmt.Errorf("couldn't list zoxide sessions: %q", err)
 	}
