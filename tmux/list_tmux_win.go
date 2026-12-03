@@ -17,7 +17,7 @@ func listWindowsFormat() string {
 	return strings.Join(variables, separator)
 }
 
-func (t *RealTmux) ListWindows(targetSession string) ([]*model.TmuxWindow, error) {
+func (t *RealTmux) ListWindows(targetSession string) ([]*model.MuxWindow, error) {
 	var args []string
 	args = append(args, "list-windows")
 	if targetSession != "" {
@@ -55,7 +55,7 @@ func (t *RealTmux) ListAllWindowNames(format string) (map[string][]string, error
 
 // ListAllWindows returns the windows of every session, keyed by session name,
 // in a single tmux invocation.
-func (t *RealTmux) ListAllWindows() (map[string][]model.TmuxWindow, error) {
+func (t *RealTmux) ListAllWindows() (map[string][]model.MuxWindow, error) {
 	output, err := t.shell.ListCmd(t.bin, "list-windows", "-a", "-F", "#{session_name}"+separator+listWindowsFormat())
 	if err != nil {
 		return nil, err
@@ -63,8 +63,8 @@ func (t *RealTmux) ListAllWindows() (map[string][]model.TmuxWindow, error) {
 	return parseAllWindowsOutput(output), nil
 }
 
-func parseAllWindowsOutput(rawList []string) map[string][]model.TmuxWindow {
-	windows := make(map[string][]model.TmuxWindow)
+func parseAllWindowsOutput(rawList []string) map[string][]model.MuxWindow {
+	windows := make(map[string][]model.MuxWindow)
 	for _, line := range rawList {
 		session, rest, found := strings.Cut(line, separator)
 		if !found || session == "" {
@@ -95,14 +95,14 @@ func parseAllWindowNamesOutput(rawList []string) map[string][]string {
 	return windowNames
 }
 
-func parseTmuxWindowsOutput(rawList []string) ([]*model.TmuxWindow, error) {
-	windows := make([]*model.TmuxWindow, 0, len(rawList))
+func parseTmuxWindowsOutput(rawList []string) ([]*model.MuxWindow, error) {
+	windows := make([]*model.MuxWindow, 0, len(rawList))
 	for _, line := range rawList {
 		fields := strings.Split(line, separator)
 		if len(fields) != 4 {
 			continue
 		}
-		windows = append(windows, &model.TmuxWindow{
+		windows = append(windows, &model.MuxWindow{
 			Index:  convert.StringToInt(fields[0]),
 			Name:   fields[1],
 			Path:   fields[2],

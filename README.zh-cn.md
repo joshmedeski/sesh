@@ -483,16 +483,16 @@ sesh list --icons --format '{active_window_name_prefix}{name}'
  dotfiles
 ```
 
-如果要用活动窗口图标 *代替* 正常的 tmux 来源图标，同时保留 config/zoxide 等的来源图标，只需排除 tmux 来源图标：
+如果要用活动窗口图标 *代替* 运行中会话的图标，同时保留 config/zoxide 等的来源图标，只需排除 `running` 来源图标：
 
 ```sh
-sesh list --icons --icons-exclude tmux --format '{active_window_name_prefix}{name}'
+sesh list --icons --icons-exclude running --format '{active_window_name_prefix}{name}'
 ```
 
 可以直接在格式中使用 `{fg:COLOR}` 和 `{/fg}` 设定前景色范围。这样样式保留在格式中，而不是将颜色绑定到特定占位符：
 
 ```sh
-sesh list --icons --icons-exclude tmux \
+sesh list --icons --icons-exclude running \
   --format '{fg:yellow}{active_window_name_prefix}{/fg}{name}'
 ```
 
@@ -1002,7 +1002,7 @@ require("lspconfig").taplo.setup({
 blacklist = ["scratch"]
 ```
 
-如需显示被列入黑名单的会话以便管理，请向 `sesh list` 传入 `-b`（或 `--blacklisted`）。它可以与来源标志组合使用，因此 `sesh list -b -t` 只列出被列入黑名单的 tmux 会话。
+如需显示被列入黑名单的会话以便管理，请向 `sesh list` 传入 `-b`（或 `--blacklisted`）。它可以与来源标志组合使用，因此 `sesh list -b -t` 只列出被列入黑名单的运行中会话。
 
 ### 目录长度
 
@@ -1070,18 +1070,20 @@ regex = true
 sort_order = [
     "tmuxinator", # 首先显示
     "config",
-    "tmux",
+    "running",
     "zoxide", # 最后显示
 ]
 ```
 
-默认顺序是 `tmux`、`config`、`tmuxinator`，然后是 `zoxide`。
+默认顺序是 `running`、`config`、`tmuxinator`，然后是 `zoxide`。
+
+`running` 是 sesh 当前驱动的[多路复用器](#多路复用器)中此刻存在的所有会话，无论是 tmux、herdr、herdr-app 还是 rex。它取代了 `tmux` 来源名称；`tmux` 在 `sort_order`、`--icons-exclude` 中以及作为 `--tmux`（现为 `--running`、`-t`）仍然可用，但已弃用。同样，`--panes` 列出的窗格属于 `pane` 来源，`tmux-pane` 是它已弃用的别名。`sesh list --json` 和 `{source}` 格式占位符仍然报告旧名称（`tmux` 和 `tmux-pane`），因此现有集成可以继续工作。
 
 如果您只关心特定会话类型的顺序，可以省略它们。
 
 ```toml
 sort_order = [
-  "config", # 结果顺序：config, tmux, tmuxinator, zoxide
+  "config", # 结果顺序：config, running, tmuxinator, zoxide
 ]
 ```
 
@@ -1092,7 +1094,7 @@ sort_order = [
 
 ```toml
 sort_order = [
-  "tmux",                # 活动会话固定在顶部
+  "running",             # 活动会话固定在顶部
   ["config", "zoxide"],  # 合并，按 zoxide 分数排序
 ]
 ```
@@ -1242,7 +1244,7 @@ icon = "⬆️ "   # 注意末尾的空格
 | `config` | `[[session]]` 条目 | `` | `bright-black` |
 | `zoxide` | zoxide 目录 | `` | `cyan` |
 | `tmuxinator` | tmuxinator 项目 | `` | `yellow` |
-| `tmux-pane` | `sesh list --panes` 条目 | `` | `green` |
+| `pane` | `sesh list --panes` 条目 | `` | `green` |
 
 正在运行的会话使用 sesh 当前驱动的[多路复用器](#多路复用器)对应的图标，因此在 Rex 上应修改 `rex`，而不是 `tmux`。如果您在多个多路复用器之间切换，请分别设置：
 

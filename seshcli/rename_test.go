@@ -105,7 +105,7 @@ func TestEnrichedName(t *testing.T) {
 func TestRenameTarget(t *testing.T) {
 	t.Run("uses the named session when an arg is given", func(t *testing.T) {
 		mockLister := new(lister.MockLister)
-		mockLister.On("FindTmuxSession", "foo").
+		mockLister.On("FindMuxSession", "foo").
 			Return(model.SeshSession{Name: "foo", Path: "/p/foo"}, true)
 
 		deps := &Deps{Lister: mockLister}
@@ -117,7 +117,7 @@ func TestRenameTarget(t *testing.T) {
 
 	t.Run("falls back to the attached session", func(t *testing.T) {
 		mockLister := new(lister.MockLister)
-		mockLister.On("GetAttachedTmuxSession").
+		mockLister.On("GetAttachedMuxSession").
 			Return(model.SeshSession{Name: "bar", Path: "/p/bar"}, true)
 
 		deps := &Deps{Lister: mockLister}
@@ -134,7 +134,7 @@ func TestRunEnrich(t *testing.T) {
 		mockNamer := new(namer.MockNamer)
 		mockGithub := new(forge.MockForge)
 		mockTmux := newTmuxRenamer()
-		mockLister.On("GetAttachedTmuxSession").
+		mockLister.On("GetAttachedMuxSession").
 			Return(model.SeshSession{Name: "400-status", Path: "/p"}, true)
 		mockNamer.On("Name", "/p").Return("400-status", nil)
 		mockGithub.On("Issue", "/p").
@@ -156,7 +156,7 @@ func TestRunEnrich(t *testing.T) {
 		mockNamer := new(namer.MockNamer)
 		mockGithub := new(forge.MockForge)
 		mockTmux := newTmuxRenamer()
-		mockLister.On("GetAttachedTmuxSession").
+		mockLister.On("GetAttachedMuxSession").
 			Return(model.SeshSession{Name: "400-status — warm the cache", Path: "/p"}, true)
 		mockNamer.On("Name", "/p").Return("400-status", nil)
 		mockGithub.On("Issue", "/p").

@@ -32,7 +32,7 @@ func NewPreviewer(
 	shell shell.Shell,
 ) Previewer {
 	strategies := []PreviewStrategy{
-		NewTmuxStrategy(lister, m),
+		NewMuxStrategy(lister, m),
 		NewConfigStrategy(lister, shell),
 		NewDefaultConfigStrategy(lister, config, ls),
 		NewDirectoryStrategy(home, dir, ls),

@@ -14,14 +14,14 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestListTmuxSessions(t *testing.T) {
+func TestListMuxSessions(t *testing.T) {
 	mockTmux := new(tmux.MockTmux)
 	t.Run("should list tmux sessions", func(t *testing.T) {
 		const timeFormat = "2006-01-02 15:04:05 -0700 MST"
 		createdFA, _ := time.Parse(timeFormat, "2024-04-25 19:02:45 -0500 CDT")
 		lastAttachedFA, _ := time.Parse(timeFormat, "2024-04-25 19:30:06 -0500 CDT")
 		activityFA, _ := time.Parse(timeFormat, "2024-04-25 19:44:06 -0500 CDT")
-		firstAttached := model.TmuxSession{
+		firstAttached := model.MuxSession{
 			Created:           &createdFA,
 			LastAttached:      &lastAttachedFA,
 			Activity:          &activityFA,
@@ -48,7 +48,7 @@ func TestListTmuxSessions(t *testing.T) {
 		createdLA, _ := time.Parse(timeFormat, "2024-04-25 19:02:45 -0500 CDT")
 		lastAttachedLA, _ := time.Parse(timeFormat, "2024-04-25 19:44:06 -0500 CDT")
 		activityLA, _ := time.Parse(timeFormat, "2024-04-25 19:44:06 -0500 CDT")
-		lastAttached := model.TmuxSession{
+		lastAttached := model.MuxSession{
 			Created:           &createdLA,
 			LastAttached:      &lastAttachedLA,
 			Activity:          &activityLA,
@@ -71,7 +71,7 @@ func TestListTmuxSessions(t *testing.T) {
 			ManyAttached:      false,
 			Marked:            false,
 		}
-		mockTmux.On("ListSessions").Return([]*model.TmuxSession{&firstAttached, &lastAttached}, nil)
+		mockTmux.On("ListSessions").Return([]*model.MuxSession{&firstAttached, &lastAttached}, nil)
 
 		mockConfig := model.Config{}
 		mockHome := new(home.MockHome)
@@ -84,16 +84,16 @@ func TestListTmuxSessions(t *testing.T) {
 			log.Fatal("Cannot convert lister to *RealLister")
 		}
 
-		sessions, err := listTmux(realLister)
-		assert.Equal(t, "tmux:sesh/main", sessions.OrderedIndex[0])
-		assert.Equal(t, "sesh/main", sessions.Directory["tmux:sesh/main"].Name)
-		assert.Equal(t, "tmux:sesh/v2", sessions.OrderedIndex[1])
+		sessions, err := listMux(realLister)
+		assert.Equal(t, "running:sesh/main", sessions.OrderedIndex[0])
+		assert.Equal(t, "sesh/main", sessions.Directory["running:sesh/main"].Name)
+		assert.Equal(t, "running:sesh/v2", sessions.OrderedIndex[1])
 		assert.Equal(t, nil, err)
 	})
 }
 
-func makeTmuxSession(name, path string) *model.TmuxSession {
-	return &model.TmuxSession{
+func makeTmuxSession(name, path string) *model.MuxSession {
+	return &model.MuxSession{
 		Name:    name,
 		Path:    path,
 		ID:      "$1",
@@ -101,17 +101,17 @@ func makeTmuxSession(name, path string) *model.TmuxSession {
 	}
 }
 
-func TestGetLastTmuxSession(t *testing.T) {
+func TestGetLastMuxSession(t *testing.T) {
 	tests := []struct {
 		name      string
-		sessions  []*model.TmuxSession
+		sessions  []*model.MuxSession
 		blacklist []string
 		wantName  string
 		wantOk    bool
 	}{
 		{
 			name: "no blacklist returns second session",
-			sessions: []*model.TmuxSession{
+			sessions: []*model.MuxSession{
 				makeTmuxSession("current", "/tmp/current"),
 				makeTmuxSession("previous", "/tmp/previous"),
 				makeTmuxSession("oldest", "/tmp/oldest"),
@@ -122,7 +122,7 @@ func TestGetLastTmuxSession(t *testing.T) {
 		},
 		{
 			name: "second session blacklisted skips to next",
-			sessions: []*model.TmuxSession{
+			sessions: []*model.MuxSession{
 				makeTmuxSession("current", "/tmp/current"),
 				makeTmuxSession("blocked", "/tmp/blocked"),
 				makeTmuxSession("fallback", "/tmp/fallback"),
@@ -133,7 +133,7 @@ func TestGetLastTmuxSession(t *testing.T) {
 		},
 		{
 			name: "all sessions blacklisted returns false",
-			sessions: []*model.TmuxSession{
+			sessions: []*model.MuxSession{
 				makeTmuxSession("a", "/tmp/a"),
 				makeTmuxSession("b", "/tmp/b"),
 			},
@@ -142,7 +142,7 @@ func TestGetLastTmuxSession(t *testing.T) {
 		},
 		{
 			name: "only one non-blacklisted session returns false",
-			sessions: []*model.TmuxSession{
+			sessions: []*model.MuxSession{
 				makeTmuxSession("keep", "/tmp/keep"),
 				makeTmuxSession("blocked", "/tmp/blocked"),
 			},
@@ -151,7 +151,7 @@ func TestGetLastTmuxSession(t *testing.T) {
 		},
 		{
 			name: "regex blacklist pattern matches",
-			sessions: []*model.TmuxSession{
+			sessions: []*model.MuxSession{
 				makeTmuxSession("current", "/tmp/current"),
 				makeTmuxSession("scratch-123", "/tmp/scratch-123"),
 				makeTmuxSession("work", "/tmp/work"),
@@ -170,7 +170,7 @@ func TestGetLastTmuxSession(t *testing.T) {
 			config := model.Config{Blacklist: tt.blacklist}
 			lister := NewLister(config, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), new(tmuxinator.MockTmuxinator), nil, nil, nil)
 
-			session, ok := lister.GetLastTmuxSession()
+			session, ok := lister.GetLastMuxSession()
 			assert.Equal(t, tt.wantOk, ok)
 			if tt.wantOk {
 				assert.Equal(t, tt.wantName, session.Name)
@@ -179,7 +179,7 @@ func TestGetLastTmuxSession(t *testing.T) {
 	}
 }
 
-func TestListTmuxSessionsError(t *testing.T) {
+func TestListMuxSessionsError(t *testing.T) {
 	mockTmux := new(tmux.MockTmux)
 	t.Run("should return error when unable to list tmux sessions", func(t *testing.T) {
 		mockTmux.On("ListSessions").Return(nil, fmt.Errorf("some error"))
@@ -195,16 +195,16 @@ func TestListTmuxSessionsError(t *testing.T) {
 			log.Fatal("Cannot convert lister to *RealLister")
 		}
 
-		sessions, err := listTmux(realLister)
+		sessions, err := listMux(realLister)
 		assert.Equal(t, model.SeshSessions{}, sessions)
 		assert.NotNil(t, err)
 		assert.Contains(t, err.Error(), "couldn't list tmux sessions")
 	})
 }
 
-func TestListTmuxInheritsAliasFromConfig(t *testing.T) {
+func TestListMuxInheritsAliasFromConfig(t *testing.T) {
 	mockTmux := new(tmux.MockTmux)
-	mockTmux.On("ListSessions").Return([]*model.TmuxSession{
+	mockTmux.On("ListSessions").Return([]*model.MuxSession{
 		makeTmuxSession("wallpaper", "/home/user/wallpaper"),
 		makeTmuxSession("dotfiles", "/home/user/dotfiles"),
 		makeTmuxSession("notes", "/home/user/notes"),
@@ -223,40 +223,40 @@ func TestListTmuxInheritsAliasFromConfig(t *testing.T) {
 		log.Fatal("Cannot convert lister to *RealLister")
 	}
 
-	sessions, err := listTmux(realLister)
+	sessions, err := listMux(realLister)
 	assert.Nil(t, err)
-	assert.Equal(t, "wp", sessions.Directory["tmux:wallpaper"].Alias)
-	assert.Equal(t, "DOT", sessions.Directory["tmux:dotfiles"].Alias)
-	assert.Equal(t, "", sessions.Directory["tmux:notes"].Alias)
+	assert.Equal(t, "wp", sessions.Directory["running:wallpaper"].Alias)
+	assert.Equal(t, "DOT", sessions.Directory["running:dotfiles"].Alias)
+	assert.Equal(t, "", sessions.Directory["running:notes"].Alias)
 }
 
 func TestAttachWindowNames(t *testing.T) {
 	t.Run("fills in window names for tmux sessions only", func(t *testing.T) {
 		sessions := model.SeshSessions{
-			OrderedIndex: []string{"tmux:sesh", "config:sesh", "tmux:unknown"},
+			OrderedIndex: []string{"running:sesh", "config:sesh", "running:unknown"},
 			Directory: model.SeshSessionMap{
-				"tmux:sesh":    {Src: "tmux", Name: "sesh"},
-				"config:sesh":  {Src: "config", Name: "sesh", WindowNames: []string{"configured"}},
-				"tmux:unknown": {Src: "tmux", Name: "unknown"},
+				"running:sesh":    {Src: "running", Name: "sesh"},
+				"config:sesh":     {Src: "config", Name: "sesh", WindowNames: []string{"configured"}},
+				"running:unknown": {Src: "running", Name: "unknown"},
 			},
 		}
 		attachWindowNames(sessions, map[string][]string{
 			"sesh": {"editor", "server"},
 		})
 
-		assert.Equal(t, []string{"editor", "server"}, sessions.Directory["tmux:sesh"].WindowNames)
+		assert.Equal(t, []string{"editor", "server"}, sessions.Directory["running:sesh"].WindowNames)
 		assert.Equal(t, []string{"configured"}, sessions.Directory["config:sesh"].WindowNames,
 			"config sessions keep their configured window names")
-		assert.Nil(t, sessions.Directory["tmux:unknown"].WindowNames)
+		assert.Nil(t, sessions.Directory["running:unknown"].WindowNames)
 	})
 
 	t.Run("no-op when there are no window names", func(t *testing.T) {
 		sessions := model.SeshSessions{
-			OrderedIndex: []string{"tmux:sesh"},
-			Directory:    model.SeshSessionMap{"tmux:sesh": {Src: "tmux", Name: "sesh"}},
+			OrderedIndex: []string{"running:sesh"},
+			Directory:    model.SeshSessionMap{"running:sesh": {Src: "running", Name: "sesh"}},
 		}
 		attachWindowNames(sessions, nil)
-		assert.Nil(t, sessions.Directory["tmux:sesh"].WindowNames)
+		assert.Nil(t, sessions.Directory["running:sesh"].WindowNames)
 	})
 }
 
@@ -265,7 +265,7 @@ func TestTmuxWindowNames(t *testing.T) {
 		mockTmux := new(tmux.MockTmux)
 		mockTmux.EXPECT().ListAllWindowNames("").Return(nil, assert.AnError)
 		l := &RealLister{mux: mockTmux}
-		assert.Nil(t, tmuxWindowNames(l))
+		assert.Nil(t, muxWindowNames(l))
 	})
 
 	t.Run("returns the window names", func(t *testing.T) {
@@ -276,6 +276,6 @@ func TestTmuxWindowNames(t *testing.T) {
 			config: model.Config{TUI: model.TUIConfig{WindowNameFormat: format}},
 			mux:    mockTmux,
 		}
-		assert.Equal(t, map[string][]string{"sesh": {"editor"}}, tmuxWindowNames(l))
+		assert.Equal(t, map[string][]string{"sesh": {"editor"}}, muxWindowNames(l))
 	})
 }

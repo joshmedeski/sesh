@@ -24,7 +24,7 @@ func TestDirStrategy(t *testing.T) {
 		mockHome.On("ExpandPath", "/p/repo").Return("/p/repo", nil)
 		mockDir.On("Dir", "/p/repo").Return(true, "/p/repo")
 		mockNamer.On("Name", "/p/repo").Return("repo", nil)
-		mockLister.On("FindTmuxSessionByBase", "repo").
+		mockLister.On("FindMuxSessionByBase", "repo").
 			Return(model.SeshSession{Name: "repo — fix the bug", Path: "/p/repo"}, true)
 
 		c := newConnector(mockLister, mockNamer, mockHome, mockDir)
@@ -44,7 +44,7 @@ func TestDirStrategy(t *testing.T) {
 		mockHome.On("ExpandPath", "/p/repo").Return("/p/repo", nil)
 		mockDir.On("Dir", "/p/repo").Return(true, "/p/repo")
 		mockNamer.On("Name", "/p/repo").Return("repo", nil)
-		mockLister.On("FindTmuxSessionByBase", "repo").Return(model.SeshSession{}, false)
+		mockLister.On("FindMuxSessionByBase", "repo").Return(model.SeshSession{}, false)
 
 		c := newConnector(mockLister, mockNamer, mockHome, mockDir)
 		conn, err := dirStrategy(c, "/p/repo")

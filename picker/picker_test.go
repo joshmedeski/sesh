@@ -20,11 +20,11 @@ import (
 
 func testSessions() model.SeshSessions {
 	dir := model.SeshSessionMap{
-		"s1": {Name: "my-project", Src: "tmux", Path: "/home/user/my-project"},
+		"s1": {Name: "my-project", Src: "running", Path: "/home/user/my-project"},
 		"s2": {Name: "dotfiles", Src: "config", Path: "/home/user/dotfiles"},
 		"s3": {Name: "~/code/app", Src: "zoxide", Path: "/home/user/code/app"},
 		"s4": {Name: "rails-app", Src: "tmuxinator", Path: "/home/user/rails-app"},
-		"s5": {Name: "notes", Src: "tmux", Path: "/home/user/notes"},
+		"s5": {Name: "notes", Src: "running", Path: "/home/user/notes"},
 	}
 	return model.SeshSessions{
 		OrderedIndex: []string{"s1", "s2", "s3", "s4", "s5"},
@@ -492,7 +492,7 @@ func TestHalfPageMovement(t *testing.T) {
 	index := make([]string, 20)
 	for i := 0; i < 20; i++ {
 		key := fmt.Sprintf("s%d", i)
-		dir[key] = model.SeshSession{Name: fmt.Sprintf("session-%d", i), Src: "tmux"}
+		dir[key] = model.SeshSession{Name: fmt.Sprintf("session-%d", i), Src: "running"}
 		index[i] = key
 	}
 	sessions := model.SeshSessions{OrderedIndex: index, Directory: dir}
@@ -599,7 +599,7 @@ func longNameSessions() model.SeshSessions {
 		"s1": {Name: "~/c/sesh", Src: "zoxide"},
 		"s2": {Name: "~/c/re/sesh", Src: "zoxide"},
 		"s3": {Name: "~/c/sesh/w/411", Src: "zoxide"},
-		"s4": {Name: "sesh/w/423 — Add opt-in preview pane to the picker TUI", Src: "tmux"},
+		"s4": {Name: "sesh/w/423 — Add opt-in preview pane to the picker TUI", Src: "running"},
 	}
 	return model.SeshSessions{
 		OrderedIndex: []string{"s1", "s2", "s3", "s4"},
@@ -644,8 +644,8 @@ func TestApplyFilter_ExactNameStillBeatsALongerPrefixMatch(t *testing.T) {
 	sessions := model.SeshSessions{
 		OrderedIndex: []string{"s1", "s2"},
 		Directory: model.SeshSessionMap{
-			"s1": {Name: "sesh plus a very long tail of unmatched characters", Src: "tmux"},
-			"s2": {Name: "sesh", Src: "tmux"},
+			"s1": {Name: "sesh plus a very long tail of unmatched characters", Src: "running"},
+			"s2": {Name: "sesh", Src: "running"},
 		},
 	}
 	m := New(testFetchFunc(sessions), testOptions())
@@ -661,9 +661,9 @@ func TestApplyFilter_ExactNameStillBeatsALongerPrefixMatch(t *testing.T) {
 // sessionsWithWindows returns sessions carrying window names for display.
 func sessionsWithWindows() model.SeshSessions {
 	dir := model.SeshSessionMap{
-		"s1": {Name: "sesh", Src: "tmux", WindowNames: []string{"editor", "server", "logs"}},
-		"s2": {Name: "dotfiles", Src: "tmux", WindowNames: []string{"nvim", "shell"}},
-		"s3": {Name: "scratch", Src: "tmux"},
+		"s1": {Name: "sesh", Src: "running", WindowNames: []string{"editor", "server", "logs"}},
+		"s2": {Name: "dotfiles", Src: "running", WindowNames: []string{"nvim", "shell"}},
+		"s3": {Name: "scratch", Src: "running"},
 	}
 	return model.SeshSessions{
 		OrderedIndex: []string{"s1", "s2", "s3"},
@@ -754,12 +754,12 @@ func TestView_CustomIcon_TrailingSpaceWidensOneIconOnly(t *testing.T) {
 	assert.Equal(t, 2, m.iconWidth,
 		"the padded icon must not widen the column for every row")
 	assert.Equal(t,
-		lipgloss.Width(m.iconCell(sessionItem{src: "tmux", icon: "📓"}))+1,
-		lipgloss.Width(m.iconCell(sessionItem{src: "tmux", icon: "⬆️ "})),
+		lipgloss.Width(m.iconCell(sessionItem{src: "running", icon: "📓"}))+1,
+		lipgloss.Width(m.iconCell(sessionItem{src: "running", icon: "⬆️ "})),
 		"the trailing space is added to the cell but not counted towards it")
 	assert.Equal(t,
-		lipgloss.Width(m.iconCell(sessionItem{src: "tmux", icon: "📓"})),
-		lipgloss.Width(m.iconCell(sessionItem{src: "tmux"})),
+		lipgloss.Width(m.iconCell(sessionItem{src: "running", icon: "📓"})),
+		lipgloss.Width(m.iconCell(sessionItem{src: "running"})),
 		"rows without a custom icon are unaffected")
 }
 
@@ -780,7 +780,7 @@ func TestView_CustomIcon_SuppressedWithoutIcons(t *testing.T) {
 
 func TestView_CustomIcon_RowsFitContentWidth(t *testing.T) {
 	dir := model.SeshSessionMap{
-		"s1": {Name: "sesh", Src: "tmux", WindowNames: []string{
+		"s1": {Name: "sesh", Src: "running", WindowNames: []string{
 			"editor", "server", "logs", "database", "tests", "docs", "shell",
 		}},
 	}
@@ -843,7 +843,7 @@ func TestView_ShowWindows_NoWindowsRendersCleanly(t *testing.T) {
 
 func TestView_ShowWindows_RowsFitContentWidth(t *testing.T) {
 	dir := model.SeshSessionMap{
-		"s1": {Name: "sesh", Src: "tmux", WindowNames: []string{
+		"s1": {Name: "sesh", Src: "running", WindowNames: []string{
 			"editor", "server", "logs", "database", "tests", "docs", "shell",
 			"migrations", "worker", "queue", "metrics",
 		}},
@@ -1090,7 +1090,7 @@ func TestView_AliasChip(t *testing.T) {
 
 func TestView_AliasChip_RowsFitContentWidth(t *testing.T) {
 	dir := model.SeshSessionMap{
-		"s1": {Name: "sesh", Src: "tmux", WindowNames: []string{
+		"s1": {Name: "sesh", Src: "running", WindowNames: []string{
 			"editor", "server", "logs", "database", "tests", "docs", "shell",
 		}},
 	}
@@ -1140,7 +1140,7 @@ func TestApplyFilter_ExactAliasIsTheOnlyResult(t *testing.T) {
 	assert.Equal(t, "my-project", m.filtered[0].item.name)
 	assert.Empty(t, m.filtered[0].matchedIndexes,
 		"the alias matched the session, not characters within its name")
-	assert.Equal(t, "tmux", m.filtered[0].item.src,
+	assert.Equal(t, "running", m.filtered[0].item.src,
 		"the listed session is reused so its source and windows come along")
 }
 
@@ -2260,7 +2260,7 @@ func TestWorktreeTitle_ShownAndFilterable(t *testing.T) {
 		OrderedIndex: []string{"w1", "w2", "w3"},
 		Directory: model.SeshSessionMap{
 			"w1": {Name: "sesh/w/423", Src: "zoxide", Path: "/w/423"},
-			"w2": {Name: "sesh/w/500 — Fix crash", Src: "tmux", Path: "/w/500"},
+			"w2": {Name: "sesh/w/500 — Fix crash", Src: "running", Path: "/w/500"},
 			"w3": {Name: "sesh/w/600", Src: "zoxide", Path: "/w/600"},
 		},
 	}

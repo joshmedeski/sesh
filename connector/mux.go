@@ -9,8 +9,8 @@ import (
 	"github.com/joshmedeski/sesh/v2/mux"
 )
 
-func tmuxStrategy(c *RealConnector, name string) (model.Connection, error) {
-	session, exists := c.lister.FindTmuxSession(name)
+func muxStrategy(c *RealConnector, name string) (model.Connection, error) {
+	session, exists := c.lister.FindMuxSession(name)
 	if !exists {
 		return model.Connection{Found: false}, nil
 	}
@@ -36,7 +36,7 @@ func (c *RealConnector) displayMessage(message string) {
 	}
 }
 
-func connectToTmux(c *RealConnector, connection model.Connection, opts model.ConnectOpts) (string, error) {
+func connectToMux(c *RealConnector, connection model.Connection, opts model.ConnectOpts) (string, error) {
 	var startupErr error
 	if connection.New {
 		// Everything below assumes the session now exists, so a failure here

@@ -18,14 +18,14 @@ type dedupRule struct {
 
 // Per-source rules: each source declares which other sources cause it to be
 // dropped on a given key, and which key is used for the comparison.
-// Sources without a rule (tmux, tmux-pane) are always kept.
+// Sources without a rule (running, pane) are always kept.
 var dedupRules = map[string]dedupRule{
-	"config":     {against: []string{"tmux"}, key: keyName},
-	"tmuxinator": {against: []string{"tmux"}, key: keyName},
+	"config":     {against: []string{"running"}, key: keyName},
+	"tmuxinator": {against: []string{"running"}, key: keyName},
 	// zoxide is not deduped against tmuxinator: tmuxinator entries do not
 	// carry a Path (only Name), so a path-keyed rule would never match.
 	// Revisit if tmuxinator's `root:` becomes available on SeshSession.
-	"zoxide": {against: []string{"tmux", "config"}, key: keyPath},
+	"zoxide": {against: []string{"running", "config"}, key: keyPath},
 }
 
 // sourceTier orders sources by priority: tier 0 always wins, tier 1 may lose
@@ -35,8 +35,8 @@ var dedupRules = map[string]dedupRule{
 // Unknown sources default to the highest tier (lowest priority); see
 // tierOf.
 var sourceTier = map[string]int{
-	"tmux":       0,
-	"tmux-pane":  0,
+	"running":    0,
+	"pane":       0,
 	"config":     1,
 	"tmuxinator": 1,
 	"zoxide":     2,

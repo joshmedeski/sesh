@@ -28,7 +28,7 @@ func configWildcardStrategy(c *RealConnector, name string) (model.Connection, er
 	// A wildcard match describes how to create the session, not that it is
 	// missing. Without this check the create path runs again on every reconnect,
 	// sending the startup command into a session that is already up.
-	if existing, ok := c.lister.FindTmuxSessionByBase(nameFromPath); ok {
+	if existing, ok := c.lister.FindMuxSessionByBase(nameFromPath); ok {
 		return model.Connection{
 			Found:       true,
 			New:         false,

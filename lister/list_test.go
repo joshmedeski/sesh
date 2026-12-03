@@ -15,7 +15,7 @@ import (
 func TestHideDuplicates(t *testing.T) {
 	tests := []struct {
 		name              string
-		tmuxSessions      []*model.TmuxSession
+		tmuxSessions      []*model.MuxSession
 		zoxideResults     []*model.ZoxideResult
 		configSessions    []model.SessionConfig
 		tmuxinatorConfigs []*model.TmuxinatorConfig
@@ -24,7 +24,7 @@ func TestHideDuplicates(t *testing.T) {
 	}{
 		{
 			name: "no duplicates",
-			tmuxSessions: []*model.TmuxSession{
+			tmuxSessions: []*model.MuxSession{
 				{Name: "session1", Path: "/path/to/session1"},
 			},
 			zoxideResults: []*model.ZoxideResult{
@@ -37,7 +37,7 @@ func TestHideDuplicates(t *testing.T) {
 		},
 		{
 			name: "name_collision_kept_when_paths_differ",
-			tmuxSessions: []*model.TmuxSession{
+			tmuxSessions: []*model.MuxSession{
 				{Name: "dev", Path: "/path/to/dev1"},
 			},
 			zoxideResults: []*model.ZoxideResult{
@@ -50,7 +50,7 @@ func TestHideDuplicates(t *testing.T) {
 		},
 		{
 			name: "path duplicates only",
-			tmuxSessions: []*model.TmuxSession{
+			tmuxSessions: []*model.MuxSession{
 				{Name: "dev1", Path: "/path/to/dev"},
 			},
 			zoxideResults: []*model.ZoxideResult{
@@ -76,7 +76,7 @@ func TestHideDuplicates(t *testing.T) {
 		},
 		{
 			name: "order preservation",
-			tmuxSessions: []*model.TmuxSession{
+			tmuxSessions: []*model.MuxSession{
 				{Name: "a", Path: "/path/to/a"},
 			},
 			zoxideResults: []*model.ZoxideResult{
@@ -92,7 +92,7 @@ func TestHideDuplicates(t *testing.T) {
 		},
 		{
 			name:              "empty input",
-			tmuxSessions:      []*model.TmuxSession{},
+			tmuxSessions:      []*model.MuxSession{},
 			zoxideResults:     []*model.ZoxideResult{},
 			configSessions:    []model.SessionConfig{},
 			tmuxinatorConfigs: []*model.TmuxinatorConfig{},
@@ -100,14 +100,14 @@ func TestHideDuplicates(t *testing.T) {
 		},
 		{
 			name: "single session",
-			tmuxSessions: []*model.TmuxSession{
+			tmuxSessions: []*model.MuxSession{
 				{Name: "single", Path: "/path/to/single"},
 			},
 			expectedNames: []string{"single"},
 		},
 		{
 			name: "all duplicates",
-			tmuxSessions: []*model.TmuxSession{
+			tmuxSessions: []*model.MuxSession{
 				{Name: "dup", Path: "/path/to/dup"},
 			},
 			zoxideResults: []*model.ZoxideResult{
@@ -158,7 +158,7 @@ func TestHideDuplicates(t *testing.T) {
 
 			// Call the actual List function with HideDuplicates
 			result, err := lister.List(ListOptions{
-				Tmux:           tt.tmuxSessions != nil,
+				Running:        tt.tmuxSessions != nil,
 				Zoxide:         tt.zoxideResults != nil,
 				Config:         tt.configSessions != nil,
 				Tmuxinator:     tt.tmuxinatorConfigs != nil,
@@ -189,7 +189,7 @@ func TestHideAttachedBeforeHideDuplicates(t *testing.T) {
 	mockHome := new(home.MockHome)
 	mockTmuxinator := new(tmuxinator.MockTmuxinator)
 
-	mockTmux.On("ListSessions").Return([]*model.TmuxSession{
+	mockTmux.On("ListSessions").Return([]*model.MuxSession{
 		{Name: "project", Path: "/p", Attached: 1},
 	}, nil)
 	mockHome.On("ExpandPath", "/p").Return("/p", nil)
@@ -200,7 +200,7 @@ func TestHideAttachedBeforeHideDuplicates(t *testing.T) {
 	l := NewLister(config, mockHome, mockTmux, mockZoxide, mockTmuxinator, nil, nil, nil)
 
 	result, err := l.List(ListOptions{
-		Tmux:           true,
+		Running:        true,
 		Config:         true,
 		HideAttached:   true,
 		HideDuplicates: true,
@@ -220,7 +220,7 @@ func TestHideAttachedHidesMatchingZoxideWhenDeduping(t *testing.T) {
 			mockHome := new(home.MockHome)
 			mockTmuxinator := new(tmuxinator.MockTmuxinator)
 
-			mockTmux.On("ListSessions").Return([]*model.TmuxSession{
+			mockTmux.On("ListSessions").Return([]*model.MuxSession{
 				{Name: "project", Path: "/p", Attached: 1},
 			}, nil)
 			mockZoxide.On("ListResults").Return([]*model.ZoxideResult{
@@ -233,7 +233,7 @@ func TestHideAttachedHidesMatchingZoxideWhenDeduping(t *testing.T) {
 			l := NewLister(model.Config{}, mockHome, mockTmux, mockZoxide, mockTmuxinator, nil, nil, nil)
 
 			result, err := l.List(ListOptions{
-				Tmux:           true,
+				Running:        true,
 				Zoxide:         true,
 				HideAttached:   true,
 				HideDuplicates: hideDuplicates,
@@ -256,14 +256,14 @@ func TestBlacklistedFlag(t *testing.T) {
 	tests := []struct {
 		name          string
 		blacklist     []string
-		tmuxSessions  []*model.TmuxSession
+		tmuxSessions  []*model.MuxSession
 		blacklisted   bool
 		expectedNames []string
 	}{
 		{
 			name:      "flag on, some sessions match patterns",
 			blacklist: []string{"^scratch$", "^temp"},
-			tmuxSessions: []*model.TmuxSession{
+			tmuxSessions: []*model.MuxSession{
 				{Name: "scratch", Path: "/path/to/scratch"},
 				{Name: "work", Path: "/path/to/work"},
 				{Name: "temporary", Path: "/path/to/temporary"},
@@ -274,7 +274,7 @@ func TestBlacklistedFlag(t *testing.T) {
 		{
 			name:      "flag on, no sessions match patterns",
 			blacklist: []string{"^nomatch$"},
-			tmuxSessions: []*model.TmuxSession{
+			tmuxSessions: []*model.MuxSession{
 				{Name: "alpha", Path: "/path/to/alpha"},
 				{Name: "beta", Path: "/path/to/beta"},
 			},
@@ -284,7 +284,7 @@ func TestBlacklistedFlag(t *testing.T) {
 		{
 			name:      "flag on, empty blacklist in config",
 			blacklist: []string{},
-			tmuxSessions: []*model.TmuxSession{
+			tmuxSessions: []*model.MuxSession{
 				{Name: "alpha", Path: "/path/to/alpha"},
 			},
 			blacklisted:   true,
@@ -293,7 +293,7 @@ func TestBlacklistedFlag(t *testing.T) {
 		{
 			name:      "flag off preserves existing hide-blacklisted behavior",
 			blacklist: []string{"^scratch$"},
-			tmuxSessions: []*model.TmuxSession{
+			tmuxSessions: []*model.MuxSession{
 				{Name: "scratch", Path: "/path/to/scratch"},
 				{Name: "work", Path: "/path/to/work"},
 			},
@@ -315,7 +315,7 @@ func TestBlacklistedFlag(t *testing.T) {
 			lister := NewLister(config, mockHome, mockTmux, mockZoxide, mockTmuxinator, nil, nil, nil)
 
 			result, err := lister.List(ListOptions{
-				Tmux:        true,
+				Running:     true,
 				Blacklisted: tt.blacklisted,
 			})
 
@@ -342,14 +342,14 @@ func TestList_ShowWindows(t *testing.T) {
 
 	t.Run("attaches window names when enabled", func(t *testing.T) {
 		mockTmux := new(tmux.MockTmux)
-		mockTmux.On("ListSessions").Return([]*model.TmuxSession{
+		mockTmux.On("ListSessions").Return([]*model.MuxSession{
 			{Name: "sesh", Path: "/p"},
 		}, nil)
 		mockTmux.EXPECT().ListAllWindowNames("").Return(map[string][]string{
 			"sesh": {"editor", "server"},
 		}, nil).Once()
 
-		result, err := newLister(true, mockTmux).List(ListOptions{Tmux: true})
+		result, err := newLister(true, mockTmux).List(ListOptions{Running: true})
 		assert.NoError(t, err)
 		session := result.Directory[result.OrderedIndex[0]]
 		assert.Equal(t, []string{"editor", "server"}, session.WindowNames)
@@ -359,11 +359,11 @@ func TestList_ShowWindows(t *testing.T) {
 
 	t.Run("does not call tmux when disabled", func(t *testing.T) {
 		mockTmux := new(tmux.MockTmux)
-		mockTmux.On("ListSessions").Return([]*model.TmuxSession{
+		mockTmux.On("ListSessions").Return([]*model.MuxSession{
 			{Name: "sesh", Path: "/p"},
 		}, nil)
 
-		result, err := newLister(false, mockTmux).List(ListOptions{Tmux: true})
+		result, err := newLister(false, mockTmux).List(ListOptions{Running: true})
 		assert.NoError(t, err)
 		session := result.Directory[result.OrderedIndex[0]]
 		assert.Nil(t, session.WindowNames)
@@ -385,7 +385,7 @@ func TestMergedSortOrderGroup(t *testing.T) {
 	mockHome := new(home.MockHome)
 	mockTmuxinator := new(tmuxinator.MockTmuxinator)
 
-	mockTmux.On("ListSessions").Return([]*model.TmuxSession{
+	mockTmux.On("ListSessions").Return([]*model.MuxSession{
 		{Name: "live", Path: "/live"},
 	}, nil)
 	mockZoxide.On("ListResults").Return([]*model.ZoxideResult{
@@ -406,11 +406,11 @@ func TestMergedSortOrderGroup(t *testing.T) {
 			{Name: "notes-cfg", Path: "/notes"},
 			{Name: "never-cfg", Path: "/never"},
 		},
-		SortOrder: model.SortOrder{"tmux", []string{"config", "zoxide"}},
+		SortOrder: model.SortOrder{"running", []string{"config", "zoxide"}},
 	}
 	l := NewLister(config, mockHome, mockTmux, mockZoxide, mockTmuxinator, nil, nil, nil)
 
-	result, err := l.List(ListOptions{Tmux: true, Config: true, Zoxide: true})
+	result, err := l.List(ListOptions{Running: true, Config: true, Zoxide: true})
 	assert.NoError(t, err)
 
 	names := make([]string, 0, len(result.OrderedIndex))
@@ -432,7 +432,7 @@ func TestListOptionsSortOrderOverridesConfig(t *testing.T) {
 	mockHome := new(home.MockHome)
 	mockTmuxinator := new(tmuxinator.MockTmuxinator)
 
-	mockTmux.On("ListSessions").Return([]*model.TmuxSession{{Name: "live", Path: "/live"}}, nil)
+	mockTmux.On("ListSessions").Return([]*model.MuxSession{{Name: "live", Path: "/live"}}, nil)
 	mockZoxide.On("ListResults").Return([]*model.ZoxideResult{
 		{Path: "/hot", Score: 90},
 		{Path: "/cold", Score: 1},
@@ -443,13 +443,13 @@ func TestListOptionsSortOrderOverridesConfig(t *testing.T) {
 
 	config := model.Config{
 		SessionConfigs: []model.SessionConfig{{Name: "notes-cfg", Path: "/hot"}},
-		SortOrder:      model.SortOrder{"zoxide", "config", "tmux"},
+		SortOrder:      model.SortOrder{"zoxide", "config", "running"},
 	}
 	l := NewLister(config, mockHome, mockTmux, mockZoxide, mockTmuxinator, nil, nil, nil)
 
 	result, err := l.List(ListOptions{
-		Tmux: true, Config: true, Zoxide: true,
-		SortOrder: model.SortOrder{"tmux", []any{"config", "zoxide"}},
+		Running: true, Config: true, Zoxide: true,
+		SortOrder: model.SortOrder{"running", []any{"config", "zoxide"}},
 	})
 	assert.NoError(t, err)
 

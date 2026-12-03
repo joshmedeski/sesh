@@ -9,12 +9,12 @@ import (
 )
 
 // zoxideSrc is the source name the frecency backend lists sessions under, and
-// tmuxSrc the one live sessions are listed under. They are the only two sources
+// runningSrc the one live sessions are listed under. They are the only two sources
 // ctrl+x owns: a config entry and a tmuxinator config describe a session that
 // might exist, and deleting either means editing a file.
 const (
-	zoxideSrc = "zoxide"
-	tmuxSrc   = "tmux"
+	zoxideSrc  = "zoxide"
+	runningSrc = "running"
 )
 
 // RemoveFunc drops a path from the frecency backend. Nil means removal is
@@ -83,7 +83,7 @@ func (m Model) actionFor(src string) (confirmAction, bool) {
 	switch src {
 	case zoxideSrc:
 		return actionRemove, m.removeFunc != nil
-	case tmuxSrc:
+	case runningSrc:
 		return actionKill, m.killFunc != nil
 	}
 	return actionRemove, false
@@ -153,7 +153,7 @@ func (m *Model) dropItem(action confirmAction, name, path string) {
 		// A tmux session is identified by its name alone; its path is the
 		// working directory it was created in, which says nothing about which
 		// session was killed.
-		src, matchPath = tmuxSrc, false
+		src, matchPath = runningSrc, false
 	}
 	for i, item := range m.allItems {
 		if item.src != src || item.name != name {

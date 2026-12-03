@@ -15,11 +15,11 @@ import (
 
 type Lister interface {
 	List(opts ListOptions) (model.SeshSessions, error)
-	ListTmuxPanes() (model.SeshSessions, error)
-	FindTmuxSession(name string) (model.SeshSession, bool)
-	FindTmuxSessionByBase(base string) (model.SeshSession, bool)
-	GetAttachedTmuxSession() (model.SeshSession, bool)
-	GetLastTmuxSession() (model.SeshSession, bool)
+	ListPanes() (model.SeshSessions, error)
+	FindMuxSession(name string) (model.SeshSession, bool)
+	FindMuxSessionByBase(base string) (model.SeshSession, bool)
+	GetAttachedMuxSession() (model.SeshSession, bool)
+	GetLastMuxSession() (model.SeshSession, bool)
 	FindConfigSession(name string) (model.SeshSession, bool)
 	FindConfigWildcard(path string) (model.WildcardConfig, bool)
 	FindZoxideSession(name string) (model.SeshSession, bool)
@@ -28,7 +28,7 @@ type Lister interface {
 }
 
 // SourceResults holds what individual sources returned, keyed by source name
-// ("tmux", "config", "tmuxinator", "zoxide", "tmux-pane").
+// ("running", "config", "tmuxinator", "zoxide", "pane").
 type SourceResults map[string]model.SeshSessions
 
 // SourceLister is a Lister that can fetch sources one by one and assemble a

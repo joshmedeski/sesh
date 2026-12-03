@@ -26,7 +26,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 			}
 
 			config, _ := cmd.Flags().GetBool("config")
-			tmux, _ := cmd.Flags().GetBool("tmux")
+			running := runningFlag(cmd)
 			zoxide, _ := cmd.Flags().GetBool("zoxide")
 			hideAttached, _ := cmd.Flags().GetBool("hide-attached")
 			tmuxinator, _ := cmd.Flags().GetBool("tmuxinator")
@@ -35,7 +35,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 			listerOpts := lister.ListOptions{
 				Config:         config,
 				HideAttached:   hideAttached,
-				Tmux:           tmux,
+				Running:        running,
 				Zoxide:         zoxide,
 				Tmuxinator:     tmuxinator,
 				HideDuplicates: hideDuplicates,
@@ -108,7 +108,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 	}
 
 	cmd.Flags().BoolP("config", "c", false, "show configured sessions")
-	cmd.Flags().BoolP("tmux", "t", false, "show tmux sessions")
+	addRunningFlags(cmd)
 	cmd.Flags().BoolP("zoxide", "z", false, "show zoxide results")
 	cmd.Flags().BoolP("hide-attached", "H", false, "don't show currently attached sessions")
 	cmd.Flags().BoolP("icons", "i", false, "show icons")

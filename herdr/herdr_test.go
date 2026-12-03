@@ -51,10 +51,10 @@ func TestListSessions(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, sessions, 2)
-	assert.Equal(t, &model.TmuxSession{ID: "wJ", Name: "~", Path: "/Users/dev", Attached: 1, Windows: 1}, sessions[0])
+	assert.Equal(t, &model.MuxSession{ID: "wJ", Name: "~", Path: "/Users/dev", Attached: 1, Windows: 1}, sessions[0])
 	// Not focused, so the path comes from a pane on the active tab, which has
 	// no foreground process and falls back to the pane's cwd.
-	assert.Equal(t, &model.TmuxSession{ID: "wK", Name: "sesh", Path: "/Users/dev/c/sesh", Attached: 0, Windows: 2}, sessions[1])
+	assert.Equal(t, &model.MuxSession{ID: "wK", Name: "sesh", Path: "/Users/dev/c/sesh", Attached: 0, Windows: 2}, sessions[1])
 }
 
 func TestIsAttached(t *testing.T) {
@@ -160,7 +160,7 @@ func TestListWindows(t *testing.T) {
 	windows, err := h.ListWindows("sesh")
 
 	require.NoError(t, err)
-	assert.Equal(t, []*model.TmuxWindow{
+	assert.Equal(t, []*model.MuxWindow{
 		{Name: "editor", Path: "/Users/dev/c/sesh/lister", Index: 1, Active: false},
 		{Name: "logs", Path: "/Users/dev/c/sesh", Index: 2, Active: true},
 	}, windows)
@@ -182,7 +182,7 @@ func TestNewWindowInSession(t *testing.T) {
 	client.EXPECT().Call("pane.send_text", map[string]any{"pane_id": "wK:p3", "text": "nvim .\n"}).
 		Return(ok(), nil)
 
-	target, err := h.NewWindowInSession(model.TmuxWindowOpts{
+	target, err := h.NewWindowInSession(model.MuxWindowOpts{
 		Name: "notes", StartDir: "/Users/dev/notes", TargetSession: "sesh", Command: "nvim .", Background: true,
 	})
 

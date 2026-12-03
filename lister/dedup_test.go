@@ -37,24 +37,24 @@ func TestApplyDedup(t *testing.T) {
 	}{
 		{
 			name:     "two_tmux_same_path_different_names",
-			input:    mkSessions(mkSess("tmux", "a", "/p"), mkSess("tmux", "b", "/p")),
+			input:    mkSessions(mkSess("running", "a", "/p"), mkSess("running", "b", "/p")),
 			expected: []string{"a", "b"},
 		},
 		{
 			name:         "tmux_and_config_same_name",
-			input:        mkSessions(mkSess("tmux", "myproj", "/x"), mkSess("config", "myproj", "/y")),
+			input:        mkSessions(mkSess("running", "myproj", "/x"), mkSess("config", "myproj", "/y")),
 			expected:     []string{"myproj"},
-			expectedSrcs: []string{"tmux"},
+			expectedSrcs: []string{"running"},
 		},
 		{
 			name:         "tmux_and_zoxide_same_path",
-			input:        mkSessions(mkSess("tmux", "t", "/a"), mkSess("zoxide", "", "/a")),
+			input:        mkSessions(mkSess("running", "t", "/a"), mkSess("zoxide", "", "/a")),
 			expected:     []string{"t"},
-			expectedSrcs: []string{"tmux"},
+			expectedSrcs: []string{"running"},
 		},
 		{
 			name:     "tmux_and_config_same_path_diff_names",
-			input:    mkSessions(mkSess("tmux", "x", "/a"), mkSess("config", "y", "/a")),
+			input:    mkSessions(mkSess("running", "x", "/a"), mkSess("config", "y", "/a")),
 			expected: []string{"x", "y"},
 		},
 		{
@@ -80,19 +80,19 @@ func TestApplyDedup(t *testing.T) {
 		},
 		{
 			name:     "single_source_only_tmux",
-			input:    mkSessions(mkSess("tmux", "a", "/1"), mkSess("tmux", "b", "/2"), mkSess("tmux", "c", "/3")),
+			input:    mkSessions(mkSess("running", "a", "/1"), mkSess("running", "b", "/2"), mkSess("running", "c", "/3")),
 			expected: []string{"a", "b", "c"},
 		},
 		{
 			name:     "bug_repro_two_tmux_same_path",
-			input:    mkSessions(mkSess("tmux", "ddd-sandbox", "/s"), mkSess("tmux", "claude c02df2feed", "/s")),
+			input:    mkSessions(mkSess("running", "ddd-sandbox", "/s"), mkSess("running", "claude c02df2feed", "/s")),
 			expected: []string{"ddd-sandbox", "claude c02df2feed"},
 		},
 		{
 			name:         "order_independence_zoxide_before_tmux",
-			input:        mkSessions(mkSess("zoxide", "", "/a"), mkSess("tmux", "t", "/a")),
+			input:        mkSessions(mkSess("zoxide", "", "/a"), mkSess("running", "t", "/a")),
 			expected:     []string{"t"},
-			expectedSrcs: []string{"tmux"},
+			expectedSrcs: []string{"running"},
 		},
 		{
 			// tmuxinator currently has no Path, so a path-keyed dedup
@@ -107,7 +107,7 @@ func TestApplyDedup(t *testing.T) {
 			// to the now-dropped config's path, not to any kept session.
 			name: "zoxide_survives_when_only_dropped_config_owned_path",
 			input: mkSessions(
-				mkSess("tmux", "foo", "/q"),
+				mkSess("running", "foo", "/q"),
 				mkSess("config", "foo", "/p"),
 				mkSess("zoxide", "", "/p"),
 			),

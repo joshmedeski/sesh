@@ -41,7 +41,7 @@ var defaultGlyphs = Glyphs{
 	"config":     {Icon: "", ColorCode: ansi.BrightBlack},
 	"zoxide":     {Icon: "", ColorCode: ansi.Cyan},
 	"tmuxinator": {Icon: "", ColorCode: ansi.Yellow},
-	"tmux-pane":  {Icon: "", ColorCode: ansi.Green},
+	"pane":       {Icon: "", ColorCode: ansi.Green},
 }
 
 func SourceGlyphs(icons map[string]model.SourceIcon) (Glyphs, error) {
@@ -52,9 +52,12 @@ func SourceGlyphs(icons map[string]model.SourceIcon) (Glyphs, error) {
 
 	var errs []error
 	for src, override := range icons {
+		if _, ok := glyphs[src]; !ok {
+			src = model.CanonicalSource(src)
+		}
 		g, ok := glyphs[src]
 		if !ok {
-			errs = append(errs, fmt.Errorf("icons: unknown source %q (use tmux, herdr, herdr-app, rex, config, zoxide, tmuxinator, or tmux-pane)", src))
+			errs = append(errs, fmt.Errorf("icons: unknown source %q (use tmux, herdr, herdr-app, rex, config, zoxide, tmuxinator, or pane)", src))
 			continue
 		}
 		if override.Color != "" {
@@ -80,13 +83,13 @@ func ansiString(code int, s string) string {
 func (glyphs Glyphs) ForMux(mux string) Glyphs {
 	g, ok := glyphs[mux]
 	if !ok {
-		return glyphs
+		g = glyphs["tmux"]
 	}
 	out := make(Glyphs, len(glyphs))
 	for src, glyph := range glyphs {
 		out[src] = glyph
 	}
-	out["tmux"] = g
+	out["running"] = g
 	return out
 }
 

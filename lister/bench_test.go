@@ -39,11 +39,11 @@ func (benchHome) ExpandPath(path string) (string, error) {
 // exercising a path it did not mean to and panics on the nil mock.
 type benchTmux struct {
 	*tmux.MockTmux
-	sessions    []*model.TmuxSession
+	sessions    []*model.MuxSession
 	windowNames map[string][]string
 }
 
-func (t *benchTmux) ListSessions() ([]*model.TmuxSession, error) {
+func (t *benchTmux) ListSessions() ([]*model.MuxSession, error) {
 	return t.sessions, nil
 }
 
@@ -80,11 +80,11 @@ func benchSources(n int) (*benchTmux, *benchZoxide, *benchTmuxinator, []model.Se
 	configCount := max(n/10, 1)
 	zoxideCount := max(n-tmuxCount-tmuxinatorCount-configCount, 0)
 
-	tmuxSessions := make([]*model.TmuxSession, tmuxCount)
+	tmuxSessions := make([]*model.MuxSession, tmuxCount)
 	windowNames := make(map[string][]string, tmuxCount)
 	for i := range tmuxSessions {
 		name := fmt.Sprintf("tmux-session-%d", i)
-		tmuxSessions[i] = &model.TmuxSession{
+		tmuxSessions[i] = &model.MuxSession{
 			Name:    name,
 			Path:    fmt.Sprintf("%sprojects/tmux-session-%d", benchHomeDir, i),
 			Windows: 3,
@@ -259,7 +259,7 @@ func BenchmarkCachingListerList(b *testing.B) {
 		opts ListOptions
 	}{
 		{"passthrough", ListOptions{}},
-		{"source-filter", ListOptions{Tmux: true, Zoxide: true}},
+		{"source-filter", ListOptions{Running: true, Zoxide: true}},
 		{"hide-attached", ListOptions{HideAttached: true}},
 		{"hide-duplicates", ListOptions{HideDuplicates: true}},
 		{"picker-defaults", ListOptions{HideAttached: true, HideDuplicates: true}},
@@ -288,15 +288,15 @@ func BenchmarkCachingListerList(b *testing.B) {
 	}
 }
 
-// BenchmarkFindTmuxSessionByBase re-lists every tmux session per call, then
+// BenchmarkFindMuxSessionByBase re-lists every tmux session per call, then
 // scans it for a prefix; connect calls it once per reconnect.
-func BenchmarkFindTmuxSessionByBase(b *testing.B) {
+func BenchmarkFindMuxSessionByBase(b *testing.B) {
 	for _, n := range benchSizes {
 		b.Run(fmt.Sprintf("n=%d", n), func(b *testing.B) {
 			l := benchLister(n, nil)
 			b.ReportAllocs()
 			for b.Loop() {
-				l.FindTmuxSessionByBase("no-such-session")
+				l.FindMuxSessionByBase("no-such-session")
 			}
 		})
 	}

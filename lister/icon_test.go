@@ -42,9 +42,9 @@ func TestIconResolver_SessionName(t *testing.T) {
 	}
 	resolve := IconResolver(config, iconTestHome(t), nil)
 
-	assert.Equal(t, "📓", resolve(model.SeshSession{Src: "tmux", Name: "notes"}),
+	assert.Equal(t, "📓", resolve(model.SeshSession{Src: "running", Name: "notes"}),
 		"a session listed under its configured name gets its icon")
-	assert.Equal(t, "", resolve(model.SeshSession{Src: "tmux", Name: "other"}))
+	assert.Equal(t, "", resolve(model.SeshSession{Src: "running", Name: "other"}))
 }
 
 func TestIconResolver_SessionPath(t *testing.T) {
@@ -76,7 +76,7 @@ func TestIconResolver_SessionBeatsWildcard(t *testing.T) {
 	}
 	resolve := IconResolver(config, iconTestHome(t), iconTestWildcards(t, config))
 
-	assert.Equal(t, "📔", resolve(model.SeshSession{Src: "tmux", Name: "sesh", Path: "/home/user/c/sesh"}),
+	assert.Equal(t, "📔", resolve(model.SeshSession{Src: "running", Name: "sesh", Path: "/home/user/c/sesh"}),
 		"the more specific [[session]] icon wins over the pattern")
 	assert.Equal(t, "🏠", resolve(model.SeshSession{Src: "zoxide", Name: "other", Path: "/home/user/c/other"}),
 		"a path the session block doesn't cover still gets the wildcard icon")
@@ -89,7 +89,7 @@ func TestIconResolver_SessionWithoutIconFallsThroughToWildcard(t *testing.T) {
 	}
 	resolve := IconResolver(config, iconTestHome(t), iconTestWildcards(t, config))
 
-	assert.Equal(t, "🏠", resolve(model.SeshSession{Src: "tmux", Name: "sesh", Path: "/home/user/c/sesh"}),
+	assert.Equal(t, "🏠", resolve(model.SeshSession{Src: "running", Name: "sesh", Path: "/home/user/c/sesh"}),
 		"an [[session]] with no icon of its own is not treated as an override")
 }
 
@@ -136,10 +136,10 @@ func TestIconResolver_Worktree(t *testing.T) {
 	}
 	resolve := IconResolver(config, iconTestHome(t), iconTestWildcards(t, config))
 
-	assert.Equal(t, "🌳", resolve(model.SeshSession{Src: "tmux", Name: "nu/w/123", Path: "/home/user/c/nu/w/123"}),
+	assert.Equal(t, "🌳", resolve(model.SeshSession{Src: "running", Name: "nu/w/123", Path: "/home/user/c/nu/w/123"}),
 		"a worktree session gets its [[worktree]] icon over a matching wildcard")
 	assert.Equal(t, "🌳", resolve(model.SeshSession{Src: "zoxide", Name: "web", Path: "/home/user/c/nu/w/123/apps/web"}))
-	assert.Equal(t, "🏠", resolve(model.SeshSession{Src: "tmux", Name: "nu", Path: "/home/user/c/nu"}),
+	assert.Equal(t, "🏠", resolve(model.SeshSession{Src: "running", Name: "nu", Path: "/home/user/c/nu"}),
 		"the repo root itself is not a worktree")
 	assert.Equal(t, "🚀", resolve(model.SeshSession{Src: "zoxide", Name: "nu/wiki", Path: "/home/user/c/nu/wiki"}),
 		"a sibling sharing the root's prefix is not under it")
@@ -151,5 +151,5 @@ func TestIconResolver_WorktreeDefaultDir(t *testing.T) {
 	}
 	resolve := IconResolver(config, iconTestHome(t), nil)
 
-	assert.Equal(t, "⚡", resolve(model.SeshSession{Src: "tmux", Name: "sesh/.wk/7", Path: "/home/user/c/sesh/.wk/7"}))
+	assert.Equal(t, "⚡", resolve(model.SeshSession{Src: "running", Name: "sesh/.wk/7", Path: "/home/user/c/sesh/.wk/7"}))
 }

@@ -73,7 +73,7 @@ func renderColors(format string, noColor bool) (string, error) {
 
 func sourceIconExcluded(excluded []string, source string) bool {
 	for _, candidate := range excluded {
-		if strings.EqualFold(strings.TrimSpace(candidate), source) {
+		if strings.EqualFold(model.CanonicalSource(strings.TrimSpace(candidate)), source) {
 			return true
 		}
 	}
@@ -116,7 +116,7 @@ func (f *RealFormatter) Format(sessions model.SeshSessions, opts Options) (model
 
 		if opts.Template != nil {
 			activeWindowName := ""
-			if session.Src == "tmux" {
+			if session.Src == "running" {
 				activeWindowName = opts.ActiveWindowNames[session.Name]
 			}
 
@@ -128,7 +128,7 @@ func (f *RealFormatter) Format(sessions model.SeshSessions, opts Options) (model
 			displayName = strings.NewReplacer(
 				"{name}", displayName,
 				"{session}", session.Name,
-				"{source}", session.Src,
+				"{source}", model.LegacySource(session.Src),
 				"{path}", session.Path,
 				"{active_window_name}", activeWindowName,
 				"{active_window_name_prefix}", activeWindowNamePrefix,

@@ -41,15 +41,15 @@ type fakeTmux struct {
 	*tmux.MockTmux
 
 	mu          sync.Mutex
-	sessions    []*model.TmuxSession
+	sessions    []*model.MuxSession
 	err         error
-	panes       []*model.TmuxPane
+	panes       []*model.MuxPane
 	windowNames map[string][]string
 
 	sessionCalls atomic.Int32
 }
 
-func (t *fakeTmux) set(sessions ...*model.TmuxSession) {
+func (t *fakeTmux) set(sessions ...*model.MuxSession) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.sessions = sessions
@@ -62,14 +62,14 @@ func (t *fakeTmux) fail(err error) {
 	t.err = err
 }
 
-func (t *fakeTmux) ListSessions() ([]*model.TmuxSession, error) {
+func (t *fakeTmux) ListSessions() ([]*model.MuxSession, error) {
 	t.sessionCalls.Add(1)
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.sessions, t.err
 }
 
-func (t *fakeTmux) ListTmuxPanes() ([]*model.TmuxPane, error) {
+func (t *fakeTmux) ListPanes() ([]*model.MuxPane, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.panes, nil
@@ -81,7 +81,7 @@ func (t *fakeTmux) ListAllWindowNames(string) (map[string][]string, error) {
 	return t.windowNames, nil
 }
 
-func (t *fakeTmux) ListAllWindows() (map[string][]model.TmuxWindow, error) {
+func (t *fakeTmux) ListAllWindows() (map[string][]model.MuxWindow, error) {
 	return nil, nil
 }
 
@@ -195,7 +195,7 @@ func newFixture(t *testing.T, tweak func(*model.Config)) *fixture {
 	f := &fixture{
 		tmux: &fakeTmux{
 			MockTmux: new(tmux.MockTmux),
-			panes: []*model.TmuxPane{
+			panes: []*model.MuxPane{
 				{WindowName: "editor", PaneID: "%1", PaneCommand: "vim", PanePath: "/home/user/main"},
 			},
 			windowNames: map[string][]string{"main": {"editor", "shell"}, "dev": {"server"}},
@@ -207,8 +207,8 @@ func newFixture(t *testing.T, tweak func(*model.Config)) *fixture {
 		t:          t,
 	}
 	f.tmux.set(
-		&model.TmuxSession{Name: "main", Path: "/home/user/main", Attached: 1, Windows: 2},
-		&model.TmuxSession{Name: "dev", Path: "/home/user/dev", Windows: 1},
+		&model.MuxSession{Name: "main", Path: "/home/user/main", Attached: 1, Windows: 2},
+		&model.MuxSession{Name: "dev", Path: "/home/user/dev", Windows: 1},
 	)
 	f.zoxide.set(
 		&model.ZoxideResult{Path: "/home/user/code", Score: 10},

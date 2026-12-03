@@ -48,7 +48,7 @@ func (c *RealConnector) ConnectWindow(opts model.WindowConnectOpts) (string, err
 		}
 	}
 
-	target, err := c.mux.NewWindowInSession(model.TmuxWindowOpts{
+	target, err := c.mux.NewWindowInSession(model.MuxWindowOpts{
 		Name:          name,
 		StartDir:      startDir,
 		TargetSession: session.Name,

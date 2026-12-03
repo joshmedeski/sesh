@@ -74,21 +74,21 @@ func TestUsesActiveWindowName(t *testing.T) {
 func TestFormat(t *testing.T) {
 	f := NewFormatter(icon.NewIcon(model.Config{}, ""))
 	session := model.SeshSession{
-		Src:  "tmux",
+		Src:  "running",
 		Name: "work",
 		Path: "/home/user/work",
 	}
 	original := model.SeshSessions{
-		OrderedIndex: []string{"tmux:work"},
+		OrderedIndex: []string{"running:work"},
 		Directory: model.SeshSessionMap{
-			"tmux:work": session,
+			"running:work": session,
 		},
 	}
 	formatOne := func(t *testing.T, opts Options) string {
 		t.Helper()
 		got, err := f.Format(original, opts)
 		require.NoError(t, err)
-		return got.Directory["tmux:work"].Name
+		return got.Directory["running:work"].Name
 	}
 
 	t.Run("replaces all supported fields", func(t *testing.T) {
@@ -152,7 +152,7 @@ func TestFormat(t *testing.T) {
 	t.Run("does not mutate the input directory", func(t *testing.T) {
 		got := formatOne(t, Options{Icons: true, NoColor: true})
 		assert.Equal(t, " work", got)
-		assert.Equal(t, "work", original.Directory["tmux:work"].Name)
+		assert.Equal(t, "work", original.Directory["running:work"].Name)
 	})
 
 	t.Run("validates a template even for an empty list", func(t *testing.T) {

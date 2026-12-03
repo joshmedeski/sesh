@@ -66,3 +66,13 @@ func TestListFormattingFlags(t *testing.T) {
 		}
 	})
 }
+
+func TestRunningFlag(t *testing.T) {
+	for _, args := range [][]string{{"--running"}, {"-t"}, {"--tmux"}} {
+		for _, cmd := range []*cobra.Command{NewListCommand(nil), NewPickerCommand(nil)} {
+			require.NoError(t, cmd.Flags().Parse(args))
+			assert.True(t, runningFlag(cmd), "%s %v", cmd.Name(), args)
+		}
+	}
+	assert.False(t, runningFlag(NewListCommand(nil)))
+}
