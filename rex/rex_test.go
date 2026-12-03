@@ -14,9 +14,9 @@ import (
 )
 
 const snapshotJSON = `{"sessions":[
-  {"id":"session:a","label":"old","cwd":"/old","windows":1,"shown_at":"2026-12-02T15:00:00Z"},
-  {"id":"session:b","label":"never","windows":1},
-  {"id":"session:c","label":"current","cwd":"/cur","windows":3,"block_id":"block:base","shown_at":"2026-12-02T16:00:00Z"}
+  {"id":"session:a","label":"old","cwd":"/old","windows":[{"window_id":"window:1","label":"w"}],"shown_at":"2026-12-02T15:00:00Z"},
+  {"id":"session:b","label":"never"},
+  {"id":"session:c","label":"current","cwd":"/cur","active_window_id":"window:2","windows":[{"window_id":"window:1","label":"editor"},{"window_id":"window:2","label":"tests"},{"window_id":"window:3","label":"logs"}],"block_id":"block:base","shown_at":"2026-12-02T16:00:00Z"}
 ]}`
 
 const lsJSON = `{"sessions":[{"session_id":"session:c","label":"current"},{"session_id":"session:a","label":"old"}]}`
@@ -136,4 +136,66 @@ func TestResolveBinFallsBackToBundledCLI(t *testing.T) {
 func TestResolveBinPrefersPath(t *testing.T) {
 	lookPath := func(name string) (string, error) { return "/usr/local/bin/rex", nil }
 	assert.Equal(t, "rex", resolveBin("/home/u", lookPath))
+}
+
+const windowLsJSON = `{"active_window_id":"window:b","windows":[{"window_id":"window:a","label":"editor"},{"window_id":"window:b","label":"tests"}]}`
+
+func TestListWindowsUsesOneBasedPositions(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "window", "ls", "-s", "proj", "--json", "--short=false").Return(windowLsJSON, nil)
+
+	windows, err := New(oswrap.NewMockOs(t), sh).ListWindows("proj")
+
+	require.NoError(t, err)
+	assert.Equal(t, []*model.TmuxWindow{
+		{Name: "editor", Index: 1},
+		{Name: "tests", Index: 2, Active: true},
+	}, windows)
+}
+
+func TestListAllWindowsReadsSnapshot(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
+
+	all, err := New(oswrap.NewMockOs(t), sh).ListAllWindows()
+
+	require.NoError(t, err)
+	assert.Equal(t, []model.TmuxWindow{
+		{Name: "editor", Index: 1},
+		{Name: "tests", Index: 2, Active: true},
+		{Name: "logs", Index: 3},
+	}, all["current"])
+	assert.Empty(t, all["never"])
+}
+
+func TestNewWindowRunsCommandAndReturnsIndexTarget(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "window", "new", "-s", "proj", "--json", "--focus=false", "-c", "/p", "tests", "--", "sh", "-c", "npm test").
+		Return(`{"window_id":"window:b"}`, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "window", "ls", "-s", "proj", "--json", "--short=false").Return(windowLsJSON, nil)
+
+	target, err := New(oswrap.NewMockOs(t), sh).NewWindowInSession(model.TmuxWindowOpts{
+		Name: "tests", StartDir: "/p", TargetSession: "proj", Command: "npm test", Background: true,
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, "proj:2", target)
+}
+
+func TestSendKeysToWindowTarget(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "send", "-s", "proj", "-w", "2", "nvim\n").Return("", nil)
+
+	_, err := New(oswrap.NewMockOs(t), sh).SendKeys("proj:2", "nvim")
+
+	require.NoError(t, err)
+}
+
+func TestSelectWindowFocusesByPosition(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "window", "focus", "-s", "proj", "2").Return("", nil)
+
+	_, err := New(oswrap.NewMockOs(t), sh).SelectWindow("proj:2")
+
+	require.NoError(t, err)
 }

@@ -16,11 +16,13 @@ end
 
 local sessions = {}
 for _, s in ipairs(list.sessions or {}) do
-  local item = { id = s.session_id, label = s.label, windows = 0 }
+  local item = { id = s.session_id, label = s.label }
   local view = rex.call("session.view", { session_id = s.session_id })
   if view ~= nil then
-    item.windows = #(view.windows or {})
+    item.active_window_id = view.active_window_id
     for _, w in ipairs(view.windows or {}) do
+      item.windows = item.windows or {}
+      item.windows[#item.windows + 1] = { window_id = w.window_id, label = w.label }
       if w.window_id == view.active_window_id then item.block_id = tiled_block(w) end
     end
   end

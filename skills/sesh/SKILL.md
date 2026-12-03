@@ -1,18 +1,22 @@
 ---
 name: sesh
-description: Use when starting work in a terminal session — opening a project or directory, connecting to a session by name, cloning a repo to work in, or running a command or coding agent somewhere other than the current shell. Sesh resolves names and directories to sessions across tmux, zoxide, config, and tmuxinator. Use instead of `tmux new-session`, `tmux new-window`, `tmux attach`, or `tmux send-keys`.
+description: Use when starting work in a terminal session — opening a project or directory, connecting to a session by name, cloning a repo to work in, or running a command or coding agent somewhere other than the current shell. Sesh resolves names and directories to sessions across tmux, zoxide, config, and tmuxinator. Use instead of `tmux new-session`, `tmux new-window`, `tmux attach`, `tmux send-keys`, or their Rex equivalents (`rex new`, `rex window new`, `rex send`).
 ---
 
 # Starting work with sesh
 
-When work needs to start somewhere other than the shell you're in, call `sesh`, not `tmux`.
+When work needs to start somewhere other than the shell you're in, call `sesh`, not `tmux` or `rex`.
 
 Reaching for `tmux new-session -s <name>` or `tmux new-window -t <session>` throws away what the
 user set sesh up to do: resolve a rough name or a directory to the right session, start it from
 its configured root with its startup commands, reuse what's already running instead of duplicating
 it, and decide whether to move the user or leave them where they are.
 
-If `sesh` is not on `PATH`, fall back to raw tmux. Otherwise use the commands below.
+sesh drives whichever multiplexer you're in: Rex when `REX_BLOCK` is set (and `TMUX` isn't), tmux
+otherwise. The commands below are the same on both; in Rex a window is a Rex window (a tab) and
+window targets are `session:N`, N being the window's one-based position.
+
+If `sesh` is not on `PATH`, fall back to the raw multiplexer CLI. Otherwise use the commands below.
 
 ## Session or window?
 
@@ -123,8 +127,8 @@ lowest-indexed one. Omitting the name also always creates — there's nothing to
 running**, without moving the user's client. So you don't have to check whether the session is up,
 and cold and warm targets take the same command.
 
-With no `-t`, the target is the attached session. Outside tmux that fails with
-`Not inside a tmux session, use --target to specify one.` — pass `-t`.
+With no `-t`, the target is the attached session. Outside a multiplexer that fails with
+`not inside a tmux session, use --target to specify one.` (or `rex session`) — pass `-t`.
 
 ## Fanning out across issues
 
@@ -200,7 +204,8 @@ contain spaces (`second brain`) more often than you'd expect, so quote arguments
 - **Do not** guess session names. Run `sesh list`.
 - **Do not** move the user for background work. Use `-b`.
 
-Panes are outside sesh's scope; `tmux split-window` and `tmux send-keys` remain correct there.
+Panes are outside sesh's scope; `tmux split-window` and `tmux send-keys` (in Rex, `rex split` and
+`rex send -b <block>`) remain correct there.
 
 ## Command reference
 
