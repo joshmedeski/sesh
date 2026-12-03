@@ -840,6 +840,17 @@ Sesh 可以驱动 [Rex](https://www.superlogical.com/rex)。一个 sesh 会话�
 - `sesh list --panes`、窗格目标（`window/pane`）、`sesh window`、`[[window]]` 配置以及 tmuxinator 仅适用于 tmux。
 - `sesh last` 会回到 Rex 应用在当前会话之前显示的会话。
 
+##### 其他机器上的会话
+
+Sesh 可以列出并连接 `rex hosts` 中每台机器上的会话，而不仅限于本机。此功能默认关闭：
+
+```toml
+[rex]
+all_hosts = true
+```
+
+远程会话显示为 `<会话>@<主机>`（例如 `api@Mini`）。它们与本地会话一起按 Rex 应用最近一次显示的时间排序，因此 `sesh last` 可以在机器之间跳转。连接时 sesh 会请求 Rex 应用显示该远程会话，所以应用也需要已连接到该主机。2 秒内无法连接的主机不会出现在列表中。
+
 ##### 选择器弹窗与快捷键
 
 要在 Rex 弹窗中打开 `sesh picker`（支持别名、预览和图标）和 `sesh url`，并用 `sesh last` 跳回上一个会话，请在 Rex 的 `init.lua`（`~/.config/rex/init.lua`）中添加以下 action，然后运行 `rex config reload`：

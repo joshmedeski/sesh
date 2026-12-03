@@ -293,7 +293,7 @@ func selectMux(config model.Config, os oswrap.Os, sh shell.Shell) mux.Mux {
 	case herdrapp.Name:
 		return herdrapp.NewApp(os, sh)
 	case rex.Name:
-		return rex.New(os, sh)
+		return rex.New(os, sh, config.Rex.AllHosts)
 	default:
 		return tmux.NewTmux(os, sh, config.TmuxCommand)
 	}

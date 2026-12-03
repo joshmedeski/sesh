@@ -850,6 +850,17 @@ Notes when running on Rex:
 - `sesh list --panes`, pane targets (`window/pane`), `sesh window`, `[[window]]` configs, and tmuxinator are tmux-only.
 - `sesh last` goes back to the session the Rex app showed before the current one.
 
+##### Sessions on other machines
+
+Sesh can list and connect to sessions on every machine in `rex hosts`, not just this one. It's off by default:
+
+```toml
+[rex]
+all_hosts = true
+```
+
+Remote sessions show up as `<session>@<host>` (for example `api@Mini`). They're sorted alongside your local sessions by when the Rex app last showed them, so `sesh last` can jump between machines. Connecting asks your Rex app to show the remote session, so the app has to be connected to that host too. A host that can't be reached within 2 seconds is left out of the list.
+
 ##### Picker popup and keybindings
 
 To open `sesh picker` (with your aliases, previews, and icons) and `sesh url` in a Rex popup, and jump back with `sesh last`, add these actions to Rex's `init.lua` (`~/.config/rex/init.lua`) and run `rex config reload`:

@@ -88,6 +88,7 @@ type (
 		Vcs                     string                `toml:"vcs"`
 		SeparatorAware          bool                  `toml:"separator_aware"`
 		Multiplexer             string                `toml:"multiplexer"`
+		Rex                     RexConfig             `toml:"rex"`
 		TmuxCommand             string                `toml:"tmux_command"`
 		Terminal                string                `toml:"terminal"`
 		Browser                 BrowserConfig         `toml:"browser"`
@@ -95,6 +96,10 @@ type (
 		Frecency                FrecencyConfig        `toml:"frecency"`
 		TUI                     TUIConfig             `toml:"tui"`
 		Icons                   map[string]SourceIcon `toml:"icons"`
+	}
+
+	RexConfig struct {
+		AllHosts bool `toml:"all_hosts"`
 	}
 
 	SourceIcon struct {
