@@ -17,12 +17,11 @@ type Icon interface {
 
 type RealIcon struct {
 	glyphs Glyphs
-	mux    string
 }
 
 func NewIcon(config model.Config, mux string) Icon {
 	glyphs, _ := SourceGlyphs(config.Icons)
-	return &RealIcon{glyphs: glyphs, mux: mux}
+	return &RealIcon{glyphs: glyphs.ForMux(mux)}
 }
 
 // Glyph holds the icon character and ANSI color code for a session source.
@@ -78,16 +77,21 @@ func ansiString(code int, s string) string {
 	return fmt.Sprintf("\033[%dm%s\033[39m", code, s)
 }
 
-// glyph resolves the glyph for a session. Live sessions are tagged "tmux"
-// whichever multiplexer produced them, so those follow the backend name.
-func (i *RealIcon) glyph(s model.SeshSession) (Glyph, bool) {
-	src := s.Src
-	if src == "tmux" && i.mux != "" {
-		if g, ok := i.glyphs[i.mux]; ok {
-			return g, true
-		}
+func (glyphs Glyphs) ForMux(mux string) Glyphs {
+	g, ok := glyphs[mux]
+	if !ok {
+		return glyphs
 	}
-	g, ok := i.glyphs[src]
+	out := make(Glyphs, len(glyphs))
+	for src, glyph := range glyphs {
+		out[src] = glyph
+	}
+	out["tmux"] = g
+	return out
+}
+
+func (i *RealIcon) glyph(s model.SeshSession) (Glyph, bool) {
+	g, ok := i.glyphs[s.Src]
 	return g, ok
 }
 

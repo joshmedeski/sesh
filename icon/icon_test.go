@@ -115,3 +115,14 @@ func TestRemoveIcon_AllSources(t *testing.T) {
 	}
 	assert.Equal(t, "plain", i.RemoveIcon("plain"))
 }
+
+func TestForMux(t *testing.T) {
+	glyphs, err := SourceGlyphs(map[string]model.SourceIcon{"rex": {Icon: "🦖"}})
+	assert.NoError(t, err)
+
+	icn, _ := glyphs.ForMux("rex").Source("tmux")
+	assert.Equal(t, "🦖 ", icn)
+	assert.Equal(t, defaultGlyphs["tmux"], glyphs["tmux"])
+	assert.Equal(t, defaultGlyphs["tmux"], glyphs.ForMux("tmux")["tmux"])
+	assert.Equal(t, defaultGlyphs["tmux"], glyphs.ForMux("")["tmux"])
+}
