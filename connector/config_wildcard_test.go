@@ -47,7 +47,7 @@ func TestConfigWildcardStrategy(t *testing.T) {
 			Windows:        []string{"code", "server"},
 		}, true)
 		mockNamer.On("Name", "/Users/test/projects/myapp").Return("myapp", nil)
-		mockLister.On("FindTmuxSessionByBase", "myapp").Return(model.SeshSession{}, false)
+		mockLister.On("FindMuxSessionByBase", "myapp").Return(model.SeshSession{}, false)
 
 		connection, err := configWildcardStrategy(c, "~/projects/myapp")
 		assert.Nil(t, err)
@@ -69,7 +69,7 @@ func TestConfigWildcardStrategy(t *testing.T) {
 			Windows: []string{"agent"},
 		}, true)
 		mockNamer.On("Name", "/Users/test/dev/my-app-dir").Return("my-app-dir", nil)
-		mockLister.On("FindTmuxSessionByBase", "my-app-dir").Return(model.SeshSession{}, false)
+		mockLister.On("FindMuxSessionByBase", "my-app-dir").Return(model.SeshSession{}, false)
 
 		connection, err := configWildcardStrategy(c, "dev/my-app-dir")
 		assert.Nil(t, err)
@@ -86,7 +86,7 @@ func TestConfigWildcardStrategy(t *testing.T) {
 			DisableStartCommand: true,
 		}, true)
 		mockNamer.On("Name", "/Users/test/projects/quiet").Return("quiet", nil)
-		mockLister.On("FindTmuxSessionByBase", "quiet").Return(model.SeshSession{}, false)
+		mockLister.On("FindMuxSessionByBase", "quiet").Return(model.SeshSession{}, false)
 
 		connection, err := configWildcardStrategy(c, "~/projects/quiet")
 		assert.Nil(t, err)
@@ -127,11 +127,11 @@ func TestConfigWildcardStrategy(t *testing.T) {
 		}, true)
 		mockNamer.On("Name", "/Users/test/projects/running").Return("running", nil)
 		existing := model.SeshSession{
-			Src:  "tmux",
+			Src:  "running",
 			Name: "running",
 			Path: "/Users/test/projects/running",
 		}
-		mockLister.On("FindTmuxSessionByBase", "running").Return(existing, true)
+		mockLister.On("FindMuxSessionByBase", "running").Return(existing, true)
 
 		connection, err := configWildcardStrategy(c, "~/projects/running")
 		assert.Nil(t, err)

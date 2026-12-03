@@ -35,12 +35,12 @@ var clientFormat = strings.Join([]string{
 
 const clientFieldCount = 4
 
-func (t *RealTmux) ListClients() ([]model.TmuxClient, error) {
+func (t *RealTmux) ListClients() ([]model.MuxClient, error) {
 	lines, err := t.shell.ListCmd(t.bin, "list-clients", "-F", clientFormat)
 	if err != nil {
 		return nil, err
 	}
-	clients := make([]model.TmuxClient, 0, len(lines))
+	clients := make([]model.MuxClient, 0, len(lines))
 	unparsed := make([]string, 0, len(lines))
 	for _, line := range lines {
 		if strings.TrimSpace(line) == "" {
@@ -52,7 +52,7 @@ func (t *RealTmux) ListClients() ([]model.TmuxClient, error) {
 			continue
 		}
 		activity, _ := strconv.ParseInt(fields[3], 10, 64)
-		clients = append(clients, model.TmuxClient{
+		clients = append(clients, model.MuxClient{
 			Name:      fields[0],
 			TTY:       fields[1],
 			SessionID: fields[2],
@@ -174,7 +174,7 @@ func currentSessionID(tmuxEnv string) string {
 // mostRecent returns the name of the most recently active client, limited to
 // those attached to sessionID when it is non-empty. When several clients share
 // a session, the one touched last is the one the user is most likely watching.
-func mostRecent(clients []model.TmuxClient, sessionID string) string {
+func mostRecent(clients []model.MuxClient, sessionID string) string {
 	name := ""
 	var activity int64
 	for _, client := range clients {

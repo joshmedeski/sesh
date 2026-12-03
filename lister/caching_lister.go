@@ -189,24 +189,24 @@ func (cl *CachingLister) Format(sessions model.SeshSessions, opts ListOptions) (
 	return cl.inner.Format(sessions, opts)
 }
 
-func (cl *CachingLister) ListTmuxPanes() (model.SeshSessions, error) {
-	return cl.inner.ListTmuxPanes()
+func (cl *CachingLister) ListPanes() (model.SeshSessions, error) {
+	return cl.inner.ListPanes()
 }
 
-func (cl *CachingLister) FindTmuxSession(name string) (model.SeshSession, bool) {
-	return cl.inner.FindTmuxSession(name)
+func (cl *CachingLister) FindMuxSession(name string) (model.SeshSession, bool) {
+	return cl.inner.FindMuxSession(name)
 }
 
-func (cl *CachingLister) FindTmuxSessionByBase(base string) (model.SeshSession, bool) {
-	return cl.inner.FindTmuxSessionByBase(base)
+func (cl *CachingLister) FindMuxSessionByBase(base string) (model.SeshSession, bool) {
+	return cl.inner.FindMuxSessionByBase(base)
 }
 
-func (cl *CachingLister) GetAttachedTmuxSession() (model.SeshSession, bool) {
-	return cl.inner.GetAttachedTmuxSession()
+func (cl *CachingLister) GetAttachedMuxSession() (model.SeshSession, bool) {
+	return cl.inner.GetAttachedMuxSession()
 }
 
-func (cl *CachingLister) GetLastTmuxSession() (model.SeshSession, bool) {
-	return cl.inner.GetLastTmuxSession()
+func (cl *CachingLister) GetLastMuxSession() (model.SeshSession, bool) {
+	return cl.inner.GetLastMuxSession()
 }
 
 func (cl *CachingLister) FindConfigSession(name string) (model.SeshSession, bool) {

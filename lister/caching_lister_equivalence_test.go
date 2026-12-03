@@ -22,11 +22,11 @@ func TestCachingLister_WarmHitEqualsTheUncachedList(t *testing.T) {
 		tweak func(*model.Config)
 	}{
 		{name: "default"},
-		{name: "tmux only", opts: lister.ListOptions{Tmux: true}},
+		{name: "tmux only", opts: lister.ListOptions{Running: true}},
 		{name: "config only", opts: lister.ListOptions{Config: true}},
 		{name: "zoxide only", opts: lister.ListOptions{Zoxide: true}},
 		{name: "tmuxinator only", opts: lister.ListOptions{Tmuxinator: true}},
-		{name: "tmux and zoxide", opts: lister.ListOptions{Tmux: true, Zoxide: true}},
+		{name: "tmux and zoxide", opts: lister.ListOptions{Running: true, Zoxide: true}},
 		{name: "panes", opts: lister.ListOptions{Panes: true}},
 		{name: "panes and zoxide", opts: lister.ListOptions{Panes: true, Zoxide: true}},
 		{name: "hide attached", opts: lister.ListOptions{HideAttached: true}},
@@ -37,18 +37,18 @@ func TestCachingLister_WarmHitEqualsTheUncachedList(t *testing.T) {
 		{
 			name: "reversed flat sort order",
 			tweak: func(c *model.Config) {
-				c.SortOrder = model.SortOrder{"zoxide", "tmuxinator", "config", "tmux"}
+				c.SortOrder = model.SortOrder{"zoxide", "tmuxinator", "config", "running"}
 			},
 		},
 		{
 			name: "merged sort order group",
 			tweak: func(c *model.Config) {
-				c.SortOrder = model.SortOrder{"tmux", []string{"config", "zoxide"}}
+				c.SortOrder = model.SortOrder{"running", []string{"config", "zoxide"}}
 			},
 		},
 		{
 			name: "sort order from the options",
-			opts: lister.ListOptions{SortOrder: model.SortOrder{"config", "tmux"}},
+			opts: lister.ListOptions{SortOrder: model.SortOrder{"config", "running"}},
 		},
 		{name: "show windows", tweak: showWindows},
 		{name: "icons", opts: lister.ListOptions{Icons: true}},

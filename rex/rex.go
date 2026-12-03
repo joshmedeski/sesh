@@ -186,10 +186,10 @@ type windowList struct {
 	Windows        []rexWindow `json:"windows"`
 }
 
-func (l windowList) toModel() []*model.TmuxWindow {
-	windows := make([]*model.TmuxWindow, 0, len(l.Windows))
+func (l windowList) toModel() []*model.MuxWindow {
+	windows := make([]*model.MuxWindow, 0, len(l.Windows))
 	for i, w := range l.Windows {
-		windows = append(windows, &model.TmuxWindow{
+		windows = append(windows, &model.MuxWindow{
 			Name:   w.Label,
 			Index:  i + 1,
 			Active: w.ID == l.ActiveWindowID,
@@ -224,14 +224,14 @@ func (r *Rex) snapshot() (snapshot, error) {
 	return snap, nil
 }
 
-func (r *Rex) ListSessions() ([]*model.TmuxSession, error) {
+func (r *Rex) ListSessions() ([]*model.MuxSession, error) {
 	snaps, err := r.allSnapshots()
 	if err != nil {
 		return nil, err
 	}
-	sessions := make([]*model.TmuxSession, 0, len(snaps))
+	sessions := make([]*model.MuxSession, 0, len(snaps))
 	for _, s := range snaps {
-		sessions = append(sessions, &model.TmuxSession{
+		sessions = append(sessions, &model.MuxSession{
 			ID:           s.ID,
 			Name:         s.Label,
 			Path:         s.Cwd,
@@ -239,7 +239,7 @@ func (r *Rex) ListSessions() ([]*model.TmuxSession, error) {
 			LastAttached: s.ShownAt,
 		})
 	}
-	slices.SortStableFunc(sessions, func(a, b *model.TmuxSession) int {
+	slices.SortStableFunc(sessions, func(a, b *model.MuxSession) int {
 		switch {
 		case a.LastAttached == nil && b.LastAttached == nil:
 			return 0
@@ -403,7 +403,7 @@ func (r *Rex) SwitchOrAttach(name string, _ model.ConnectOpts) (string, error) {
 	return fmt.Sprintf("switching to rex session: %s", name), nil
 }
 
-func (r *Rex) ListClients() ([]model.TmuxClient, error) {
+func (r *Rex) ListClients() ([]model.MuxClient, error) {
 	out, err := r.run("--autostart=false", "api", "call", "client.list")
 	if err != nil {
 		return nil, err
@@ -419,10 +419,10 @@ func (r *Rex) ListClients() ([]model.TmuxClient, error) {
 	if err := json.Unmarshal([]byte(out), &res); err != nil {
 		return nil, fmt.Errorf("rex: decoding clients: %w", err)
 	}
-	var apps []model.TmuxClient
+	var apps []model.MuxClient
 	for _, c := range res.Clients {
 		if c.Info != nil && c.Info.Kind == "app" {
-			apps = append(apps, model.TmuxClient{Name: c.ID})
+			apps = append(apps, model.MuxClient{Name: c.ID})
 		}
 	}
 	return apps, nil
@@ -469,7 +469,7 @@ func (r *Rex) windows(session string) (windowList, error) {
 	return list, nil
 }
 
-func (r *Rex) ListWindows(target string) ([]*model.TmuxWindow, error) {
+func (r *Rex) ListWindows(target string) ([]*model.MuxWindow, error) {
 	r, target = r.at(target)
 	list, err := r.windows(sessionName(target))
 	if err != nil {
@@ -492,12 +492,12 @@ func (r *Rex) ListAllWindowNames(_ string) (map[string][]string, error) {
 	return names, nil
 }
 
-func (r *Rex) ListAllWindows() (map[string][]model.TmuxWindow, error) {
+func (r *Rex) ListAllWindows() (map[string][]model.MuxWindow, error) {
 	snaps, err := r.allSnapshots()
 	if err != nil {
 		return nil, err
 	}
-	all := make(map[string][]model.TmuxWindow, len(snaps))
+	all := make(map[string][]model.MuxWindow, len(snaps))
 	for _, s := range snaps {
 		for _, w := range s.toModel() {
 			all[s.Label] = append(all[s.Label], *w)
@@ -506,7 +506,7 @@ func (r *Rex) ListAllWindows() (map[string][]model.TmuxWindow, error) {
 	return all, nil
 }
 
-func (r *Rex) NewWindowInSession(opts model.TmuxWindowOpts) (string, error) {
+func (r *Rex) NewWindowInSession(opts model.MuxWindowOpts) (string, error) {
 	r, opts.TargetSession = r.at(opts.TargetSession)
 	session := sessionName(opts.TargetSession)
 	args := []string{"window", "new", "-s", session, "--json", fmt.Sprintf("--focus=%t", !opts.Background)}

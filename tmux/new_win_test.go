@@ -18,7 +18,7 @@ func TestNewWindowInSession(t *testing.T) {
 			Cmd("tmux", "new-window", "-P", "-F", format, "-n", "agent", "-c", "/home/dev/project", "-t", "project:").
 			Return("project:2\n", nil)
 
-		result, err := tmux.NewWindowInSession(model.TmuxWindowOpts{
+		result, err := tmux.NewWindowInSession(model.MuxWindowOpts{
 			Name: "agent", StartDir: "/home/dev/project", TargetSession: "project",
 		})
 
@@ -33,7 +33,7 @@ func TestNewWindowInSession(t *testing.T) {
 			Cmd("tmux", "new-window", "-P", "-F", format, "-n", "agent", "-c", "/home/dev/project").
 			Return("", nil)
 
-		result, err := tmux.NewWindowInSession(model.TmuxWindowOpts{
+		result, err := tmux.NewWindowInSession(model.MuxWindowOpts{
 			Name: "agent", StartDir: "/home/dev/project",
 		})
 
@@ -48,7 +48,7 @@ func TestNewWindowInSession(t *testing.T) {
 			Cmd("tmux", "new-window", "-P", "-F", format, "-c", "/home/dev/project", "-d", "-t", "project:", "--", `claude "do the thing"`).
 			Return("project:3", nil)
 
-		result, err := tmux.NewWindowInSession(model.TmuxWindowOpts{
+		result, err := tmux.NewWindowInSession(model.MuxWindowOpts{
 			StartDir: "/home/dev/project", TargetSession: "project",
 			Command: `claude "do the thing"`, Background: true,
 		})
@@ -64,7 +64,7 @@ func TestNewWindowInSession(t *testing.T) {
 			Cmd("tmux", "new-window", "-P", "-F", format, "-n", "##(id)", "-c", "/tmp/##(touch x)").
 			Return("", nil)
 
-		_, err := tmux.NewWindowInSession(model.TmuxWindowOpts{
+		_, err := tmux.NewWindowInSession(model.MuxWindowOpts{
 			Name: "#(id)", StartDir: "/tmp/#(touch x)",
 		})
 
@@ -78,7 +78,7 @@ func TestNewWindowInSession(t *testing.T) {
 			Cmd("/opt/bin/tmux", "new-window", "-P", "-F", format).
 			Return("", nil)
 
-		_, err := tmux.NewWindowInSession(model.TmuxWindowOpts{})
+		_, err := tmux.NewWindowInSession(model.MuxWindowOpts{})
 
 		assert.Nil(t, err)
 	})

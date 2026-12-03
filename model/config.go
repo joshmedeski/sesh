@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"path/filepath"
+	"strings"
 )
 
 // DefaultAliasAutoConnectDelay is the grace period used when
@@ -307,6 +308,26 @@ type (
 	}
 )
 
+func LegacySource(src string) string {
+	switch src {
+	case "running":
+		return "tmux"
+	case "pane":
+		return "tmux-pane"
+	}
+	return src
+}
+
+func CanonicalSource(src string) string {
+	switch strings.ToLower(src) {
+	case "tmux":
+		return "running"
+	case "tmux-pane":
+		return "pane"
+	}
+	return src
+}
+
 // SortGroups normalizes the raw sort_order into the groups the list is built
 // from. Entries that are neither a source name nor a list of them are dropped:
 // a malformed sort_order costs the ordering it asked for, never the sessions.
@@ -315,16 +336,20 @@ func (s SortOrder) SortGroups() []SortGroup {
 	for _, entry := range s {
 		switch v := entry.(type) {
 		case string:
-			groups = append(groups, SortGroup{v})
+			groups = append(groups, SortGroup{CanonicalSource(v)})
 		case []string:
 			if len(v) > 0 {
-				groups = append(groups, SortGroup(v))
+				group := make(SortGroup, len(v))
+				for i, src := range v {
+					group[i] = CanonicalSource(src)
+				}
+				groups = append(groups, group)
 			}
 		case []any:
 			group := make(SortGroup, 0, len(v))
 			for _, name := range v {
 				if src, ok := name.(string); ok {
-					group = append(group, src)
+					group = append(group, CanonicalSource(src))
 				}
 			}
 			if len(group) > 0 {

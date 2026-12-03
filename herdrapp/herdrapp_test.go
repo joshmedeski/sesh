@@ -32,7 +32,7 @@ func TestListSessions(t *testing.T) {
 	sessions, err := a.ListSessions()
 
 	require.NoError(t, err)
-	assert.Equal(t, []*model.TmuxSession{
+	assert.Equal(t, []*model.MuxSession{
 		{ID: "spA", Name: "~", Path: "/Users/dev", Attached: 1, Windows: 1},
 		{ID: "spB", Name: "sesh", Path: "/Users/dev/c/sesh", Attached: 0, Windows: 2},
 	}, sessions)
@@ -85,7 +85,7 @@ func TestNewWindowInSessionTypesCommand(t *testing.T) {
 		Return(`{"tab":"tbNew","terminal":"t9"}`, nil)
 	sh.EXPECT().Cmd("hc", "send", "t9", "tail -f log").Return("", nil)
 
-	id, err := a.NewWindowInSession(model.TmuxWindowOpts{TargetSession: "sesh", Name: "logs", StartDir: "/srv", Command: "tail -f log"})
+	id, err := a.NewWindowInSession(model.MuxWindowOpts{TargetSession: "sesh", Name: "logs", StartDir: "/srv", Command: "tail -f log"})
 
 	require.NoError(t, err)
 	assert.Equal(t, "tbNew", id)

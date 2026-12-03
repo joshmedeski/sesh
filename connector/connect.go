@@ -7,12 +7,12 @@ import (
 )
 
 // TODO: make it configurable to change the order of connection establishments?
-// ["tmux", "config", "dir", "zoxide"]
+// ["running", "config", "dir", "zoxide"]
 // TODO: make it configurable to disable certain strategies (including flags for optimized fzf commands)
 // sesh connect --config (sesh list --config | fzf)
 var strategies = []func(*RealConnector, string) (model.Connection, error){
-	tmuxPaneStrategy,
-	tmuxStrategy,
+	paneStrategy,
+	muxStrategy,
 	tmuxinatorStrategy,
 	configStrategy,
 	configWildcardStrategy,
@@ -40,13 +40,13 @@ func (c *RealConnector) Resolve(name string) (model.Connection, error) {
 // TODO: send to logging (local txt file?)
 func (c *RealConnector) Connect(name string, opts model.ConnectOpts) (string, error) {
 	connectStrategy := map[string]func(c *RealConnector, connection model.Connection, opts model.ConnectOpts) (string, error){
-		"tmux-pane":       connectToTmuxPane,
-		"tmux":            connectToTmux,
+		"pane":            connectToPane,
+		"running":         connectToMux,
 		"tmuxinator":      connectToTmuxinator,
-		"config":          connectToTmux,
-		"config_wildcard": connectToTmux,
-		"dir":             connectToTmux,
-		"zoxide":          connectToTmux,
+		"config":          connectToMux,
+		"config_wildcard": connectToMux,
+		"dir":             connectToMux,
+		"zoxide":          connectToMux,
 	}
 
 	connection, err := c.Resolve(name)

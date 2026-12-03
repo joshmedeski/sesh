@@ -187,7 +187,7 @@ func (suite *PreviewerTestSuite) TestPreview_NoMatch() {
 
 func (suite *PreviewerTestSuite) setupTmuxMocks(inputName, trimmedName, expectedOutput string) {
 	suite.mockIcon.On("RemoveIcon", inputName).Return(trimmedName)
-	suite.mockLister.On("FindTmuxSession", trimmedName).Return(model.SeshSession{
+	suite.mockLister.On("FindMuxSession", trimmedName).Return(model.SeshSession{
 		Name: trimmedName,
 		Path: testHomePath + "/c/" + trimmedName,
 	}, true)
@@ -196,7 +196,7 @@ func (suite *PreviewerTestSuite) setupTmuxMocks(inputName, trimmedName, expected
 
 func (suite *PreviewerTestSuite) setupDefaultConfigMocks(inputName, trimmedName, expectedPath, expectedOutput string) {
 	suite.mockIcon.On("RemoveIcon", inputName).Return(trimmedName)
-	suite.mockLister.On("FindTmuxSession", trimmedName).Return(model.SeshSession{}, false)
+	suite.mockLister.On("FindMuxSession", trimmedName).Return(model.SeshSession{}, false)
 	suite.mockLister.On("FindConfigSession", trimmedName).Return(model.SeshSession{
 		Name: trimmedName,
 		Path: expectedPath,
@@ -206,7 +206,7 @@ func (suite *PreviewerTestSuite) setupDefaultConfigMocks(inputName, trimmedName,
 
 func (suite *PreviewerTestSuite) setupConfigMocks(inputName string, trimmedName string, previewCommand string, previewCommandParts []string, expectedPath string, expectedOutput string) {
 	suite.mockIcon.On("RemoveIcon", inputName).Return(trimmedName)
-	suite.mockLister.On("FindTmuxSession", trimmedName).Return(model.SeshSession{}, false)
+	suite.mockLister.On("FindMuxSession", trimmedName).Return(model.SeshSession{}, false)
 	suite.mockLister.On("FindConfigSession", trimmedName).Return(model.SeshSession{
 		Name:           trimmedName,
 		Path:           expectedPath,
@@ -217,7 +217,7 @@ func (suite *PreviewerTestSuite) setupConfigMocks(inputName string, trimmedName 
 
 func (suite *PreviewerTestSuite) setupDirectoryMocks(inputName, trimmedName, expectedPath, expectedOutput string) {
 	suite.mockIcon.On("RemoveIcon", inputName).Return(trimmedName)
-	suite.mockLister.On("FindTmuxSession", trimmedName).Return(model.SeshSession{}, false)
+	suite.mockLister.On("FindMuxSession", trimmedName).Return(model.SeshSession{}, false)
 	suite.mockLister.On("FindConfigSession", trimmedName).Return(model.SeshSession{}, false)
 	suite.mockHome.On("ExpandPath", trimmedName).Return(expectedPath, nil)
 	suite.mockDir.On("Dir", expectedPath).Return(true, expectedPath)
@@ -226,7 +226,7 @@ func (suite *PreviewerTestSuite) setupDirectoryMocks(inputName, trimmedName, exp
 
 func (suite *PreviewerTestSuite) setupNoMatchMocks(inputName, trimmedName string) {
 	suite.mockIcon.On("RemoveIcon", inputName).Return(trimmedName)
-	suite.mockLister.On("FindTmuxSession", trimmedName).Return(model.SeshSession{}, false)
+	suite.mockLister.On("FindMuxSession", trimmedName).Return(model.SeshSession{}, false)
 	suite.mockLister.On("FindConfigSession", trimmedName).Return(model.SeshSession{}, false)
 	suite.mockHome.On("ExpandPath", trimmedName).Return("", nil)
 	suite.mockDir.On("Dir", "").Return(false, "")

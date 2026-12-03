@@ -60,10 +60,10 @@ func sessionNames(sessions model.SeshSessions) []string {
 
 func TestListWith_TakesProvidedSourceWithoutCallingItsBackend(t *testing.T) {
 	b := newListWithBackends()
-	b.tmux.On("ListSessions").Return([]*model.TmuxSession{{Name: "main", Path: "/m"}}, nil)
+	b.tmux.On("ListSessions").Return([]*model.MuxSession{{Name: "main", Path: "/m"}}, nil)
 
 	got, err := b.lister(model.Config{}).ListWith(
-		ListOptions{Tmux: true, Zoxide: true},
+		ListOptions{Running: true, Zoxide: true},
 		SourceResults{"zoxide": zoxideSource("code", "/code", 1)},
 	)
 
@@ -74,10 +74,10 @@ func TestListWith_TakesProvidedSourceWithoutCallingItsBackend(t *testing.T) {
 
 func TestListWith_ProvidedEmptySourceIsNotFetched(t *testing.T) {
 	b := newListWithBackends()
-	b.tmux.On("ListSessions").Return([]*model.TmuxSession{{Name: "main", Path: "/m"}}, nil)
+	b.tmux.On("ListSessions").Return([]*model.MuxSession{{Name: "main", Path: "/m"}}, nil)
 
 	got, err := b.lister(model.Config{}).ListWith(
-		ListOptions{Tmux: true, Zoxide: true},
+		ListOptions{Running: true, Zoxide: true},
 		SourceResults{"zoxide": {}},
 	)
 
@@ -88,10 +88,10 @@ func TestListWith_ProvidedEmptySourceIsNotFetched(t *testing.T) {
 
 func TestListWith_IgnoresProvidedSourceThatIsNotRequested(t *testing.T) {
 	b := newListWithBackends()
-	b.tmux.On("ListSessions").Return([]*model.TmuxSession{{Name: "main", Path: "/m"}}, nil)
+	b.tmux.On("ListSessions").Return([]*model.MuxSession{{Name: "main", Path: "/m"}}, nil)
 
 	got, err := b.lister(model.Config{}).ListWith(
-		ListOptions{Tmux: true},
+		ListOptions{Running: true},
 		SourceResults{"zoxide": zoxideSource("code", "/code", 1)},
 	)
 
@@ -104,12 +104,12 @@ func TestListWith_IgnoresProvidedSourceThatIsNotRequested(t *testing.T) {
 func TestListWith_UnrequestedSourceDoesNotScoreAMergedGroup(t *testing.T) {
 	config := model.Config{
 		SessionConfigs: []model.SessionConfig{{Name: "project", Path: "/p"}},
-		SortOrder:      model.SortOrder{[]string{"tmux", "config"}},
+		SortOrder:      model.SortOrder{[]string{"running", "config"}},
 	}
-	opts := ListOptions{Tmux: true, Config: true}
+	opts := ListOptions{Running: true, Config: true}
 	setup := func() *listWithBackends {
 		b := newListWithBackends()
-		b.tmux.On("ListSessions").Return([]*model.TmuxSession{{Name: "main", Path: "/m"}}, nil)
+		b.tmux.On("ListSessions").Return([]*model.MuxSession{{Name: "main", Path: "/m"}}, nil)
 		b.home.On("ExpandPath", "/p").Return("/p", nil)
 		return b
 	}
@@ -134,13 +134,13 @@ func TestListWith_UnrequestedSourceDoesNotScoreAMergedGroup(t *testing.T) {
 
 func TestListWith_StillFetchesWindowNamesLive(t *testing.T) {
 	b := newListWithBackends()
-	b.tmux.On("ListSessions").Return([]*model.TmuxSession{{Name: "main", Path: "/m"}}, nil)
+	b.tmux.On("ListSessions").Return([]*model.MuxSession{{Name: "main", Path: "/m"}}, nil)
 	b.tmux.On("ListAllWindowNames", "").Return(map[string][]string{"main": {"editor"}}, nil).Once()
 	config := model.Config{}
 	config.TUI.ShowWindows = true
 
 	got, err := b.lister(config).ListWith(
-		ListOptions{Tmux: true, Zoxide: true},
+		ListOptions{Running: true, Zoxide: true},
 		SourceResults{"zoxide": {}},
 	)
 
@@ -153,7 +153,7 @@ func TestListWith_StillFetchesWindowNamesLive(t *testing.T) {
 // not return before that lookup has finished, or the lookup outlives the call.
 func TestListWith_SourceErrorWaitsForWindowNames(t *testing.T) {
 	b := newListWithBackends()
-	b.tmux.On("ListSessions").Return([]*model.TmuxSession{{Name: "main", Path: "/m"}}, nil)
+	b.tmux.On("ListSessions").Return([]*model.MuxSession{{Name: "main", Path: "/m"}}, nil)
 	entered := make(chan struct{})
 	release := make(chan struct{})
 	var releaseOnce sync.Once
@@ -171,7 +171,7 @@ func TestListWith_SourceErrorWaitsForWindowNames(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := b.lister(config).ListWith(ListOptions{Tmux: true, Zoxide: true}, nil)
+		_, err := b.lister(config).ListWith(ListOptions{Running: true, Zoxide: true}, nil)
 		done <- err
 	}()
 
@@ -192,11 +192,11 @@ func TestListWith_SourceErrorWaitsForWindowNames(t *testing.T) {
 
 func TestListWith_FetchesMissingSourceFromItsBackend(t *testing.T) {
 	b := newListWithBackends()
-	b.tmux.On("ListSessions").Return([]*model.TmuxSession{{Name: "main", Path: "/m"}}, nil)
+	b.tmux.On("ListSessions").Return([]*model.MuxSession{{Name: "main", Path: "/m"}}, nil)
 	b.zoxide.On("ListResults").Return([]*model.ZoxideResult{{Path: "/code", Score: 1}}, nil)
 	b.home.On("ShortenHome", "/code").Return("code", nil)
 
-	got, err := b.lister(model.Config{}).ListWith(ListOptions{Tmux: true, Zoxide: true}, SourceResults{})
+	got, err := b.lister(model.Config{}).ListWith(ListOptions{Running: true, Zoxide: true}, SourceResults{})
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{"main", "code"}, sessionNames(got))

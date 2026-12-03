@@ -16,7 +16,7 @@ type (
 		Icons          bool
 		NoColor        bool
 		Json           bool
-		Tmux           bool
+		Running        bool
 		Zoxide         bool
 		Tmuxinator     bool
 		HideDuplicates bool
@@ -37,11 +37,11 @@ type strategyResult struct {
 }
 
 var srcStrategies = map[string]srcStrategy{
-	"tmux":       listTmux,
+	"running":    listMux,
 	"config":     listConfig,
 	"tmuxinator": listTmuxinator,
 	"zoxide":     listZoxide,
-	"tmux-pane":  listTmuxPanes,
+	"pane":       listPanes,
 }
 
 // ListSources runs the strategies of the named sources concurrently. A name
@@ -107,11 +107,11 @@ func (l *RealLister) ListWith(opts ListOptions, fetched SourceResults) (model.Se
 	// session.
 	var windowNames map[string][]string
 	var windowsWg sync.WaitGroup
-	if l.config.TUI.ShowWindows && slices.Contains(srcsOrderedIndex, "tmux") {
+	if l.config.TUI.ShowWindows && slices.Contains(srcsOrderedIndex, "running") {
 		windowsWg.Add(1)
 		go func() {
 			defer windowsWg.Done()
-			windowNames = tmuxWindowNames(l)
+			windowNames = muxWindowNames(l)
 		}()
 	}
 
@@ -168,10 +168,10 @@ func (l *RealLister) ListWith(opts ListOptions, fetched SourceResults) (model.Se
 	}
 
 	if opts.HideAttached {
-		if attached, ok := GetAttachedTmuxSession(l); ok {
+		if attached, ok := GetAttachedMuxSession(l); ok {
 			fullOrderedIndex = slices.DeleteFunc(fullOrderedIndex, func(index string) bool {
 				s := fullDirectory[index]
-				if s.Src == "tmux" {
+				if s.Src == "running" {
 					return s.Name == attached.Name
 				}
 				return opts.HideDuplicates && s.Src == "zoxide" && s.Path == attached.Path

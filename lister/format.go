@@ -28,7 +28,7 @@ func (l *RealLister) Format(sessions model.SeshSessions, opts ListOptions) (mode
 	}
 
 	var activeWindowNames map[string]string
-	if opts.FormatSet && l.formatter.UsesActiveWindowName(opts.Format) && hasTmuxSessions(sessions) {
+	if opts.FormatSet && l.formatter.UsesActiveWindowName(opts.Format) && hasMuxSessions(sessions) {
 		windowNames, err := l.mux.ListAllWindowNames(activeWindowNameFormat)
 		if err == nil {
 			activeWindowNames = firstActiveWindowNameBySession(windowNames)
@@ -49,9 +49,9 @@ func (l *RealLister) Format(sessions model.SeshSessions, opts ListOptions) (mode
 	})
 }
 
-func hasTmuxSessions(sessions model.SeshSessions) bool {
+func hasMuxSessions(sessions model.SeshSessions) bool {
 	for _, key := range sessions.OrderedIndex {
-		if sessions.Directory[key].Src == "tmux" {
+		if sessions.Directory[key].Src == "running" {
 			return true
 		}
 	}
@@ -79,8 +79,8 @@ func firstActiveWindowNameBySession(windowNames map[string][]string) map[string]
 func (l *RealLister) resolve(sessions model.SeshSessions) model.SeshSessions {
 	resolveIcon := IconResolver(l.config, l.home, l)
 	resolveWorktree := WorktreeResolver(l.config, l.home, l.forges, l.issues)
-	var liveWindows map[string][]model.TmuxWindow
-	if hasTmuxSessions(sessions) {
+	var liveWindows map[string][]model.MuxWindow
+	if hasMuxSessions(sessions) {
 		liveWindows, _ = l.mux.ListAllWindows()
 	}
 	configByName := make(map[string]model.SessionConfig, len(l.config.SessionConfigs))
@@ -99,7 +99,7 @@ func (l *RealLister) resolve(sessions model.SeshSessions) model.SeshSessions {
 		wildcard, _ := l.FindConfigWildcard(session.Path)
 		session.Wildcard = wildcard.Pattern
 		switch session.Src {
-		case "tmux":
+		case "running":
 			session.TmuxWindows = liveWindows[session.Name]
 			if config, ok := configByName[session.Name]; ok {
 				session.Alias, session.AliasAutoConnect = config.Alias, config.AliasAutoConnect

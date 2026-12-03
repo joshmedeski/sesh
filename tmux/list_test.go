@@ -46,7 +46,7 @@ func TestListSessions(t *testing.T) {
 		createdFA, _ := time.Parse(timeFormat, "2024-04-25 19:02:45 -0500 CDT")
 		lastAttachedFA, _ := time.Parse(timeFormat, "2024-04-25 19:30:06 -0500 CDT")
 		activityFA, _ := time.Parse(timeFormat, "2024-04-25 19:44:06 -0500 CDT")
-		firstAttached := model.TmuxSession{
+		firstAttached := model.MuxSession{
 			Created:           &createdFA,
 			LastAttached:      &lastAttachedFA,
 			Activity:          &activityFA,
@@ -73,7 +73,7 @@ func TestListSessions(t *testing.T) {
 		createdLA, _ := time.Parse(timeFormat, "2024-04-25 19:02:45 -0500 CDT")
 		lastAttachedLA, _ := time.Parse(timeFormat, "2024-04-25 19:44:06 -0500 CDT")
 		activityLA, _ := time.Parse(timeFormat, "2024-04-25 19:44:06 -0500 CDT")
-		lastAttached := model.TmuxSession{
+		lastAttached := model.MuxSession{
 			Created:           &createdLA,
 			LastAttached:      &lastAttachedLA,
 			Activity:          &activityLA,
@@ -97,10 +97,10 @@ func TestListSessions(t *testing.T) {
 			Marked:            false,
 		}
 
-		expectedSortedSessions := []*model.TmuxSession{&lastAttached, &firstAttached}
-		actualSortedSessionsOutOfOrder := sortByLastAttached([]*model.TmuxSession{&firstAttached, &lastAttached})
+		expectedSortedSessions := []*model.MuxSession{&lastAttached, &firstAttached}
+		actualSortedSessionsOutOfOrder := sortByLastAttached([]*model.MuxSession{&firstAttached, &lastAttached})
 		assert.Equal(t, expectedSortedSessions, actualSortedSessionsOutOfOrder)
-		actualSortedSessionsInOrder := sortByLastAttached([]*model.TmuxSession{&lastAttached, &firstAttached})
+		actualSortedSessionsInOrder := sortByLastAttached([]*model.MuxSession{&lastAttached, &firstAttached})
 		assert.Equal(t, expectedSortedSessions, actualSortedSessionsInOrder)
 	})
 }

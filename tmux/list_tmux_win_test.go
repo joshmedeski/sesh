@@ -102,7 +102,7 @@ func TestListAllWindows(t *testing.T) {
 	)
 	windows, err := tmux.ListAllWindows()
 	assert.Nil(t, err)
-	assert.Equal(t, map[string][]model.TmuxWindow{
+	assert.Equal(t, map[string][]model.MuxWindow{
 		"sesh": {
 			{Name: "editor", Path: "/c/sesh", Index: 1, Active: true},
 			{Name: "server", Path: "/c/sesh", Index: 2},

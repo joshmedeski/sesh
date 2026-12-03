@@ -21,22 +21,22 @@ func listpanesformat() string {
 	return strings.Join(variables, separator)
 }
 
-func (t *RealTmux) ListTmuxPanes() ([]*model.TmuxPane, error) {
+func (t *RealTmux) ListPanes() ([]*model.MuxPane, error) {
 	output, err := t.shell.ListCmd(t.bin, "list-panes", "-s", "-F", listpanesformat())
 	if err != nil {
-		return []*model.TmuxPane{}, nil
+		return []*model.MuxPane{}, nil
 	}
 	return parseTmuxPanesOutput(output)
 }
 
-func parseTmuxPanesOutput(rawList []string) ([]*model.TmuxPane, error) {
-	panes := make([]*model.TmuxPane, 0, len(rawList))
+func parseTmuxPanesOutput(rawList []string) ([]*model.MuxPane, error) {
+	panes := make([]*model.MuxPane, 0, len(rawList))
 	for _, line := range rawList {
 		fields := strings.Split(line, separator)
 		if len(fields) != 7 {
 			continue
 		}
-		panes = append(panes, &model.TmuxPane{
+		panes = append(panes, &model.MuxPane{
 			WindowIndex: convert.StringToInt(fields[0]),
 			WindowName:  fields[1],
 			PaneIndex:   convert.StringToInt(fields[2]),

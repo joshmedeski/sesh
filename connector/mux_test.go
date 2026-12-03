@@ -46,22 +46,22 @@ func TestEstablishTmuxConnection(t *testing.T) {
 
 	t.Run("should attach to tmux session", func(t *testing.T) {
 		mockTmux.On("IsAttached").Return(false)
-		mockLister.On("FindTmuxSession", "dotfiles").Return(model.SeshSession{
+		mockLister.On("FindMuxSession", "dotfiles").Return(model.SeshSession{
 			Name: "dotfiles",
 			Path: "/Users/joshmedeski/c/dotfiles",
 		}, true)
-		connection, err := tmuxStrategy(c, "dotfiles")
+		connection, err := muxStrategy(c, "dotfiles")
 		assert.Nil(t, err)
 		assert.Equal(t, "dotfiles", connection.Session.Name)
 	})
 
 	t.Run("should switch to tmux session", func(t *testing.T) {
 		mockTmux.On("IsAttached").Return(true)
-		mockLister.On("FindTmuxSession", "dotfiles").Return(model.SeshSession{
+		mockLister.On("FindMuxSession", "dotfiles").Return(model.SeshSession{
 			Name: "dotfiles",
 			Path: "/Users/joshmedeski/c/dotfiles",
 		}, true)
-		connection, err := tmuxStrategy(c, "dotfiles")
+		connection, err := muxStrategy(c, "dotfiles")
 		assert.Nil(t, err)
 		assert.Equal(t, "dotfiles", connection.Session.Name)
 	})
@@ -79,7 +79,7 @@ func TestConnectToTmuxDetachedSwitchesClientAndFocuses(t *testing.T) {
 
 	// Detached: not attached, --switch set
 	mTmux.EXPECT().IsAttached().Return(false)
-	mTmux.EXPECT().ListClients().Return([]model.TmuxClient{
+	mTmux.EXPECT().ListClients().Return([]model.MuxClient{
 		{Name: "/dev/ttys002", TTY: "/dev/ttys002", SessionID: "$2"},
 	}, nil)
 	mTmux.EXPECT().ResolveClient().Return("/dev/ttys002")
@@ -95,7 +95,7 @@ func TestConnectToTmuxDetachedSwitchesClientAndFocuses(t *testing.T) {
 		Found: true, New: true,
 		Session: model.SeshSession{Src: "dir", Name: "nutiliti/2345", Path: "/repo/w/2345"},
 	}
-	_, err := connectToTmux(c, conn, model.ConnectOpts{Switch: true})
+	_, err := connectToMux(c, conn, model.ConnectOpts{Switch: true})
 	require.NoError(t, err)
 }
 
@@ -109,7 +109,7 @@ func TestConnectToTmuxDetachedShowsStartupErrorAfterSwitching(t *testing.T) {
 	mTmux.EXPECT().NewSession("nutiliti/2345", "/repo/w/2345").Return("", nil)
 	mStartup.EXPECT().Exec(mock.Anything).Return("", startupErr)
 	mTmux.EXPECT().IsAttached().Return(false)
-	mTmux.EXPECT().ListClients().Return([]model.TmuxClient{
+	mTmux.EXPECT().ListClients().Return([]model.MuxClient{
 		{Name: "/dev/ttys002", TTY: "/dev/ttys002", SessionID: "$2"},
 	}, nil)
 	mTmux.EXPECT().ResolveClient().Return("/dev/ttys002")
@@ -128,7 +128,7 @@ func TestConnectToTmuxDetachedShowsStartupErrorAfterSwitching(t *testing.T) {
 		Found: true, New: true,
 		Session: model.SeshSession{Src: "dir", Name: "nutiliti/2345", Path: "/repo/w/2345"},
 	}
-	_, err := connectToTmux(c, conn, model.ConnectOpts{Switch: true})
+	_, err := connectToMux(c, conn, model.ConnectOpts{Switch: true})
 	require.ErrorIs(t, err, startupErr)
 	assert.Equal(t, []string{"switch", "message"}, calls)
 }
@@ -149,7 +149,7 @@ func TestConnectToTmuxCommandTargetsSession(t *testing.T) {
 		Session: model.SeshSession{Src: "dir", Name: "myapp", Path: "/repo/myapp"},
 	}
 
-	message, err := connectToTmux(c, connection, model.ConnectOpts{Command: "nvim"})
+	message, err := connectToMux(c, connection, model.ConnectOpts{Command: "nvim"})
 	require.NoError(t, err)
 	assert.Equal(t, "switching", message)
 }
@@ -170,9 +170,9 @@ func TestConnectToTmuxDetachedWithNoClientStillFocuses(t *testing.T) {
 
 	conn := model.Connection{
 		Found: true, New: false,
-		Session: model.SeshSession{Src: "tmux", Name: "nutiliti/2345", Path: "/repo/w/2345"},
+		Session: model.SeshSession{Src: "running", Name: "nutiliti/2345", Path: "/repo/w/2345"},
 	}
-	msg, err := connectToTmux(c, conn, model.ConnectOpts{Switch: true})
+	msg, err := connectToMux(c, conn, model.ConnectOpts{Switch: true})
 	require.NoError(t, err)
 	assert.Equal(t, "connected to tmux session: nutiliti/2345", msg)
 }
@@ -187,7 +187,7 @@ func TestConnectToTmuxDetachedReportsUnreachableTmux(t *testing.T) {
 	mTmux.EXPECT().IsAttached().Return(false)
 	mTmux.EXPECT().Name().Return("tmux")
 	mTmux.EXPECT().ListClients().
-		Return(nil, errors.New(`exec: "tmux": executable file not found in $PATH`))
+		Return(nil, errors.New(`exec: "running": executable file not found in $PATH`))
 
 	c := NewConnector(
 		model.Config{Terminal: "wezterm"},
@@ -196,9 +196,9 @@ func TestConnectToTmuxDetachedReportsUnreachableTmux(t *testing.T) {
 
 	conn := model.Connection{
 		Found: true, New: false,
-		Session: model.SeshSession{Src: "tmux", Name: "nutiliti/2345", Path: "/repo/w/2345"},
+		Session: model.SeshSession{Src: "running", Name: "nutiliti/2345", Path: "/repo/w/2345"},
 	}
-	_, err := connectToTmux(c, conn, model.ConnectOpts{Switch: true})
+	_, err := connectToMux(c, conn, model.ConnectOpts{Switch: true})
 	require.ErrorContains(t, err, "couldn't reach tmux to switch to 'nutiliti/2345'")
 }
 
@@ -215,7 +215,7 @@ func TestConnectToTmuxBackgroundSkipsFocus(t *testing.T) {
 	).(*RealConnector)
 
 	connection := model.Connection{Found: true, New: true, Session: session}
-	name, err := connectToTmux(c, connection, model.ConnectOpts{Background: true})
+	name, err := connectToMux(c, connection, model.ConnectOpts{Background: true})
 	require.NoError(t, err)
 	assert.Equal(t, "myapp", name)
 }
@@ -234,7 +234,7 @@ func TestConnectToTmuxBackgroundReturnsStartupErrors(t *testing.T) {
 	).(*RealConnector)
 
 	connection := model.Connection{Found: true, New: true, Session: session}
-	name, err := connectToTmux(c, connection, model.ConnectOpts{Background: true})
+	name, err := connectToMux(c, connection, model.ConnectOpts{Background: true})
 	assert.Equal(t, "myapp", name)
 	require.ErrorIs(t, err, startupErr)
 }
@@ -259,7 +259,7 @@ func TestConnectToTmuxShowsStartupErrorsAndFails(t *testing.T) {
 		Session: model.SeshSession{Src: "config", Name: "myapp", Path: "/repo/myapp"},
 	}
 
-	message, err := connectToTmux(c, connection, model.ConnectOpts{})
+	message, err := connectToMux(c, connection, model.ConnectOpts{})
 
 	assert.Equal(t, "switching", message)
 	require.ErrorContains(t, err, "session myapp startup failed: window dev: pane bar is not defined in config")
@@ -287,7 +287,7 @@ func TestConnectToTmuxJoinsFocusAndStartupErrors(t *testing.T) {
 		Session: model.SeshSession{Src: "config", Name: "myapp", Path: "/repo/myapp"},
 	}
 
-	_, err := connectToTmux(c, connection, model.ConnectOpts{})
+	_, err := connectToMux(c, connection, model.ConnectOpts{})
 
 	require.ErrorIs(t, err, focusErr)
 	require.ErrorIs(t, err, startupErr)

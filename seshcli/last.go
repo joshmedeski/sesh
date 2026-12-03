@@ -18,7 +18,7 @@ func NewLastCommand(base *BaseDeps) *cobra.Command {
 				return err
 			}
 
-			lastSession, exists := deps.Lister.GetLastTmuxSession()
+			lastSession, exists := deps.Lister.GetLastMuxSession()
 			if !exists {
 				// TODO: silently fail?
 				return fmt.Errorf("no last session found")

@@ -25,7 +25,7 @@ type Mux interface {
 	// decides between switching the current client and attaching a new one.
 	IsAttached() bool
 
-	ListSessions() ([]*model.TmuxSession, error)
+	ListSessions() ([]*model.MuxSession, error)
 	NewSession(sessionName string, startDir string) (string, error)
 	RenameSession(target string, newName string) (string, error)
 	// SwitchOrAttach brings the user to a session, switching the current client
@@ -40,13 +40,13 @@ type Mux interface {
 	// with ANSI escapes, for previews.
 	CapturePane(targetSession string) (string, error)
 
-	ListWindows(targetSession string) ([]*model.TmuxWindow, error)
+	ListWindows(targetSession string) ([]*model.MuxWindow, error)
 	// ListAllWindowNames returns window names keyed by session name, in one
 	// call. format is a tmux format string; backends without a format language
 	// ignore it.
 	ListAllWindowNames(format string) (map[string][]string, error)
-	ListAllWindows() (map[string][]model.TmuxWindow, error)
-	NewWindowInSession(opts model.TmuxWindowOpts) (string, error)
+	ListAllWindows() (map[string][]model.MuxWindow, error)
+	NewWindowInSession(opts model.MuxWindowOpts) (string, error)
 	NextWindowInSession(targetSession string) (string, error)
 	SelectWindow(targetWindow string) (string, error)
 }
@@ -54,7 +54,7 @@ type Mux interface {
 // PaneNavigator addresses individual panes across the attached session. It
 // backs `sesh list --panes` and connecting to a "window/pane" name.
 type PaneNavigator interface {
-	ListTmuxPanes() ([]*model.TmuxPane, error)
+	ListPanes() ([]*model.MuxPane, error)
 	SelectPane(windowIndex int, paneIndex int) (string, error)
 }
 
@@ -62,7 +62,7 @@ type PaneNavigator interface {
 // sessions when it is launched from outside the multiplexer (a GUI launcher,
 // an osascript binding) and there is no current client to act on.
 type ClientSwitcher interface {
-	ListClients() ([]model.TmuxClient, error)
+	ListClients() ([]model.MuxClient, error)
 	// ResolveClient picks the client a switch should move, or "" when there is
 	// no better answer than the multiplexer's default.
 	ResolveClient() string
@@ -76,7 +76,7 @@ type Messenger interface {
 
 // PaneLayout splits windows into configured panes and arranges them.
 type PaneLayout interface {
-	NewPaneInWindow(opts model.TmuxPaneOpts) (string, error)
+	NewPaneInWindow(opts model.MuxPaneOpts) (string, error)
 	SelectLayout(targetWindow string, layout string) (string, error)
 	SelectPaneByID(paneID string) (string, error)
 	ZoomPane(target string) (string, error)

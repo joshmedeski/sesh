@@ -26,12 +26,12 @@ func TestConfiguredBinaryIsUsed(t *testing.T) {
 			},
 		},
 		{
-			name: "ListTmuxPanes",
+			name: "ListPanes",
 			expect: func(s *shell.MockShell) {
 				s.EXPECT().ListCmd("psmux", "list-panes", "-s", "-F", mock.Anything).Return(nil, nil)
 			},
 			call: func(tm Tmux) error {
-				_, err := tm.ListTmuxPanes()
+				_, err := tm.ListPanes()
 				return err
 			},
 		},

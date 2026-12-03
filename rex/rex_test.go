@@ -90,7 +90,7 @@ func TestListClientsKeepsOnlyApps(t *testing.T) {
 	clients, err := New(oswrap.NewMockOs(t), sh, false).ListClients()
 
 	require.NoError(t, err)
-	assert.Equal(t, []model.TmuxClient{{Name: "client:app"}}, clients)
+	assert.Equal(t, []model.MuxClient{{Name: "client:app"}}, clients)
 }
 
 func TestCapturePaneUsesTiledBlockNotFocusedLayer(t *testing.T) {
@@ -151,7 +151,7 @@ func TestListWindowsUsesOneBasedPositions(t *testing.T) {
 	windows, err := New(oswrap.NewMockOs(t), sh, false).ListWindows("proj")
 
 	require.NoError(t, err)
-	assert.Equal(t, []*model.TmuxWindow{
+	assert.Equal(t, []*model.MuxWindow{
 		{Name: "editor", Index: 1},
 		{Name: "tests", Index: 2, Active: true},
 	}, windows)
@@ -164,7 +164,7 @@ func TestListAllWindowsReadsSnapshot(t *testing.T) {
 	all, err := New(oswrap.NewMockOs(t), sh, false).ListAllWindows()
 
 	require.NoError(t, err)
-	assert.Equal(t, []model.TmuxWindow{
+	assert.Equal(t, []model.MuxWindow{
 		{Name: "editor", Index: 1},
 		{Name: "tests", Index: 2, Active: true},
 		{Name: "logs", Index: 3},
@@ -178,7 +178,7 @@ func TestNewWindowRunsCommandAndReturnsIndexTarget(t *testing.T) {
 		Return(`{"window_id":"window:b"}`, nil)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "window", "ls", "-s", "proj", "--json", "--short=false").Return(windowLsJSON, nil)
 
-	target, err := New(oswrap.NewMockOs(t), sh, false).NewWindowInSession(model.TmuxWindowOpts{
+	target, err := New(oswrap.NewMockOs(t), sh, false).NewWindowInSession(model.MuxWindowOpts{
 		Name: "tests", StartDir: "/p", TargetSession: "proj", Command: "npm test", Background: true,
 	})
 
@@ -269,7 +269,7 @@ func TestRemoteNewWindowReturnsQualifiedTarget(t *testing.T) {
 	sh.EXPECT().CmdCapture("rex", "-S", "mini", "--autostart=false", "window", "ls", "-s", "remote", "--json", "--short=false").
 		Return(`{"windows":[{"window_id":"window:1"},{"window_id":"window:9"}]}`, nil)
 
-	target, err := New(oswrap.NewMockOs(t), sh, true).NewWindowInSession(model.TmuxWindowOpts{TargetSession: "remote@mini:", Background: true})
+	target, err := New(oswrap.NewMockOs(t), sh, true).NewWindowInSession(model.MuxWindowOpts{TargetSession: "remote@mini:", Background: true})
 
 	require.NoError(t, err)
 	assert.Equal(t, "remote@mini:2", target)

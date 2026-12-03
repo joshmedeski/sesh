@@ -485,16 +485,16 @@ sesh list --icons --format '{active_window_name_prefix}{name}'
  dotfiles
 ```
 
-To use the active-window icon *instead of* the normal tmux source icon while keeping source icons for config/zoxide/etc., exclude only the tmux source icon:
+To use the active-window icon *instead of* the running-session icon while keeping source icons for config/zoxide/etc., exclude only the `running` source icon:
 
 ```sh
-sesh list --icons --icons-exclude tmux --format '{active_window_name_prefix}{name}'
+sesh list --icons --icons-exclude running --format '{active_window_name_prefix}{name}'
 ```
 
 Foreground colors can be scoped directly in the format using `{fg:COLOR}` and `{/fg}`. This keeps presentation in the format instead of tying a color to a particular placeholder:
 
 ```sh
-sesh list --icons --icons-exclude tmux \
+sesh list --icons --icons-exclude running \
   --format '{fg:yellow}{active_window_name_prefix}{/fg}{name}'
 ```
 
@@ -1012,7 +1012,7 @@ You may want to blacklist certain tmux sessions from showing up in the results. 
 blacklist = ["scratch"]
 ```
 
-To surface blacklisted sessions for management, pass `-b` (or `--blacklisted`) to `sesh list`. It composes with source flags, so `sesh list -b -t` lists blacklisted tmux sessions only.
+To surface blacklisted sessions for management, pass `-b` (or `--blacklisted`) to `sesh list`. It composes with source flags, so `sesh list -b -t` lists blacklisted running sessions only.
 
 ### Directory Length
 
@@ -1084,18 +1084,20 @@ If you'd like to change the order of the sessions shown, you can configure `sort
 sort_order = [
     "tmuxinator", # show first
     "config",
-    "tmux",
+    "running",
     "zoxide", # show last
 ]
 ```
 
-The default order is `tmux`, `config`, `tmuxinator`, and then `zoxide`.
+The default order is `running`, `config`, `tmuxinator`, and then `zoxide`.
+
+`running` is every session that exists right now in the [multiplexer](#multiplexers) sesh is driving, whether that is tmux, herdr, herdr-app, or rex. It replaces the `tmux` source name, which still works in `sort_order`, `--icons-exclude`, and as `--tmux` (now `--running`, `-t`) but is deprecated. Likewise, the panes from `--panes` are the `pane` source, and `tmux-pane` is a deprecated alias for it. `sesh list --json` and the `{source}` format placeholder still report the old names (`tmux` and `tmux-pane`) so existing integrations keep working.
 
 You can omit session types if you only care about the order of specific ones.
 
 ```toml
 sort_order = [
-  "config", # resulting order: config, tmux, tmuxinator, zoxide
+  "config", # resulting order: config, running, tmuxinator, zoxide
 ]
 ```
 
@@ -1108,7 +1110,7 @@ first:
 
 ```toml
 sort_order = [
-  "tmux",                # live sessions stay pinned on top
+  "running",             # live sessions stay pinned on top
   ["config", "zoxide"],  # merged, ordered by zoxide score
 ]
 ```
@@ -1268,7 +1270,7 @@ The source glyphs themselves can be changed under `[icons]`, keyed by source. Ea
 | `config` | `[[session]]` entries | `` | `bright-black` |
 | `zoxide` | zoxide directories | `` | `cyan` |
 | `tmuxinator` | tmuxinator projects | `` | `yellow` |
-| `tmux-pane` | `sesh list --panes` entries | `` | `green` |
+| `pane` | `sesh list --panes` entries | `` | `green` |
 
 Running sessions take the icon of the [multiplexer](#multiplexers) sesh is driving, so on Rex you change `rex`, not `tmux`. Set each one you use if you switch between them:
 

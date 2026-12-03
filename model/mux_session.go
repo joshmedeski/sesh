@@ -2,7 +2,7 @@ package model
 
 import "time"
 
-type TmuxSession struct {
+type MuxSession struct {
 	Created           *time.Time
 	LastAttached      *time.Time
 	Activity          *time.Time

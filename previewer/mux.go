@@ -5,17 +5,17 @@ import (
 	"github.com/joshmedeski/sesh/v2/mux"
 )
 
-type TmuxPreviewStrategy struct {
+type MuxPreviewStrategy struct {
 	lister lister.Lister
 	mux    mux.Mux
 }
 
-func NewTmuxStrategy(lister lister.Lister, m mux.Mux) *TmuxPreviewStrategy {
-	return &TmuxPreviewStrategy{lister: lister, mux: m}
+func NewMuxStrategy(lister lister.Lister, m mux.Mux) *MuxPreviewStrategy {
+	return &MuxPreviewStrategy{lister: lister, mux: m}
 }
 
-func (s *TmuxPreviewStrategy) Execute(name string) (string, error) {
-	session, sessionExists := s.lister.FindTmuxSession(name)
+func (s *MuxPreviewStrategy) Execute(name string) (string, error) {
+	session, sessionExists := s.lister.FindMuxSession(name)
 
 	if sessionExists {
 		output, err := s.mux.CapturePane(session.Name)

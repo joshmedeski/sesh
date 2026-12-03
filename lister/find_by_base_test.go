@@ -8,11 +8,11 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestFindTmuxSessionByBase(t *testing.T) {
+func TestFindMuxSessionByBase(t *testing.T) {
 	newListerWith := func(names ...string) *RealLister {
-		sessions := make([]*model.TmuxSession, 0, len(names))
+		sessions := make([]*model.MuxSession, 0, len(names))
 		for _, n := range names {
-			sessions = append(sessions, &model.TmuxSession{Name: n, Path: "/p/" + n})
+			sessions = append(sessions, &model.MuxSession{Name: n, Path: "/p/" + n})
 		}
 		mockTmux := new(tmux.MockTmux)
 		mockTmux.On("ListSessions").Return(sessions, nil)
@@ -21,41 +21,41 @@ func TestFindTmuxSessionByBase(t *testing.T) {
 
 	t.Run("exact match wins", func(t *testing.T) {
 		l := newListerWith("sesh", "other")
-		got, ok := l.FindTmuxSessionByBase("sesh")
+		got, ok := l.FindMuxSessionByBase("sesh")
 		assert.True(t, ok)
 		assert.Equal(t, "sesh", got.Name)
 	})
 
 	t.Run("matches enriched prefix", func(t *testing.T) {
 		l := newListerWith("400-status — warm the cache", "other")
-		got, ok := l.FindTmuxSessionByBase("400-status")
+		got, ok := l.FindMuxSessionByBase("400-status")
 		assert.True(t, ok)
 		assert.Equal(t, "400-status — warm the cache", got.Name)
 	})
 
 	t.Run("prefers exact over enriched prefix", func(t *testing.T) {
 		l := newListerWith("400-status — warm the cache", "400-status")
-		got, ok := l.FindTmuxSessionByBase("400-status")
+		got, ok := l.FindMuxSessionByBase("400-status")
 		assert.True(t, ok)
 		assert.Equal(t, "400-status", got.Name)
 	})
 
 	t.Run("does not match a bare prefix without the separator", func(t *testing.T) {
 		l := newListerWith("sesh-ui")
-		_, ok := l.FindTmuxSessionByBase("sesh")
+		_, ok := l.FindMuxSessionByBase("sesh")
 		assert.False(t, ok)
 	})
 
 	t.Run("matches base containing a slash", func(t *testing.T) {
 		l := newListerWith("w/400 — warm the cache")
-		got, ok := l.FindTmuxSessionByBase("w/400")
+		got, ok := l.FindMuxSessionByBase("w/400")
 		assert.True(t, ok)
 		assert.Equal(t, "w/400 — warm the cache", got.Name)
 	})
 
 	t.Run("no match returns false", func(t *testing.T) {
 		l := newListerWith("alpha", "beta")
-		_, ok := l.FindTmuxSessionByBase("gamma")
+		_, ok := l.FindMuxSessionByBase("gamma")
 		assert.False(t, ok)
 	})
 }

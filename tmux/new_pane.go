@@ -8,7 +8,7 @@ import (
 	"github.com/joshmedeski/sesh/v2/model"
 )
 
-func (t *RealTmux) NewPaneInWindow(opts model.TmuxPaneOpts) (string, error) {
+func (t *RealTmux) NewPaneInWindow(opts model.MuxPaneOpts) (string, error) {
 	target := cmp.Or(opts.TargetPane, sessionTarget(opts.TargetWindow))
 	args := []string{"split-window", "-d", "-P", "-F", "#{pane_id}", "-t", target}
 	if opts.StartDir != "" {

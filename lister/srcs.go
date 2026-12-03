@@ -85,7 +85,7 @@ func singletonGroups(sources []string) [][]string {
 
 func srcs(opts ListOptions) []string {
 	count := 0
-	if opts.Tmux {
+	if opts.Running {
 		count++
 	}
 	if opts.Config {
@@ -101,11 +101,11 @@ func srcs(opts ListOptions) []string {
 		count++
 	}
 	if count == 0 {
-		return []string{"tmux", "config", "tmuxinator", "zoxide"}
+		return []string{"running", "config", "tmuxinator", "zoxide"}
 	}
 	srcs := make([]string, 0, count)
-	if opts.Tmux {
-		srcs = append(srcs, "tmux")
+	if opts.Running {
+		srcs = append(srcs, "running")
 	}
 	if opts.Config {
 		srcs = append(srcs, "config")
@@ -117,7 +117,7 @@ func srcs(opts ListOptions) []string {
 		srcs = append(srcs, "zoxide")
 	}
 	if opts.Panes {
-		srcs = append(srcs, "tmux-pane")
+		srcs = append(srcs, "pane")
 	}
 	return srcs
 }
