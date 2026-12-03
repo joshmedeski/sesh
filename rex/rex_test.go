@@ -2,6 +2,7 @@ package rex
 
 import (
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"github.com/joshmedeski/sesh/v2/model"
@@ -122,7 +123,7 @@ func TestCurrentPanePathOutsideRexFails(t *testing.T) {
 }
 
 func TestResolveBinFallsBackToBundledCLI(t *testing.T) {
-	bundled := "/home/u/" + bundledBins[0]
+	bundled := filepath.Join("/home/u", bundledBins[0])
 	lookPath := func(name string) (string, error) {
 		if name == bundled {
 			return name, nil
