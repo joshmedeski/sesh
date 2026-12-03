@@ -2,7 +2,6 @@ package seshcli
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -164,7 +163,7 @@ func connectWindow(cmd *cobra.Command, base *BaseDeps, name string) error {
 func requireSession(deps *Deps, targetSession string) error {
 	if targetSession == "" {
 		if !deps.Mux.IsAttached() {
-			return errors.New("not inside a tmux session, use --target to specify one")
+			return fmt.Errorf("not inside a %s session, use --target to specify one", deps.Mux.Name())
 		}
 		return nil
 	}

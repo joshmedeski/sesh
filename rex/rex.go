@@ -21,8 +21,6 @@ import (
 //go:embed snapshot.lua
 var snapshotScript string
 
-var ErrUnsupported = errors.New("not supported by the rex backend")
-
 const (
 	Name = "rex"
 	bin  = "rex"
@@ -76,11 +74,33 @@ func (r *Rex) run(args ...string) (string, error) {
 	return r.shell.CmdCapture(r.bin, args...)
 }
 
+type rexWindow struct {
+	ID    string `json:"window_id"`
+	Label string `json:"label"`
+}
+
+type windowList struct {
+	ActiveWindowID string      `json:"active_window_id"`
+	Windows        []rexWindow `json:"windows"`
+}
+
+func (l windowList) toModel() []*model.TmuxWindow {
+	windows := make([]*model.TmuxWindow, 0, len(l.Windows))
+	for i, w := range l.Windows {
+		windows = append(windows, &model.TmuxWindow{
+			Name:   w.Label,
+			Index:  i + 1,
+			Active: w.ID == l.ActiveWindowID,
+		})
+	}
+	return windows
+}
+
 type snapshotSession struct {
+	windowList
 	ID      string     `json:"id"`
 	Label   string     `json:"label"`
 	Cwd     string     `json:"cwd"`
-	Windows int        `json:"windows"`
 	BlockID string     `json:"block_id"`
 	Rows    int        `json:"rows"`
 	ShownAt *time.Time `json:"shown_at"`
@@ -113,7 +133,7 @@ func (r *Rex) ListSessions() ([]*model.TmuxSession, error) {
 			ID:           s.ID,
 			Name:         s.Label,
 			Path:         s.Cwd,
-			Windows:      s.Windows,
+			Windows:      len(s.Windows),
 			LastAttached: s.ShownAt,
 		})
 	}
@@ -157,15 +177,26 @@ func (r *Rex) sessionID(name string) (string, error) {
 }
 
 func sessionName(target string) string {
-	return strings.TrimSuffix(target, ":")
+	name, _ := splitTarget(target)
+	return name
+}
+
+func splitTarget(target string) (string, string) {
+	session, window, _ := strings.Cut(target, ":")
+	return session, window
 }
 
 func (r *Rex) NewSession(sessionName string, startDir string) (string, error) {
 	return r.run("session", "new", sessionName, "-c", startDir)
 }
 
-func (r *Rex) SendKeys(name string, command string) (string, error) {
-	return r.run("send", "-s", sessionName(name), command+"\n")
+func (r *Rex) SendKeys(target string, command string) (string, error) {
+	session, window := splitTarget(target)
+	args := []string{"send", "-s", session}
+	if window != "" {
+		args = append(args, "-w", window)
+	}
+	return r.run(append(args, command+"\n")...)
 }
 
 func (r *Rex) IsAttached() bool {
@@ -250,28 +281,93 @@ func (r *Rex) KillSession(target string) (string, error) {
 	return r.run("kill", sessionName(target))
 }
 
-func (r *Rex) ListWindows(_ string) ([]*model.TmuxWindow, error) {
-	return nil, nil
+func (r *Rex) windows(session string) (windowList, error) {
+	var list windowList
+	out, err := r.run("--autostart=false", "window", "ls", "-s", session, "--json", "--short=false")
+	if err != nil {
+		return list, err
+	}
+	if err := json.Unmarshal([]byte(out), &list); err != nil {
+		return list, fmt.Errorf("rex: decoding windows: %w", err)
+	}
+	return list, nil
+}
+
+func (r *Rex) ListWindows(target string) ([]*model.TmuxWindow, error) {
+	list, err := r.windows(sessionName(target))
+	if err != nil {
+		return nil, err
+	}
+	return list.toModel(), nil
 }
 
 func (r *Rex) ListAllWindowNames(_ string) (map[string][]string, error) {
-	return nil, nil
+	snap, err := r.snapshot()
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[string][]string, len(snap.Sessions))
+	for _, s := range snap.Sessions {
+		for _, w := range s.Windows {
+			names[s.Label] = append(names[s.Label], w.Label)
+		}
+	}
+	return names, nil
 }
 
 func (r *Rex) ListAllWindows() (map[string][]model.TmuxWindow, error) {
-	return nil, nil
+	snap, err := r.snapshot()
+	if err != nil {
+		return nil, err
+	}
+	all := make(map[string][]model.TmuxWindow, len(snap.Sessions))
+	for _, s := range snap.Sessions {
+		for _, w := range s.toModel() {
+			all[s.Label] = append(all[s.Label], *w)
+		}
+	}
+	return all, nil
 }
 
-func (r *Rex) NewWindowInSession(_ model.TmuxWindowOpts) (string, error) {
-	return "", fmt.Errorf("windows: %w", ErrUnsupported)
+func (r *Rex) NewWindowInSession(opts model.TmuxWindowOpts) (string, error) {
+	session := sessionName(opts.TargetSession)
+	args := []string{"window", "new", "-s", session, "--json", fmt.Sprintf("--focus=%t", !opts.Background)}
+	if opts.StartDir != "" {
+		args = append(args, "-c", opts.StartDir)
+	}
+	if opts.Name != "" {
+		args = append(args, opts.Name)
+	}
+	if opts.Command != "" {
+		args = append(args, "--", "sh", "-c", opts.Command)
+	}
+	out, err := r.run(args...)
+	if err != nil {
+		return "", err
+	}
+	var created rexWindow
+	if err := json.Unmarshal([]byte(out), &created); err != nil {
+		return "", fmt.Errorf("rex: decoding new window: %w", err)
+	}
+	list, err := r.windows(session)
+	if err != nil {
+		return "", err
+	}
+	for i, w := range list.Windows {
+		if w.ID == created.ID {
+			return fmt.Sprintf("%s:%d", session, i+1), nil
+		}
+	}
+	return fmt.Sprintf("%s:%s", session, created.ID), nil
 }
 
-func (r *Rex) NextWindowInSession(_ string) (string, error) {
-	return "", ErrUnsupported
+func (r *Rex) NextWindowInSession(target string) (string, error) {
+	return r.run("window", "focus", "-s", sessionName(target), "next", "--wrap")
 }
 
-func (r *Rex) SelectWindow(_ string) (string, error) {
-	return "", ErrUnsupported
+func (r *Rex) SelectWindow(target string) (string, error) {
+	session, window := splitTarget(target)
+	return r.run("window", "focus", "-s", session, window)
 }
 
 func (r *Rex) currentSession() (snapshotSession, error) {

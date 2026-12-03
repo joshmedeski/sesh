@@ -218,12 +218,13 @@ func TestConnectWindow(t *testing.T) {
 	})
 
 	t.Run("errors when no session is given and tmux isn't attached", func(t *testing.T) {
-		c, _, mLister, _, _ := windowConnector(t)
+		c, mTmux, mLister, _, _ := windowConnector(t)
 		mLister.EXPECT().GetAttachedTmuxSession().Return(model.SeshSession{}, false)
+		mTmux.EXPECT().Name().Return("rex")
 
 		_, err := c.ConnectWindow(model.WindowConnectOpts{Name: "notes"})
 
-		assert.ErrorContains(t, err, "use --target")
+		assert.EqualError(t, err, "not inside a rex session, use --target to specify one")
 	})
 }
 

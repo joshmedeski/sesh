@@ -1,7 +1,6 @@
 package connector
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/joshmedeski/sesh/v2/model"
@@ -16,7 +15,7 @@ func (c *RealConnector) targetSession(name string) (model.SeshSession, error) {
 	}
 	session, exists := c.lister.GetAttachedTmuxSession()
 	if !exists {
-		return model.SeshSession{}, errors.New("not inside a tmux session, use --target to specify one")
+		return model.SeshSession{}, fmt.Errorf("not inside a %s session, use --target to specify one", c.mux.Name())
 	}
 	return session, nil
 }
