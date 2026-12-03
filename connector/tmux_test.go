@@ -185,6 +185,7 @@ func TestConnectToTmuxDetachedReportsUnreachableTmux(t *testing.T) {
 	mFocuser := focuser.NewMockFocuser(t)
 
 	mTmux.EXPECT().IsAttached().Return(false)
+	mTmux.EXPECT().Name().Return("tmux")
 	mTmux.EXPECT().ListClients().
 		Return(nil, errors.New(`exec: "tmux": executable file not found in $PATH`))
 

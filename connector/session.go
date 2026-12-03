@@ -49,7 +49,7 @@ func (c *RealConnector) ensureSession(name string) (model.SeshSession, error) {
 		return connection.Session, nil
 	}
 	if _, err := c.mux.NewSession(connection.Session.Name, connection.Session.Path); err != nil {
-		return model.SeshSession{}, fmt.Errorf("failed to create tmux session: %w", err)
+		return model.SeshSession{}, fmt.Errorf("failed to create %s session: %w", c.mux.Name(), err)
 	}
 	if _, err := c.startup.Exec(connection.Session); err != nil {
 		c.showStartupError(err)
