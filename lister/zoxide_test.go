@@ -2,6 +2,7 @@ package lister
 
 import (
 	"log"
+	"os/exec"
 	"testing"
 
 	"github.com/joshmedeski/sesh/v2/home"
@@ -43,4 +44,15 @@ func TestListZoxideSessions(t *testing.T) {
 		assert.Equal(t, "zoxide:~/.config/fish", sessions.OrderedIndex[1])
 		assert.Nil(t, err)
 	})
+}
+
+func TestListZoxideWithoutZoxideInstalled(t *testing.T) {
+	mockZoxide := new(zoxide.MockZoxide)
+	mockZoxide.On("ListResults").Return(nil, &exec.Error{Name: "zoxide", Err: exec.ErrNotFound})
+	realLister := NewLister(model.Config{}, new(home.MockHome), new(tmux.MockTmux), mockZoxide, new(tmuxinator.MockTmuxinator), nil, nil, nil).(*RealLister)
+
+	sessions, err := listZoxide(realLister)
+
+	assert.NoError(t, err)
+	assert.Empty(t, sessions.OrderedIndex)
 }
