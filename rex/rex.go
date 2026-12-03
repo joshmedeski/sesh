@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	stdos "os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -25,9 +28,15 @@ const (
 	bin  = "rex"
 )
 
+var bundledBins = []string{
+	"Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex",
+	"/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex",
+}
+
 type Rex struct {
 	os    oswrap.Os
 	shell shell.Shell
+	bin   string
 }
 
 var (
@@ -38,13 +47,33 @@ var (
 )
 
 func New(os oswrap.Os, shell shell.Shell) *Rex {
-	return &Rex{os: os, shell: shell}
+	return &Rex{os: os, shell: shell, bin: resolveBin(homeDir(), exec.LookPath)}
+}
+
+func homeDir() string {
+	home, _ := stdos.UserHomeDir()
+	return home
+}
+
+func resolveBin(home string, lookPath func(string) (string, error)) string {
+	if _, err := lookPath(bin); err == nil {
+		return bin
+	}
+	for _, candidate := range bundledBins {
+		if !filepath.IsAbs(candidate) {
+			candidate = filepath.Join(home, candidate)
+		}
+		if found, err := lookPath(candidate); err == nil {
+			return found
+		}
+	}
+	return bin
 }
 
 func (r *Rex) Name() string { return Name }
 
 func (r *Rex) run(args ...string) (string, error) {
-	return r.shell.CmdCapture(bin, args...)
+	return r.shell.CmdCapture(r.bin, args...)
 }
 
 type snapshotSession struct {

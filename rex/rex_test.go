@@ -1,6 +1,7 @@
 package rex
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/joshmedeski/sesh/v2/model"
@@ -118,4 +119,20 @@ func TestCurrentPanePathOutsideRexFails(t *testing.T) {
 	_, err := New(oswrap.NewMockOs(t), sh).CurrentPanePath()
 
 	require.Error(t, err)
+}
+
+func TestResolveBinFallsBackToBundledCLI(t *testing.T) {
+	bundled := "/home/u/" + bundledBins[0]
+	lookPath := func(name string) (string, error) {
+		if name == bundled {
+			return name, nil
+		}
+		return "", errors.New("not found")
+	}
+	assert.Equal(t, bundled, resolveBin("/home/u", lookPath))
+}
+
+func TestResolveBinPrefersPath(t *testing.T) {
+	lookPath := func(name string) (string, error) { return "/usr/local/bin/rex", nil }
+	assert.Equal(t, "rex", resolveBin("/home/u", lookPath))
 }

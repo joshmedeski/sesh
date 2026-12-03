@@ -43,7 +43,7 @@ func connectToTmux(c *RealConnector, connection model.Connection, opts model.Con
 		// makes the rest meaningless — and it is how "tmux isn't on the PATH"
 		// first shows up when sesh is launched from a GUI app.
 		if _, err := c.mux.NewSession(connection.Session.Name, connection.Session.Path); err != nil {
-			return "", fmt.Errorf("failed to create tmux session %q: %w", connection.Session.Name, err)
+			return "", fmt.Errorf("failed to create %s session %q: %w", c.mux.Name(), connection.Session.Name, err)
 		}
 		if opts.Command != "" {
 			_, _ = c.mux.SendKeys(connection.Session.Name+":", opts.Command)
@@ -89,7 +89,7 @@ func (c *RealConnector) connectDetached(sessionName string) (string, error) {
 	// silently changes nothing, which is indistinguishable from success.
 	clients, err := switcher.ListClients()
 	if err != nil {
-		return "", fmt.Errorf("couldn't reach tmux to switch to '%s': %w", sessionName, err)
+		return "", fmt.Errorf("couldn't reach %s to switch to '%s': %w", c.mux.Name(), sessionName, err)
 	}
 
 	// Nothing attached, so there is no client to move. Bringing the terminal
