@@ -162,6 +162,14 @@ func aliasAutoConnectDelay(configured string) time.Duration {
 	return d
 }
 
+func numberJumpDelay(configured string) time.Duration {
+	if d, err := time.ParseDuration(configured); err == nil {
+		return d
+	}
+	d, _ := time.ParseDuration(model.DefaultNumberJumpDelay)
+	return d
+}
+
 func worktreeResolver(config model.Config, h home.Home, forges forge.Resolver, issues *cache.Namespace[forge.Issue]) WorktreeFunc {
 	if !config.TUI.ShowWorktreeTitles {
 		return nil
@@ -418,17 +426,19 @@ func (p *RealPicker) PickURLs(urls []string, preview PreviewFunc) ([]string, err
 
 	prompt := cmp.Or(p.config.TUI.Prompt, defaultPrompt)
 	m := New(fetch, Options{
-		Prompt:          prompt,
-		Placeholder:     defaultURLPlaceholder,
-		Pointer:         cmp.Or(p.config.TUI.Pointer, model.DefaultPointer),
-		Preview:         preview != nil,
-		PreviewWidth:    previewWidth(p.config.TUI.PreviewWidth),
-		PreviewMinWidth: previewMinWidth(p.config.TUI.PreviewMinWidth),
-		PreviewBorder:   p.config.TUI.PreviewBorder,
-		PreviewFunc:     preview,
-		PreviewFormat:   markdownFormatter(markdownStyle()),
-		MultiSelect:     true,
-		Numbered:        true,
+		Prompt:                prompt,
+		Placeholder:           defaultURLPlaceholder,
+		Pointer:               cmp.Or(p.config.TUI.Pointer, model.DefaultPointer),
+		Preview:               preview != nil,
+		PreviewWidth:          previewWidth(p.config.TUI.PreviewWidth),
+		PreviewMinWidth:       previewMinWidth(p.config.TUI.PreviewMinWidth),
+		PreviewBorder:         p.config.TUI.PreviewBorder,
+		PreviewFunc:           preview,
+		PreviewFormat:         markdownFormatter(markdownStyle()),
+		MultiSelect:           true,
+		Numbered:              true,
+		NumberJump:            p.config.URL.NumberJump == nil || *p.config.URL.NumberJump,
+		AliasAutoConnectDelay: numberJumpDelay(p.config.URL.NumberJumpDelay),
 	})
 	result, err := tea.NewProgram(m).Run()
 	if err != nil {

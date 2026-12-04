@@ -10,6 +10,10 @@ import (
 // [tui] alias_auto_connect_delay is not set.
 const DefaultAliasAutoConnectDelay = "150ms"
 
+// DefaultNumberJumpDelay is the grace period used when [url]
+// number_jump_delay is not set.
+const DefaultNumberJumpDelay = "150ms"
+
 // DefaultAliasFilterPrefix is the sigil that enters alias-filter mode when
 // [tui] alias_filter_prefix is not set.
 const DefaultAliasFilterPrefix = "/"
@@ -296,6 +300,12 @@ type (
 		History        int    `toml:"history"`
 		ExtraFilter    string `toml:"extra_filter"`
 		PreviewCommand string `toml:"preview_command"`
+		// NumberJump opens a numbered URL when its digit is typed alone in the
+		// picker. A pointer so an absent key (on) is distinguishable from false.
+		NumberJump *bool `toml:"number_jump"`
+		// NumberJumpDelay is the grace period before a typed digit opens its
+		// URL. Any duration string time.ParseDuration accepts.
+		NumberJumpDelay string `toml:"number_jump_delay"`
 	}
 
 	// BrowserConfig configures reading the active browser tab's URL so

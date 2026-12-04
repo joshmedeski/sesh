@@ -332,6 +332,21 @@ func TestGetConfig_AliasAutoConnectDelayInvalid(t *testing.T) {
 	assert.Contains(t, err.Error(), "invalid alias_auto_connect_delay")
 }
 
+func TestGetConfig_NumberJump(t *testing.T) {
+	config, err := configFromTOML(t, "")
+	assert.NoError(t, err)
+	assert.Nil(t, config.URL.NumberJump)
+	assert.Equal(t, "150ms", config.URL.NumberJumpDelay)
+
+	config, err = configFromTOML(t, "[url]\nnumber_jump = false\nnumber_jump_delay = \"400ms\"\n")
+	assert.NoError(t, err)
+	assert.False(t, *config.URL.NumberJump)
+	assert.Equal(t, "400ms", config.URL.NumberJumpDelay)
+
+	_, err = configFromTOML(t, "[url]\nnumber_jump_delay = \"soon\"\n")
+	assert.ErrorContains(t, err, "invalid number_jump_delay")
+}
+
 func TestGetConfig_WindowPanes(t *testing.T) {
 	const pane = "[[pane]]\nname = \"logs\"\n"
 

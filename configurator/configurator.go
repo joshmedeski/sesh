@@ -137,6 +137,9 @@ func (c *RealConfigurator) applyDefaults(config *model.Config) {
 	if config.TUI.AliasAutoConnectDelay == "" {
 		config.TUI.AliasAutoConnectDelay = model.DefaultAliasAutoConnectDelay
 	}
+	if config.URL.NumberJumpDelay == "" {
+		config.URL.NumberJumpDelay = model.DefaultNumberJumpDelay
+	}
 	if config.TUI.AliasFilterPrefix == nil {
 		prefix := model.DefaultAliasFilterPrefix
 		config.TUI.AliasFilterPrefix = &prefix
@@ -255,6 +258,9 @@ func (c *RealConfigurator) getConfigFileFromPath(configPath string) (model.Confi
 	if err := validateAliases(&config); err != nil {
 		return config, err
 	}
+	if _, err := time.ParseDuration(config.URL.NumberJumpDelay); err != nil {
+		return config, fmt.Errorf("invalid number_jump_delay %q: %w", config.URL.NumberJumpDelay, err)
+	}
 	if err := validateNameSubstitutions(&config); err != nil {
 		return config, err
 	}
@@ -301,6 +307,9 @@ func (c *RealConfigurator) getConfigFileFromUserConfigDir() (model.Config, error
 	}
 	if err := validateAliases(&config); err != nil {
 		return config, err
+	}
+	if _, err := time.ParseDuration(config.URL.NumberJumpDelay); err != nil {
+		return config, fmt.Errorf("invalid number_jump_delay %q: %w", config.URL.NumberJumpDelay, err)
 	}
 	if err := validateNameSubstitutions(&config); err != nil {
 		return config, err

@@ -724,6 +724,10 @@ sesh 会自行提取页面的主要内容；设置 `preview_command` 或安装
 bind -N "open URLs from the pane (via sesh)" u display-popup -E -w 80% -h 80% "sesh url"
 ```
 
+单独输入 URL 的编号（`1`–`9`）会在短暂延迟后打开它。在延迟内继续输入，数字则会用于筛选列表，
+因此 `123` 会找到 `…/issues/123`。设置 `number_jump = false` 可关闭此功能，
+设置 `number_jump_delay` 可修改延迟（默认 `150ms`）。
+
 `--history <lines>` 还会搜索相应行数的回滚历史。在 `sesh.toml` 中设置默认值：
 
 ```toml
@@ -731,6 +735,8 @@ bind -N "open URLs from the pane (via sesh)" u display-popup -E -w 80% -h 80% "s
 history = 2000
 extra_filter = "grep -oE 'JIRA-[0-9]+' | sed 's#^#https://jira.example.com/browse/#'"
 preview_command = "defuddle parse {url} --markdown"
+number_jump = true
+number_jump_delay = "300ms"
 ```
 
 ### 连接到根目录
