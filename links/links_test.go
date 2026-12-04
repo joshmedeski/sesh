@@ -31,6 +31,11 @@ func TestExtractSkipsIssuesWithoutRepo(t *testing.T) {
 	assert.Empty(t, Extract("fixes #42", ""))
 }
 
+func TestExtractSkipsNumbersThatAreNotIPs(t *testing.T) {
+	assert.Empty(t, Extract("Dec  1 00.20.40.836913000.msg 1200.20.40.836 1.2.3.256", ""))
+	assert.Equal(t, []string{"http://10.0.0.1"}, Extract("x10.0.0.1", ""))
+}
+
 func TestGitHubRepo(t *testing.T) {
 	for _, remote := range []string{
 		"git@github.com:joshmedeski/sesh.git",

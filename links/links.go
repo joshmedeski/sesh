@@ -1,6 +1,7 @@
 package links
 
 import (
+	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
@@ -9,7 +10,7 @@ import (
 var (
 	urlRe    = regexp.MustCompile(`(?:https?|ftp|file):/?//[-A-Za-z0-9+&@#/%?=~_|!:,.;]*[-A-Za-z0-9+&@#/%=~_|]`)
 	wwwRe    = regexp.MustCompile(`www\.[a-zA-Z](?:-?[a-zA-Z0-9])+\.[a-zA-Z]{2,}(?:/\S+)*`)
-	ipRe     = regexp.MustCompile(`[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(?::[0-9]{1,5})?(?:/\S+)*`)
+	ipRe     = regexp.MustCompile(`[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(?::[0-9]{1,5})?(?:/\S+)*`)
 	gitRe    = regexp.MustCompile(`(?:ssh://)?git@(\S+)`)
 	ghRe     = regexp.MustCompile(`['"]([A-Za-z0-9-]+/[.A-Za-z0-9-]+)['"]`)
 	npmRe    = regexp.MustCompile(`import\s+[^"';]*["']([^.][^"';]*)["']`)
@@ -36,7 +37,12 @@ func Extract(text, repo string) []string {
 
 	add(urlRe, 0, identity)
 	add(wwwRe, 0, func(m string) string { return "http://" + m })
-	add(ipRe, 0, func(m string) string { return "http://" + m })
+	add(ipRe, 0, func(m string) string {
+		if _, err := netip.ParseAddr(m[:strings.IndexAny(m+":", ":/")]); err != nil {
+			return ""
+		}
+		return "http://" + m
+	})
 	add(gitRe, 1, func(m string) string {
 		return "https://" + strings.TrimSuffix(strings.ReplaceAll(m, ":", "/"), ".git")
 	})
