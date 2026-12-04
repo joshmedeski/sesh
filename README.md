@@ -733,6 +733,11 @@ Bind it to a popup in your `tmux.conf`:
 bind -N "open URLs from the pane (via sesh)" u display-popup -E -w 80% -h 80% "sesh url"
 ```
 
+Typing a URL's number (`1`–`9`) on its own opens it after a short delay.
+Keep typing within the delay and the digits filter the list instead, so `123`
+finds `…/issues/123`. Set `number_jump = false` to turn this off, or
+`number_jump_delay` to change the delay (default `150ms`).
+
 `--history <lines>` also searches that much scrollback. Set defaults in
 `sesh.toml`:
 
@@ -741,6 +746,8 @@ bind -N "open URLs from the pane (via sesh)" u display-popup -E -w 80% -h 80% "s
 history = 2000
 extra_filter = "grep -oE 'JIRA-[0-9]+' | sed 's#^#https://jira.example.com/browse/#'"
 preview_command = "defuddle parse {url} --markdown"
+number_jump = true
+number_jump_delay = "300ms"
 ```
 
 ### Connect to root

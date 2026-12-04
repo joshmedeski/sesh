@@ -161,6 +161,16 @@
         "preview_command": {
           "type": "string",
           "description": "Command whose output previews a non-GitHub URL; {url} is replaced with the URL. Default: \"defuddle parse {url} --markdown\" when defuddle is on PATH, otherwise sesh fetches the page and converts its main content to markdown itself."
+        },
+        "number_jump": {
+          "type": "boolean",
+          "description": "Open a URL by typing its number (1-9) alone in the picker, after number_jump_delay. Typing more within the delay filters instead.",
+          "default": true
+        },
+        "number_jump_delay": {
+          "type": "string",
+          "description": "Grace period between typing a URL's number and opening it, leaving room to keep typing a filter like \"123\". Any Go duration string (e.g. \"150ms\", \"1s\").",
+          "default": "150ms"
         }
       }
     },

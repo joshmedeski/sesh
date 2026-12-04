@@ -2332,6 +2332,7 @@ func newNumberedTestModel() Model {
 	m := New(testFetchFunc(sessions), testOptionsWith(func(o *Options) {
 		o.MultiSelect = true
 		o.Numbered = true
+		o.NumberJump = true
 	}))
 	result, _ := m.Update(sessionsLoadedMsg{sessions: sessions})
 	return result.(Model)
@@ -2366,4 +2367,13 @@ func TestNumberJump_DisablesIndexMode(t *testing.T) {
 	m, _ := typeFilter(newNumberedTestModel(), "#")
 	_, ok := m.indexFilterQuery(m.filterInput.Value())
 	assert.False(t, ok)
+}
+
+func TestNumberJump_OffFiltersInstead(t *testing.T) {
+	m := newNumberedTestModel()
+	m.numberJump = false
+	m, cmd := typeFilter(m, "2")
+	_, ok := m.jumpNumber("2")
+	assert.False(t, ok)
+	assert.Nil(t, cmd)
 }

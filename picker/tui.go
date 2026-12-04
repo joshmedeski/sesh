@@ -182,6 +182,9 @@ type Options struct {
 	MultiSelect bool
 	// Numbered prefixes each row with its position in the fetched list.
 	Numbered bool
+	// NumberJump opens a numbered row when its digit is typed alone, after
+	// AliasAutoConnectDelay.
+	NumberJump bool
 }
 
 type Model struct {
@@ -262,6 +265,7 @@ type Model struct {
 
 	multiSelect bool
 	numbered    bool
+	numberJump  bool
 	marked      map[string]bool
 	chosenAll   []string
 }
@@ -510,6 +514,7 @@ func New(fetchFunc FetchFunc, opts Options) Model {
 		previewFormat:           opts.PreviewFormat,
 		multiSelect:             opts.MultiSelect,
 		numbered:                opts.Numbered,
+		numberJump:              opts.NumberJump,
 		marked:                  map[string]bool{},
 	}
 	m.focusCmd = m.filterInput.Focus()
@@ -817,7 +822,7 @@ func (m *Model) scheduleAliasAutoConnect() tea.Cmd {
 }
 
 func (m *Model) jumpNumber(raw string) (string, bool) {
-	if !m.numbered || m.loading || len(raw) != 1 || raw[0] < '1' || raw[0] > '9' {
+	if !m.numberJump || m.loading || len(raw) != 1 || raw[0] < '1' || raw[0] > '9' {
 		return "", false
 	}
 	return raw, int(raw[0]-'0') <= len(m.allItems)
