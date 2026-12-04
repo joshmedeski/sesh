@@ -17,12 +17,11 @@ type Icon interface {
 
 type RealIcon struct {
 	glyphs Glyphs
-	mux    string
 }
 
 func NewIcon(config model.Config, mux string) Icon {
 	glyphs, _ := SourceGlyphs(config.Icons)
-	return &RealIcon{glyphs: glyphs, mux: mux}
+	return &RealIcon{glyphs: glyphs.ForMux(mux)}
 }
 
 // Glyph holds the icon character and ANSI color code for a session source.
@@ -42,7 +41,7 @@ var defaultGlyphs = Glyphs{
 	"config":     {Icon: "", ColorCode: ansi.BrightBlack},
 	"zoxide":     {Icon: "", ColorCode: ansi.Cyan},
 	"tmuxinator": {Icon: "", ColorCode: ansi.Yellow},
-	"tmux-pane":  {Icon: "", ColorCode: ansi.Green},
+	"pane":       {Icon: "", ColorCode: ansi.Green},
 }
 
 func SourceGlyphs(icons map[string]model.SourceIcon) (Glyphs, error) {
@@ -53,9 +52,12 @@ func SourceGlyphs(icons map[string]model.SourceIcon) (Glyphs, error) {
 
 	var errs []error
 	for src, override := range icons {
+		if _, ok := glyphs[src]; !ok {
+			src = model.CanonicalSource(src)
+		}
 		g, ok := glyphs[src]
 		if !ok {
-			errs = append(errs, fmt.Errorf("icons: unknown source %q (use tmux, herdr, herdr-app, rex, config, zoxide, tmuxinator, or tmux-pane)", src))
+			errs = append(errs, fmt.Errorf("icons: unknown source %q (use tmux, herdr, herdr-app, rex, config, zoxide, tmuxinator, or pane)", src))
 			continue
 		}
 		if override.Color != "" {
@@ -78,16 +80,21 @@ func ansiString(code int, s string) string {
 	return fmt.Sprintf("\033[%dm%s\033[39m", code, s)
 }
 
-// glyph resolves the glyph for a session. Live sessions are tagged "tmux"
-// whichever multiplexer produced them, so those follow the backend name.
-func (i *RealIcon) glyph(s model.SeshSession) (Glyph, bool) {
-	src := s.Src
-	if src == "tmux" && i.mux != "" {
-		if g, ok := i.glyphs[i.mux]; ok {
-			return g, true
-		}
+func (glyphs Glyphs) ForMux(mux string) Glyphs {
+	g, ok := glyphs[mux]
+	if !ok {
+		g = glyphs["tmux"]
 	}
-	g, ok := i.glyphs[src]
+	out := make(Glyphs, len(glyphs))
+	for src, glyph := range glyphs {
+		out[src] = glyph
+	}
+	out["running"] = g
+	return out
+}
+
+func (i *RealIcon) glyph(s model.SeshSession) (Glyph, bool) {
+	g, ok := i.glyphs[s.Src]
 	return g, ok
 }
 

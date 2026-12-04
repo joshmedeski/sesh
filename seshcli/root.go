@@ -17,7 +17,7 @@ func NewRootSessionCommand(base *BaseDeps) *cobra.Command {
 				return err
 			}
 
-			session, exists := deps.Lister.GetAttachedTmuxSession()
+			session, exists := deps.Lister.GetAttachedMuxSession()
 			if !exists {
 				return fmt.Errorf("no root found for session")
 			}

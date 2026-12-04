@@ -16,7 +16,7 @@ func TestNewPaneInWindow(t *testing.T) {
 			Cmd("tmux", "split-window", "-d", "-P", "-F", "#{pane_id}", "-t", "app:dev", "-c", "/repo/app").
 			Return("%5\n", nil)
 
-		paneID, err := tmux.NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "app:dev", StartDir: "/repo/app"})
+		paneID, err := tmux.NewPaneInWindow(model.MuxPaneOpts{TargetWindow: "app:dev", StartDir: "/repo/app"})
 
 		assert.NoError(t, err)
 		assert.Equal(t, "%5", paneID)
@@ -29,7 +29,7 @@ func TestNewPaneInWindow(t *testing.T) {
 			Cmd("tmux", "split-window", "-d", "-P", "-F", "#{pane_id}", "-t", "app:").
 			Return("%6", nil)
 
-		paneID, err := tmux.NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "app"})
+		paneID, err := tmux.NewPaneInWindow(model.MuxPaneOpts{TargetWindow: "app"})
 
 		assert.NoError(t, err)
 		assert.Equal(t, "%6", paneID)
@@ -42,7 +42,7 @@ func TestNewPaneInWindow(t *testing.T) {
 			Cmd("tmux", "split-window", "-d", "-P", "-F", "#{pane_id}", "-t", "%5").
 			Return("%7", nil)
 
-		paneID, err := tmux.NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "app:1", TargetPane: "%5"})
+		paneID, err := tmux.NewPaneInWindow(model.MuxPaneOpts{TargetWindow: "app:1", TargetPane: "%5"})
 
 		assert.NoError(t, err)
 		assert.Equal(t, "%7", paneID)

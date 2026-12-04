@@ -86,7 +86,7 @@ func NewPreviewCommand(base *BaseDeps) *cobra.Command {
 				return errors.New("preview interval must be greater than zero")
 			}
 
-			_, sessionExists := deps.Lister.FindTmuxSession(deps.Icon.RemoveIcon(name))
+			_, sessionExists := deps.Lister.FindMuxSession(deps.Icon.RemoveIcon(name))
 			if !sessionExists {
 				return writePreview(cmd.OutOrStdout(), deps.Previewer.Preview, name)
 			}

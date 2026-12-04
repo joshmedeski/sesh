@@ -8,10 +8,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestListTmuxPanesWithoutPaneNavigator(t *testing.T) {
+func TestListPanesWithoutPaneNavigator(t *testing.T) {
 	l := &RealLister{mux: mux.NewMockMux(t)}
 
-	_, err := l.ListTmuxPanes()
+	_, err := l.ListPanes()
 
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrPanesUnsupported)

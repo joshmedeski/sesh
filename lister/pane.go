@@ -14,10 +14,10 @@ import (
 var ErrPanesUnsupported = errors.New("the multiplexer does not support listing panes")
 
 func tmuxPaneKey(windowName string, paneID string) string {
-	return fmt.Sprintf("tmux-pane:%s/%s", windowName, paneID)
+	return fmt.Sprintf("pane:%s/%s", windowName, paneID)
 }
 
-func tmuxPaneDisplayName(pane *model.TmuxPane) string {
+func tmuxPaneDisplayName(pane *model.MuxPane) string {
 	hostname, _ := os.Hostname()
 	if pane.PaneTitle != "" && pane.PaneTitle != hostname {
 		return pane.PaneTitle
@@ -25,19 +25,19 @@ func tmuxPaneDisplayName(pane *model.TmuxPane) string {
 	return pane.PaneCommand
 }
 
-func listTmuxPanes(l *RealLister) (model.SeshSessions, error) {
+func listPanes(l *RealLister) (model.SeshSessions, error) {
 	navigator, ok := l.mux.(mux.PaneNavigator)
 	if !ok {
 		return model.SeshSessions{}, ErrPanesUnsupported
 	}
-	tmuxPanes, err := navigator.ListTmuxPanes()
+	tmuxPanes, err := navigator.ListPanes()
 	if err != nil {
 		return model.SeshSessions{}, fmt.Errorf("couldn't list tmux panes: %q", err)
 	}
 
 	// Count raw names to detect duplicates needing .0, .1 suffixes
 	type paneEntry struct {
-		pane    *model.TmuxPane
+		pane    *model.MuxPane
 		rawName string
 	}
 	entries := make([]paneEntry, len(tmuxPanes))
@@ -63,7 +63,7 @@ func listTmuxPanes(l *RealLister) (model.SeshSessions, error) {
 		key := tmuxPaneKey(entry.pane.WindowName, entry.pane.PaneID)
 		orderedIndex = append(orderedIndex, key)
 		directory[key] = model.SeshSession{
-			Src:  "tmux-pane",
+			Src:  "pane",
 			Name: name,
 			Path: entry.pane.PanePath,
 		}
@@ -75,6 +75,6 @@ func listTmuxPanes(l *RealLister) (model.SeshSessions, error) {
 	}, nil
 }
 
-func (l *RealLister) ListTmuxPanes() (model.SeshSessions, error) {
-	return listTmuxPanes(l)
+func (l *RealLister) ListPanes() (model.SeshSessions, error) {
+	return listPanes(l)
 }

@@ -47,8 +47,8 @@ func benchSessions(n int) model.SeshSessions {
 	tmuxCount := max(n/10, 1)
 	configCount := max(n/10, 1)
 	for i := 0; i < tmuxCount; i++ {
-		add(fmt.Sprintf("tmux:%d", i), model.SeshSession{
-			Src:     "tmux",
+		add(fmt.Sprintf("running:%d", i), model.SeshSession{
+			Src:     "running",
 			Name:    fmt.Sprintf("app-server-%d", i),
 			Path:    fmt.Sprintf("/home/bench/projects/app-server-%d", i),
 			Windows: 3,

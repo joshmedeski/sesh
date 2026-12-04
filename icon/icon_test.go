@@ -16,7 +16,7 @@ func TestSource(t *testing.T) {
 	glyphs, err := SourceGlyphs(nil)
 	require.NoError(t, err)
 
-	for _, src := range []string{"tmux", "config", "zoxide", "tmuxinator", "tmux-pane"} {
+	for _, src := range []string{"tmux", "config", "zoxide", "tmuxinator", "pane"} {
 		icn, clr := glyphs.Source(src)
 		assert.NotEmpty(t, strings.TrimSpace(icn), "icon for %s should not be empty", src)
 		assert.NotEqual(t, "? ", icn, "icon for %s should not be fallback", src)
@@ -64,7 +64,7 @@ func TestSourceGlyphs_Errors(t *testing.T) {
 
 func TestAddIcon_ConfiguredColor(t *testing.T) {
 	ic := NewIcon(model.Config{Icons: map[string]model.SourceIcon{"tmux": {Icon: "T", Color: "red"}}}, "")
-	session := model.SeshSession{Src: "tmux", Name: "dotfiles"}
+	session := model.SeshSession{Src: "running", Name: "dotfiles"}
 
 	assert.Equal(t, "\033[31mT\033[39m dotfiles", ic.AddIcon(session))
 	assert.Equal(t, "T dotfiles", ic.AddIconNoColor(session))
@@ -84,7 +84,7 @@ func TestColumnWidth_SourceIcons(t *testing.T) {
 }
 
 func TestAddIconNoColor(t *testing.T) {
-	live := model.SeshSession{Src: "tmux", Name: "sesh"}
+	live := model.SeshSession{Src: "running", Name: "sesh"}
 
 	t.Run("tmux sessions get the tmux glyph", func(t *testing.T) {
 		i := NewIcon(model.Config{}, "tmux")
@@ -114,4 +114,21 @@ func TestRemoveIcon_AllSources(t *testing.T) {
 		assert.Equal(t, "my session", i.RemoveIcon(g.Icon+" my session"))
 	}
 	assert.Equal(t, "plain", i.RemoveIcon("plain"))
+}
+
+func TestForMux(t *testing.T) {
+	glyphs, err := SourceGlyphs(map[string]model.SourceIcon{"rex": {Icon: "🦖"}})
+	assert.NoError(t, err)
+
+	icn, _ := glyphs.ForMux("rex").Source("running")
+	assert.Equal(t, "🦖 ", icn)
+	assert.Equal(t, defaultGlyphs["tmux"], glyphs["tmux"])
+	assert.Equal(t, defaultGlyphs["tmux"], glyphs.ForMux("tmux")["running"])
+	assert.Equal(t, defaultGlyphs["tmux"], glyphs.ForMux("")["running"])
+}
+
+func TestSourceGlyphs_TmuxPaneAlias(t *testing.T) {
+	glyphs, err := SourceGlyphs(map[string]model.SourceIcon{"tmux-pane": {Icon: "P"}})
+	require.NoError(t, err)
+	assert.Equal(t, "P", glyphs["pane"].Icon)
 }

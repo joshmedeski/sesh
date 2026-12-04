@@ -18,7 +18,12 @@ func NewJson() Json {
 }
 
 func (j *RealJson) EncodeSessions(sessions []model.SeshSession) string {
-	jsonSessions, err := json.Marshal(sessions)
+	out := make([]model.SeshSession, len(sessions))
+	for i, s := range sessions {
+		s.Src = model.LegacySource(s.Src)
+		out[i] = s
+	}
+	jsonSessions, err := json.Marshal(out)
 	if err != nil {
 		fmt.Printf(
 			"Couldn't list sessions as json: %s\n",

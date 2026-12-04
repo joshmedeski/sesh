@@ -12,7 +12,7 @@ import (
 const windowTargetFormat = "#{session_name}:#{window_index}"
 
 // NewWindowInSession creates a window and returns its "session:index" target.
-func (t *RealTmux) NewWindowInSession(opts model.TmuxWindowOpts) (string, error) {
+func (t *RealTmux) NewWindowInSession(opts model.MuxWindowOpts) (string, error) {
 	args := []string{"new-window", "-P", "-F", windowTargetFormat}
 	if opts.Name != "" {
 		args = append(args, "-n", escapeFormatKeepStyles(opts.Name))

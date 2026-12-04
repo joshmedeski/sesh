@@ -8,8 +8,8 @@ import (
 	"github.com/joshmedeski/sesh/v2/model"
 )
 
-func tmuxKey(name string) string {
-	return fmt.Sprintf("tmux:%s", name)
+func muxKey(name string) string {
+	return fmt.Sprintf("running:%s", name)
 }
 
 // aliasesByName builds a map from configured session name to its alias.
@@ -23,13 +23,13 @@ func aliasesByName(config model.Config) map[string]string {
 	return aliases
 }
 
-// tmuxToSesh maps a tmux session onto a SeshSession, copying the time fields
+// muxToSesh maps a tmux session onto a SeshSession, copying the time fields
 // nil-safely so the two models never alias mutable pointers. If the tmux
 // session shares a name with a configured session that has an alias, the alias
 // is copied over.
-func tmuxToSesh(session *model.TmuxSession, aliases map[string]string) model.SeshSession {
+func muxToSesh(session *model.MuxSession, aliases map[string]string) model.SeshSession {
 	return model.SeshSession{
-		Src:          "tmux",
+		Src:          "running",
 		Name:         session.Name,
 		Alias:        aliases[session.Name],
 		Path:         session.Path,
@@ -51,7 +51,7 @@ func cloneTime(t *time.Time) *time.Time {
 	return &c
 }
 
-func listTmux(l *RealLister) (model.SeshSessions, error) {
+func listMux(l *RealLister) (model.SeshSessions, error) {
 	tmuxSessions, err := l.mux.ListSessions()
 	if err != nil {
 		return model.SeshSessions{}, fmt.Errorf("couldn't list tmux sessions: %q", err)
@@ -62,9 +62,9 @@ func listTmux(l *RealLister) (model.SeshSessions, error) {
 	orderedIndex := []string{}
 
 	for _, session := range tmuxSessions {
-		key := tmuxKey(session.Name)
+		key := muxKey(session.Name)
 		orderedIndex = append(orderedIndex, key)
-		directory[key] = tmuxToSesh(session, aliases)
+		directory[key] = muxToSesh(session, aliases)
 	}
 
 	return model.SeshSessions{
@@ -73,10 +73,10 @@ func listTmux(l *RealLister) (model.SeshSessions, error) {
 	}, nil
 }
 
-// tmuxWindowNames fetches the window names of every live tmux session in a
+// muxWindowNames fetches the window names of every live tmux session in a
 // single tmux call. Failures are non-fatal: the picker simply renders sessions
 // without their window names.
-func tmuxWindowNames(l *RealLister) map[string][]string {
+func muxWindowNames(l *RealLister) map[string][]string {
 	windowNames, err := l.mux.ListAllWindowNames(l.config.TUI.WindowNameFormat)
 	if err != nil {
 		return nil
@@ -92,7 +92,7 @@ func attachWindowNames(sessions model.SeshSessions, windowNames map[string][]str
 	}
 	for _, key := range sessions.OrderedIndex {
 		session, ok := sessions.Directory[key]
-		if !ok || session.Src != "tmux" {
+		if !ok || session.Src != "running" {
 			continue
 		}
 		if names, ok := windowNames[session.Name]; ok {
@@ -102,12 +102,12 @@ func attachWindowNames(sessions model.SeshSessions, windowNames map[string][]str
 	}
 }
 
-func (l *RealLister) FindTmuxSession(name string) (model.SeshSession, bool) {
-	sessions, err := listTmux(l)
+func (l *RealLister) FindMuxSession(name string) (model.SeshSession, bool) {
+	sessions, err := listMux(l)
 	if err != nil {
 		return model.SeshSession{}, false
 	}
-	key := tmuxKey(name)
+	key := muxKey(name)
 	if session, exists := sessions.Directory[key]; exists {
 		return session, exists
 	} else {
@@ -115,17 +115,17 @@ func (l *RealLister) FindTmuxSession(name string) (model.SeshSession, bool) {
 	}
 }
 
-// FindTmuxSessionByBase finds a live tmux session for a namer-produced base
+// FindMuxSessionByBase finds a live tmux session for a namer-produced base
 // name. It prefers an exact name match; failing that it returns the first
 // session whose name is the base followed by the enrichment separator
 // (e.g. "base — issue title"). This keeps reconnection working after a
 // session has been renamed to include its issue title.
-func (l *RealLister) FindTmuxSessionByBase(base string) (model.SeshSession, bool) {
-	sessions, err := listTmux(l)
+func (l *RealLister) FindMuxSessionByBase(base string) (model.SeshSession, bool) {
+	sessions, err := listMux(l)
 	if err != nil {
 		return model.SeshSession{}, false
 	}
-	if session, exists := sessions.Directory[tmuxKey(base)]; exists {
+	if session, exists := sessions.Directory[muxKey(base)]; exists {
 		return session, true
 	}
 	prefix := base + model.SessionNameSeparator
@@ -138,8 +138,8 @@ func (l *RealLister) FindTmuxSessionByBase(base string) (model.SeshSession, bool
 	return model.SeshSession{}, false
 }
 
-func (l *RealLister) GetLastTmuxSession() (model.SeshSession, bool) {
-	sessions, err := listTmux(l)
+func (l *RealLister) GetLastMuxSession() (model.SeshSession, bool) {
+	sessions, err := listMux(l)
 	if err != nil {
 		return model.SeshSession{}, false
 	}
@@ -163,11 +163,11 @@ func (l *RealLister) GetLastTmuxSession() (model.SeshSession, bool) {
 	return sessions.Directory[secondSessionIndex], true
 }
 
-func (l *RealLister) GetAttachedTmuxSession() (model.SeshSession, bool) {
-	return GetAttachedTmuxSession(l)
+func (l *RealLister) GetAttachedMuxSession() (model.SeshSession, bool) {
+	return GetAttachedMuxSession(l)
 }
 
-func GetAttachedTmuxSession(l *RealLister) (model.SeshSession, bool) {
+func GetAttachedMuxSession(l *RealLister) (model.SeshSession, bool) {
 	tmuxSessions, err := l.mux.ListSessions()
 	if err != nil {
 		return model.SeshSession{}, false
@@ -175,7 +175,7 @@ func GetAttachedTmuxSession(l *RealLister) (model.SeshSession, bool) {
 	aliases := aliasesByName(l.config)
 	for _, session := range tmuxSessions {
 		if session.Attached != 0 {
-			return tmuxToSesh(session, aliases), true
+			return muxToSesh(session, aliases), true
 		}
 	}
 	return model.SeshSession{}, false

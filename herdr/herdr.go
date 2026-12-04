@@ -76,18 +76,18 @@ func (h *Herdr) snapshot() (*snapshot, error) {
 
 func (h *Herdr) invalidate() { h.snap = nil }
 
-func (h *Herdr) ListSessions() ([]*model.TmuxSession, error) {
+func (h *Herdr) ListSessions() ([]*model.MuxSession, error) {
 	snap, err := h.snapshot()
 	if err != nil {
 		return nil, err
 	}
-	sessions := make([]*model.TmuxSession, 0, len(snap.Workspaces))
+	sessions := make([]*model.MuxSession, 0, len(snap.Workspaces))
 	for _, w := range snap.Workspaces {
 		attached := 0
 		if w.Focused {
 			attached = 1
 		}
-		sessions = append(sessions, &model.TmuxSession{
+		sessions = append(sessions, &model.MuxSession{
 			ID:       w.ID,
 			Name:     w.Label,
 			Path:     snap.workspacePath(w),
@@ -186,19 +186,19 @@ func (h *Herdr) CapturePane(target string) (string, error) {
 	return result.Read.Text, nil
 }
 
-func (h *Herdr) ListWindows(target string) ([]*model.TmuxWindow, error) {
+func (h *Herdr) ListWindows(target string) ([]*model.MuxWindow, error) {
 	w, err := h.resolveWorkspace(target)
 	if err != nil {
 		return nil, err
 	}
 	snap, _ := h.snapshot()
-	windows := []*model.TmuxWindow{}
+	windows := []*model.MuxWindow{}
 	for _, t := range h.tabsOf(w.ID) {
 		path := ""
 		if p, ok := snap.tabPane(t.ID); ok {
 			path = p.path()
 		}
-		windows = append(windows, &model.TmuxWindow{
+		windows = append(windows, &model.MuxWindow{
 			Name:   t.Label,
 			Path:   path,
 			Index:  t.Number,
@@ -224,12 +224,12 @@ func (h *Herdr) ListAllWindowNames(_ string) (map[string][]string, error) {
 	return names, nil
 }
 
-func (h *Herdr) ListAllWindows() (map[string][]model.TmuxWindow, error) {
+func (h *Herdr) ListAllWindows() (map[string][]model.MuxWindow, error) {
 	snap, err := h.snapshot()
 	if err != nil {
 		return nil, err
 	}
-	all := make(map[string][]model.TmuxWindow, len(snap.Workspaces))
+	all := make(map[string][]model.MuxWindow, len(snap.Workspaces))
 	for _, w := range snap.Workspaces {
 		windows, err := h.ListWindows(w.ID)
 		if err != nil {
@@ -245,7 +245,7 @@ func (h *Herdr) ListAllWindows() (map[string][]model.TmuxWindow, error) {
 // NewWindowInSession creates a tab and returns its ID, which every other
 // window method accepts as a target. A command is typed into the new tab
 // rather than becoming its process: herdr tabs always run a shell.
-func (h *Herdr) NewWindowInSession(opts model.TmuxWindowOpts) (string, error) {
+func (h *Herdr) NewWindowInSession(opts model.MuxWindowOpts) (string, error) {
 	w, err := h.resolveWorkspace(opts.TargetSession)
 	if err != nil {
 		return "", err

@@ -24,7 +24,7 @@ func TestListClients(t *testing.T) {
 	tm := NewTmux(os, s, "")
 	clients, err := tm.ListClients()
 	require.NoError(t, err)
-	assert.Equal(t, []model.TmuxClient{
+	assert.Equal(t, []model.MuxClient{
 		{Name: "/dev/ttys001", TTY: "/dev/ttys001", SessionID: "$1", Activity: 1788188899},
 		{Name: "/dev/ttys002", TTY: "/dev/ttys002", SessionID: "$2", Activity: 1788188999},
 	}, clients)
@@ -135,7 +135,7 @@ func TestNewWindowInSessionKeepsStylesInName(t *testing.T) {
 			s.EXPECT().Cmd("tmux", "new-window", "-P", "-F", windowTargetFormat, "-n", tt.want, "-c", "/tmp/##[fg=red]").
 				Return("", nil)
 			tm := NewTmux(oswrap.NewMockOs(t), s, "")
-			_, err := tm.NewWindowInSession(model.TmuxWindowOpts{Name: tt.in, StartDir: "/tmp/#[fg=red]"})
+			_, err := tm.NewWindowInSession(model.MuxWindowOpts{Name: tt.in, StartDir: "/tmp/#[fg=red]"})
 			require.NoError(t, err)
 		})
 	}

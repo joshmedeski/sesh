@@ -1,7 +1,7 @@
 package model
 
-// TmuxWindowOpts are the arguments for `tmux new-window`.
-type TmuxWindowOpts struct {
+// MuxWindowOpts are the arguments for `tmux new-window`.
+type MuxWindowOpts struct {
 	Name          string
 	StartDir      string
 	TargetSession string
@@ -11,7 +11,7 @@ type TmuxWindowOpts struct {
 	Background bool // -d: create the window without making it the active one
 }
 
-type TmuxPaneOpts struct {
+type MuxPaneOpts struct {
 	TargetWindow string
 	TargetPane   string
 	StartDir     string

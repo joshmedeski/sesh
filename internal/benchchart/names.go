@@ -25,7 +25,7 @@ var what = map[string]string{
 	"CachingListerList":         "Listing {n} from a cached snapshot",
 	"FilterAliases":             "Filtering aliases, {n}",
 	"FilterSessions":            "Filtering {n} on a keystroke",
-	"FindTmuxSessionByBase":     "Finding a tmux session among {n}",
+	"FindMuxSessionByBase":      "Finding a running session among {n}",
 	"IconResolverWildcard":      "Resolving a wildcard icon, {n}",
 	"Keystroke":                 "A keystroke in the picker, {n}",
 	"List":                      "Listing {n}",
@@ -133,7 +133,7 @@ func commas(digits string) string {
 }
 
 // deCamel is the fallback for a benchmark nobody has named yet:
-// "FindTmuxSessionByBase" becomes "Find tmux session by base", which at least
+// "FindMuxSessionByBase" becomes "Find tmux session by base", which at least
 // reads as words.
 func deCamel(s string) string {
 	var words []string

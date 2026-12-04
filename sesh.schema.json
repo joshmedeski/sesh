@@ -31,7 +31,7 @@
     },
     "sort_order": {
       "type": "array",
-      "description": "Order in which session sources appear in the list. An entry may be a source name, listed as its own block, or a nested array of source names, merged into a single block ordered by zoxide score.",
+      "description": "Order in which session sources appear in the list (running, config, tmuxinator, zoxide; tmux is a deprecated alias for running). An entry may be a source name, listed as its own block, or a nested array of source names, merged into a single block ordered by zoxide score.",
       "items": {
         "oneOf": [
           {
@@ -281,7 +281,7 @@
     },
     "icons": {
       "type": "object",
-      "description": "Default icon and color for each session source, used in the picker and `sesh list --icons`. Icons set on a [[session]], [[wildcard]], or [[worktree]] take precedence. Omitted fields keep the built-in glyph and color.",
+      "description": "Default icon and color for each session source, used in the picker and `sesh list --icons`. Running sessions use the key of the active multiplexer (tmux, herdr, herdr-app, or rex). Icons set on a [[session]], [[wildcard]], or [[worktree]] take precedence. Omitted fields keep the built-in glyph and color.",
       "properties": {
         "tmux": { "$ref": "#/definitions/sourceIcon" },
         "herdr": { "$ref": "#/definitions/sourceIcon" },
@@ -290,7 +290,8 @@
         "config": { "$ref": "#/definitions/sourceIcon" },
         "zoxide": { "$ref": "#/definitions/sourceIcon" },
         "tmuxinator": { "$ref": "#/definitions/sourceIcon" },
-        "tmux-pane": { "$ref": "#/definitions/sourceIcon" }
+        "pane": { "$ref": "#/definitions/sourceIcon" },
+        "tmux-pane": { "$ref": "#/definitions/sourceIcon", "description": "Deprecated: use pane" }
       },
       "additionalProperties": false
     },

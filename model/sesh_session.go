@@ -25,7 +25,7 @@ type (
 	SeshPaneMap    map[string]PaneConfig
 
 	SeshSession struct {
-		Src  string // The source of the session (config, tmux, zoxide, tmuxinator)
+		Src  string // The source of the session (running, config, zoxide, tmuxinator)
 		Name string // The display name
 		Path string // The absolute directory path
 
@@ -43,7 +43,7 @@ type (
 		AliasAutoConnect      bool           // Whether typing the alias connects without enter
 		Tmuxp                 string         // Name of the tmuxp config
 		Wildcard              string         // The [[wildcard]] pattern matching the session path
-		TmuxWindows           []TmuxWindow   // The live windows of a tmux session
+		TmuxWindows           []MuxWindow    // The live windows of a tmux session
 		Worktree              *WorktreeInfo  // The [[worktree]] issue the session path is under
 
 		// Group is the index of the sort_order block this session was listed
@@ -70,12 +70,5 @@ type (
 		RefType string
 		Title   string
 		State   string
-	}
-
-	SeshSrcs struct {
-		Config     bool
-		Tmux       bool
-		Tmuxinator bool
-		Zoxide     bool
 	}
 )

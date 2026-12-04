@@ -105,7 +105,7 @@ func TestCommas(t *testing.T) {
 }
 
 func TestDeCamel(t *testing.T) {
-	assert.Equal(t, "Find tmux session by base", deCamel("FindTmuxSessionByBase"))
+	assert.Equal(t, "Find mux session by base", deCamel("FindMuxSessionByBase"))
 	assert.Equal(t, "View", deCamel("View"))
 	assert.Equal(t, "", deCamel(""))
 }

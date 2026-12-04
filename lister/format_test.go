@@ -21,13 +21,13 @@ func TestActiveWindowNameFormat(t *testing.T) {
 func TestHasTmuxSessions(t *testing.T) {
 	t.Run("true when tmux session is present", func(t *testing.T) {
 		sessions := model.SeshSessions{
-			OrderedIndex: []string{"config:notes", "tmux:work"},
+			OrderedIndex: []string{"config:notes", "running:work"},
 			Directory: model.SeshSessionMap{
 				"config:notes": {Src: "config", Name: "notes"},
-				"tmux:work":    {Src: "tmux", Name: "work"},
+				"running:work": {Src: "running", Name: "work"},
 			},
 		}
-		assert.True(t, hasTmuxSessions(sessions))
+		assert.True(t, hasMuxSessions(sessions))
 	})
 
 	t.Run("false when no tmux session is present", func(t *testing.T) {
@@ -38,7 +38,7 @@ func TestHasTmuxSessions(t *testing.T) {
 				"zoxide:work":  {Src: "zoxide", Name: "work"},
 			},
 		}
-		assert.False(t, hasTmuxSessions(sessions))
+		assert.False(t, hasMuxSessions(sessions))
 	})
 }
 
@@ -80,9 +80,9 @@ func TestFormatSessions(t *testing.T) {
 		mockTmux := new(tmux.MockTmux)
 		l := newLister(mockTmux)
 		sessions := model.SeshSessions{
-			OrderedIndex: []string{"tmux:work"},
+			OrderedIndex: []string{"running:work"},
 			Directory: model.SeshSessionMap{
-				"tmux:work": {Src: "tmux", Name: "work", Path: "/work"},
+				"running:work": {Src: "running", Name: "work", Path: "/work"},
 			},
 		}
 		template := "{source}:{name}"
@@ -94,8 +94,8 @@ func TestFormatSessions(t *testing.T) {
 			NoColor:   true,
 		})
 		require.NoError(t, err)
-		assert.Equal(t, "tmux: work", got.Directory["tmux:work"].Name)
-		assert.Equal(t, "work", sessions.Directory["tmux:work"].Name)
+		assert.Equal(t, "tmux: work", got.Directory["running:work"].Name)
+		assert.Equal(t, "work", sessions.Directory["running:work"].Name)
 	})
 
 	t.Run("fetches active window names only when requested", func(t *testing.T) {
@@ -105,9 +105,9 @@ func TestFormatSessions(t *testing.T) {
 		}, nil).Once()
 		l := newLister(mockTmux)
 		sessions := model.SeshSessions{
-			OrderedIndex: []string{"tmux:work"},
+			OrderedIndex: []string{"running:work"},
 			Directory: model.SeshSessionMap{
-				"tmux:work": {Src: "tmux", Name: "work"},
+				"running:work": {Src: "running", Name: "work"},
 			},
 		}
 
@@ -116,7 +116,7 @@ func TestFormatSessions(t *testing.T) {
 			FormatSet: true,
 		})
 		require.NoError(t, err)
-		assert.Equal(t, "nvim work", got.Directory["tmux:work"].Name)
+		assert.Equal(t, "nvim work", got.Directory["running:work"].Name)
 		mockTmux.AssertExpectations(t)
 	})
 
@@ -124,9 +124,9 @@ func TestFormatSessions(t *testing.T) {
 		mockTmux := new(tmux.MockTmux)
 		l := newLister(mockTmux)
 		sessions := model.SeshSessions{
-			OrderedIndex: []string{"tmux:work"},
+			OrderedIndex: []string{"running:work"},
 			Directory: model.SeshSessionMap{
-				"tmux:work": {Src: "tmux", Name: "work"},
+				"running:work": {Src: "running", Name: "work"},
 			},
 		}
 
@@ -158,19 +158,19 @@ func TestFormatJsonResolvesSessions(t *testing.T) {
 		},
 	}
 	mockTmux := new(tmux.MockTmux)
-	mockTmux.On("ListAllWindows").Return(map[string][]model.TmuxWindow{
+	mockTmux.On("ListAllWindows").Return(map[string][]model.MuxWindow{
 		"work": {{Name: "nvim", Index: 1, Active: true}, {Name: "shell", Index: 2}},
 	}, nil).Once()
 	l := NewLister(config, iconTestHome(t), mockTmux, nil, nil, nil, nil, nil)
 	notes, _ := l.FindConfigSession("notes")
 	sessions := model.SeshSessions{
-		OrderedIndex: []string{"config:notes", "zoxide:app", "zoxide:quiet", "zoxide:other", "tmux:work"},
+		OrderedIndex: []string{"config:notes", "zoxide:app", "zoxide:quiet", "zoxide:other", "running:work"},
 		Directory: model.SeshSessionMap{
 			"config:notes": notes,
 			"zoxide:app":   {Src: "zoxide", Name: "~/c/app", Path: "/home/user/c/app"},
 			"zoxide:quiet": {Src: "zoxide", Name: "~/c/quiet", Path: "/home/user/c/quiet"},
 			"zoxide:other": {Src: "zoxide", Name: "~/other", Path: "/home/user/other"},
-			"tmux:work":    {Src: "tmux", Name: "work", Path: "/home/user/c/work"},
+			"running:work": {Src: "running", Name: "work", Path: "/home/user/c/work"},
 		},
 	}
 
@@ -203,8 +203,8 @@ func TestFormatJsonResolvesSessions(t *testing.T) {
 	assert.Equal(t, []model.WindowConfig{{Name: "shell", Path: "/home/user/scratch"}}, other.WindowConfigs)
 	assert.Empty(t, other.Wildcard)
 
-	work := got.Directory["tmux:work"]
-	assert.Equal(t, []model.TmuxWindow{{Name: "nvim", Index: 1, Active: true}, {Name: "shell", Index: 2}}, work.TmuxWindows)
+	work := got.Directory["running:work"]
+	assert.Equal(t, []model.MuxWindow{{Name: "nvim", Index: 1, Active: true}, {Name: "shell", Index: 2}}, work.TmuxWindows)
 	assert.Equal(t, "🏠", work.Icon)
 	assert.Empty(t, work.StartupCommand, "a running tmux session starts nothing on connect")
 	assert.Nil(t, work.WindowNames)

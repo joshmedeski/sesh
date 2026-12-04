@@ -16,7 +16,7 @@ func TestZoxideStrategy(t *testing.T) {
 		mockLister.On("FindZoxideSession", "repo").
 			Return(model.SeshSession{Name: "repo", Path: "/p/repo"}, true)
 		mockNamer.On("Name", "/p/repo").Return("repo", nil)
-		mockLister.On("FindTmuxSessionByBase", "repo").
+		mockLister.On("FindMuxSessionByBase", "repo").
 			Return(model.SeshSession{Name: "repo — fix the bug", Path: "/p/repo"}, true)
 
 		c := &RealConnector{lister: mockLister, namer: mockNamer}
@@ -34,7 +34,7 @@ func TestZoxideStrategy(t *testing.T) {
 		mockLister.On("FindZoxideSession", "repo").
 			Return(model.SeshSession{Name: "repo", Path: "/p/repo"}, true)
 		mockNamer.On("Name", "/p/repo").Return("repo", nil)
-		mockLister.On("FindTmuxSessionByBase", "repo").Return(model.SeshSession{}, false)
+		mockLister.On("FindMuxSessionByBase", "repo").Return(model.SeshSession{}, false)
 
 		c := &RealConnector{lister: mockLister, namer: mockNamer}
 		conn, err := zoxideStrategy(c, "repo")

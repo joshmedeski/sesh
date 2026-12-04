@@ -13,7 +13,7 @@ func (c *RealConnector) targetSession(name string) (model.SeshSession, error) {
 	if name != "" {
 		return c.ensureSession(name)
 	}
-	session, exists := c.lister.GetAttachedTmuxSession()
+	session, exists := c.lister.GetAttachedMuxSession()
 	if !exists {
 		return model.SeshSession{}, fmt.Errorf("not inside a %s session, use --target to specify one", c.mux.Name())
 	}
@@ -32,7 +32,7 @@ func (c *RealConnector) ensureSession(name string) (model.SeshSession, error) {
 	if !connection.Found {
 		return model.SeshSession{}, fmt.Errorf("no session found for '%s'", name)
 	}
-	if connection.Session.Src == "tmux-pane" {
+	if connection.Session.Src == "pane" {
 		return model.SeshSession{}, fmt.Errorf("'%s' is a pane, not a session", name)
 	}
 	if connection.AddToZoxide {

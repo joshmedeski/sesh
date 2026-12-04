@@ -8,10 +8,10 @@ import (
 	"github.com/joshmedeski/sesh/v2/model"
 )
 
-func (t *RealTmux) ListSessions() ([]*model.TmuxSession, error) {
+func (t *RealTmux) ListSessions() ([]*model.MuxSession, error) {
 	output, err := t.shell.ListCmd(t.bin, "list-sessions", "-F", listsessionsformat())
 	if err != nil {
-		return []*model.TmuxSession{}, nil
+		return []*model.MuxSession{}, nil
 	}
 	sessions, err := parseTmuxSessionsOutput(output)
 	if err != nil {
@@ -50,8 +50,8 @@ func listsessionsformat() string {
 	return strings.Join(variables, separator)
 }
 
-func parseTmuxSessionsOutput(rawList []string) ([]*model.TmuxSession, error) {
-	sessions := make([]*model.TmuxSession, 0, len(rawList))
+func parseTmuxSessionsOutput(rawList []string) ([]*model.MuxSession, error) {
+	sessions := make([]*model.MuxSession, 0, len(rawList))
 	for _, line := range rawList {
 		fields := strings.Split(line, separator)
 
@@ -59,7 +59,7 @@ func parseTmuxSessionsOutput(rawList []string) ([]*model.TmuxSession, error) {
 			continue
 		}
 
-		session := &model.TmuxSession{
+		session := &model.MuxSession{
 			Activity:          convert.StringToTime(fields[0]),
 			Alerts:            splitNonEmpty(fields[1]),
 			Attached:          convert.StringToInt(fields[2]),
@@ -104,7 +104,7 @@ func splitNonEmpty(s string) []string {
 	return out
 }
 
-func sortByLastAttached(sessions []*model.TmuxSession) []*model.TmuxSession {
+func sortByLastAttached(sessions []*model.MuxSession) []*model.MuxSession {
 	sort.Slice(sessions, func(i, j int) bool {
 		return sessions[j].LastAttached.Before(*sessions[i].LastAttached)
 	})

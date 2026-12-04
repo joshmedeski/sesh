@@ -115,18 +115,18 @@ func (a *App) do(command string, args map[string]any, out any) error {
 	return nil
 }
 
-func (a *App) ListSessions() ([]*model.TmuxSession, error) {
+func (a *App) ListSessions() ([]*model.MuxSession, error) {
 	l, err := a.list()
 	if err != nil {
 		return nil, err
 	}
-	sessions := make([]*model.TmuxSession, 0, len(l.Spaces))
+	sessions := make([]*model.MuxSession, 0, len(l.Spaces))
 	for _, s := range l.Spaces {
 		attached := 0
 		if s.Active {
 			attached = 1
 		}
-		sessions = append(sessions, &model.TmuxSession{
+		sessions = append(sessions, &model.MuxSession{
 			ID:       s.ID,
 			Name:     s.Name,
 			Path:     s.Folder,
@@ -195,14 +195,14 @@ func (a *App) CapturePane(target string) (string, error) {
 	return a.shell.Cmd("hc", "read", address)
 }
 
-func (a *App) ListWindows(target string) ([]*model.TmuxWindow, error) {
+func (a *App) ListWindows(target string) ([]*model.MuxWindow, error) {
 	s, err := a.resolveSpace(target)
 	if err != nil {
 		return nil, err
 	}
-	windows := make([]*model.TmuxWindow, 0, len(s.Tabs))
+	windows := make([]*model.MuxWindow, 0, len(s.Tabs))
 	for i, t := range s.Tabs {
-		windows = append(windows, &model.TmuxWindow{Name: t.Name, Path: s.Folder, Index: i + 1, Active: t.Active})
+		windows = append(windows, &model.MuxWindow{Name: t.Name, Path: s.Folder, Index: i + 1, Active: t.Active})
 	}
 	return windows, nil
 }
@@ -221,12 +221,12 @@ func (a *App) ListAllWindowNames(_ string) (map[string][]string, error) {
 	return names, nil
 }
 
-func (a *App) ListAllWindows() (map[string][]model.TmuxWindow, error) {
+func (a *App) ListAllWindows() (map[string][]model.MuxWindow, error) {
 	l, err := a.list()
 	if err != nil {
 		return nil, err
 	}
-	all := make(map[string][]model.TmuxWindow, len(l.Spaces))
+	all := make(map[string][]model.MuxWindow, len(l.Spaces))
 	for _, s := range l.Spaces {
 		windows, err := a.ListWindows(s.ID)
 		if err != nil {
@@ -239,7 +239,7 @@ func (a *App) ListAllWindows() (map[string][]model.TmuxWindow, error) {
 	return all, nil
 }
 
-func (a *App) NewWindowInSession(opts model.TmuxWindowOpts) (string, error) {
+func (a *App) NewWindowInSession(opts model.MuxWindowOpts) (string, error) {
 	s, err := a.resolveSpace(opts.TargetSession)
 	if err != nil {
 		return "", err

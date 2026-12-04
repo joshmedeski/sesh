@@ -109,7 +109,7 @@ func (s *RealStartup) createWindow(session model.SeshSession, name string, windo
 		return fmt.Errorf("window %s: couldn't expand home: %w", name, err)
 	}
 
-	target, err := s.mux.NewWindowInSession(model.TmuxWindowOpts{
+	target, err := s.mux.NewWindowInSession(model.MuxWindowOpts{
 		Name: window.Name, StartDir: path, TargetSession: session.Name,
 	})
 	if err != nil {
@@ -138,7 +138,7 @@ func (s *RealStartup) createPanes(target string, startDir string, windowPanes mo
 		if !ok {
 			return fmt.Errorf("pane %s is not defined in config", paneName)
 		}
-		paneID, err := layout.NewPaneInWindow(model.TmuxPaneOpts{
+		paneID, err := layout.NewPaneInWindow(model.MuxPaneOpts{
 			TargetWindow: target,
 			TargetPane:   prevID,
 			StartDir:     startDir,

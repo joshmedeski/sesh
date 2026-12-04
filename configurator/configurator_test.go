@@ -582,25 +582,25 @@ func TestValidateNameSubstitutions(t *testing.T) {
 func TestGetConfig_SortOrderFlat(t *testing.T) {
 	config, err := configFromTOML(t, "sort_order = [\"tmux\", \"config\", \"zoxide\"]\n")
 	assert.NoError(t, err)
-	assert.Equal(t, []model.SortGroup{{"tmux"}, {"config"}, {"zoxide"}}, config.SortOrder.SortGroups())
+	assert.Equal(t, []model.SortGroup{{"running"}, {"config"}, {"zoxide"}}, config.SortOrder.SortGroups())
 }
 
 func TestGetConfig_SortOrderNestedGroup(t *testing.T) {
 	config, err := configFromTOML(t, "sort_order = [\"tmux\", [\"config\", \"zoxide\"]]\n")
 	assert.NoError(t, err)
-	assert.Equal(t, []model.SortGroup{{"tmux"}, {"config", "zoxide"}}, config.SortOrder.SortGroups())
+	assert.Equal(t, []model.SortGroup{{"running"}, {"config", "zoxide"}}, config.SortOrder.SortGroups())
 }
 
 func TestGetConfig_SortOrderNestedGroupStrictMode(t *testing.T) {
 	config, err := configFromTOML(t, "strict_mode = true\nsort_order = [\"tmux\", [\"config\", \"zoxide\"]]\n")
 	assert.NoError(t, err)
-	assert.Equal(t, []model.SortGroup{{"tmux"}, {"config", "zoxide"}}, config.SortOrder.SortGroups())
+	assert.Equal(t, []model.SortGroup{{"running"}, {"config", "zoxide"}}, config.SortOrder.SortGroups())
 }
 
 func TestGetConfig_SortOrderIgnoresUnusableEntries(t *testing.T) {
 	config, err := configFromTOML(t, "sort_order = [\"tmux\", 7, [], [\"config\", 3]]\n")
 	assert.NoError(t, err)
-	assert.Equal(t, []model.SortGroup{{"tmux"}, {"config"}}, config.SortOrder.SortGroups(),
+	assert.Equal(t, []model.SortGroup{{"running"}, {"config"}}, config.SortOrder.SortGroups(),
 		"a malformed sort_order costs the ordering it asked for, never the sessions")
 }
 

@@ -29,7 +29,7 @@ func NewListCommand(base *BaseDeps) *cobra.Command {
 
 			config, _ := cmd.Flags().GetBool("config")
 			jsonOutput, _ := cmd.Flags().GetBool("json")
-			tmux, _ := cmd.Flags().GetBool("tmux")
+			running := runningFlag(cmd)
 			zoxide, _ := cmd.Flags().GetBool("zoxide")
 			hideAttached, _ := cmd.Flags().GetBool("hide-attached")
 			icons, _ := cmd.Flags().GetBool("icons")
@@ -56,7 +56,7 @@ func NewListCommand(base *BaseDeps) *cobra.Command {
 				Icons:          icons,
 				NoColor:        noColor,
 				Json:           jsonOutput,
-				Tmux:           tmux,
+				Running:        running,
 				Zoxide:         zoxide,
 				Tmuxinator:     tmuxinator,
 				HideDuplicates: hideDuplicates,
@@ -89,7 +89,7 @@ func NewListCommand(base *BaseDeps) *cobra.Command {
 
 	cmd.Flags().BoolP("config", "c", false, "show configured sessions")
 	cmd.Flags().BoolP("json", "j", false, "output as json")
-	cmd.Flags().BoolP("tmux", "t", false, "show tmux sessions")
+	addRunningFlags(cmd)
 	cmd.Flags().BoolP("zoxide", "z", false, "show zoxide results")
 	cmd.Flags().BoolP("hide-attached", "H", false, "don't show currently attached sessions")
 	cmd.Flags().BoolP("icons", "i", false, "show icons")
@@ -99,8 +99,20 @@ func NewListCommand(base *BaseDeps) *cobra.Command {
 	cmd.Flags().BoolP("panes", "p", false, "show panes in current session")
 	cmd.Flags().BoolP("blacklisted", "b", false, "show blacklisted sessions")
 	cmd.Flags().String("format", "", "format each session row ({name}, {session}, {source}, {path}, {active_window_name}, {active_window_name_prefix}; colors: {fg:yellow}...{/fg})")
-	cmd.Flags().StringSlice("icons-exclude", nil, "don't show source icons for these session sources (for example: tmux)")
+	cmd.Flags().StringSlice("icons-exclude", nil, "don't show source icons for these session sources (for example: running)")
 	cmd.Flags().Bool("no-cache", false, "list live sessions instead of reading the cache (still refreshes it)")
 
 	return cmd
+}
+
+func addRunningFlags(cmd *cobra.Command) {
+	cmd.Flags().BoolP("running", "t", false, "show running sessions")
+	cmd.Flags().Bool("tmux", false, "show running sessions")
+	_ = cmd.Flags().MarkDeprecated("tmux", "use --running instead")
+}
+
+func runningFlag(cmd *cobra.Command) bool {
+	running, _ := cmd.Flags().GetBool("running")
+	tmux, _ := cmd.Flags().GetBool("tmux")
+	return running || tmux
 }

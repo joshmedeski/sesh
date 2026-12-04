@@ -14,10 +14,10 @@ import (
 
 func testSessions() model.SeshSessions {
 	return model.SeshSessions{
-		OrderedIndex: []string{"tmux:main", "zoxide:~/code"},
+		OrderedIndex: []string{"running:main", "zoxide:~/code"},
 		Directory: model.SeshSessionMap{
-			"tmux:main": {
-				Src:  "tmux",
+			"running:main": {
+				Src:  "running",
 				Name: "main",
 				Path: "/home/user",
 			},
@@ -69,9 +69,9 @@ func TestFileCache_AtomicWrite(t *testing.T) {
 	require.NoError(t, c.Write(sessions1))
 
 	sessions2 := model.SeshSessions{
-		OrderedIndex: []string{"tmux:other"},
+		OrderedIndex: []string{"running:other"},
 		Directory: model.SeshSessionMap{
-			"tmux:other": {Src: "tmux", Name: "other", Path: "/tmp"},
+			"running:other": {Src: "running", Name: "other", Path: "/tmp"},
 		},
 	}
 	require.NoError(t, c.Write(sessions2))

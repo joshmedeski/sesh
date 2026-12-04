@@ -27,10 +27,10 @@ func TestCachingLister_TmuxSessionsAreLiveNotTheCachedSnapshot(t *testing.T) {
 	f.tmuxinator.configs = nil
 	cl, _ := f.cached()
 
-	f.tmux.set(&model.TmuxSession{Name: "a"}, &model.TmuxSession{Name: "b"})
+	f.tmux.set(&model.MuxSession{Name: "a"}, &model.MuxSession{Name: "b"})
 	require.Equal(t, []string{"a", "b"}, listNames(t, cl, lister.ListOptions{}))
 
-	f.tmux.set(&model.TmuxSession{Name: "a"}, &model.TmuxSession{Name: "c"})
+	f.tmux.set(&model.MuxSession{Name: "a"}, &model.MuxSession{Name: "c"})
 	assert.Equal(t, []string{"a", "c"}, listNames(t, cl, lister.ListOptions{}))
 }
 
@@ -45,7 +45,7 @@ func TestCachingLister_EmptyTmuxListIsNotServedLater(t *testing.T) {
 	cl, _ := f.cached()
 	require.Empty(t, listNames(t, cl, lister.ListOptions{}))
 
-	f.tmux.set(&model.TmuxSession{Name: "a"}, &model.TmuxSession{Name: "b"})
+	f.tmux.set(&model.MuxSession{Name: "a"}, &model.MuxSession{Name: "b"})
 	assert.Equal(t, []string{"a", "b"}, listNames(t, cl, lister.ListOptions{}))
 }
 
@@ -165,7 +165,7 @@ func TestCachingLister_ListWithoutACachedSourceLeavesTheCacheAlone(t *testing.T)
 	require.NoError(t, err)
 	cl, _ := f.cached()
 
-	got := listNames(t, cl, lister.ListOptions{Tmux: true})
+	got := listNames(t, cl, lister.ListOptions{Running: true})
 	cl.Wait()
 
 	assert.Equal(t, []string{"main", "dev"}, got)
@@ -181,7 +181,7 @@ func TestCachingLister_ColdStartWithoutACachedSourceSkipsZoxide(t *testing.T) {
 	f.zoxide.fail(errors.New("zoxide is broken"))
 	cl, _ := f.cached()
 
-	got, err := cl.List(lister.ListOptions{Tmux: true})
+	got, err := cl.List(lister.ListOptions{Running: true})
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{"main", "dev"}, names(got))
@@ -197,7 +197,7 @@ func TestCachingLister_SkipReadWithoutACachedSourceRefreshesInTheBackground(t *t
 	cl, _ := f.cached()
 	cl.SkipRead()
 
-	got, err := listWithin(t, cl, lister.ListOptions{Tmux: true})
+	got, err := listWithin(t, cl, lister.ListOptions{Running: true})
 
 	// The held zoxide call is the refresh: the list returned without it.
 	require.NoError(t, err)
@@ -240,7 +240,7 @@ func TestCachingLister_ListSucceedsWhenTheCacheCannotBeWritten(t *testing.T) {
 	f.cachePath = filepath.Join(blocker, "sessions.v2.gob")
 	cl, _ := f.cached()
 
-	got := listNames(t, cl, lister.ListOptions{Tmux: true, Zoxide: true})
+	got := listNames(t, cl, lister.ListOptions{Running: true, Zoxide: true})
 
 	assert.Equal(t, []string{"main", "dev", "~/code", "~/dev", "~/project"}, got)
 }
@@ -250,8 +250,8 @@ func TestCachingLister_ListSucceedsWhenTheCacheCannotBeWritten(t *testing.T) {
 func TestCachingLister_StoredLiveSourcesNeverReachTheOutput(t *testing.T) {
 	f := newFixture(t, nil)
 	stored := storedZoxide("/home/user/stored")
-	stored.OrderedIndex = append([]string{"tmux:gone", "config:project"}, stored.OrderedIndex...)
-	stored.Directory["tmux:gone"] = model.SeshSession{Src: "tmux", Name: "gone", Path: "/gone"}
+	stored.OrderedIndex = append([]string{"running:gone", "config:project"}, stored.OrderedIndex...)
+	stored.Directory["running:gone"] = model.SeshSession{Src: "running", Name: "gone", Path: "/gone"}
 	stored.Directory["config:project"] = model.SeshSession{Src: "config", Name: "project", Path: "/old/project"}
 	writeCacheFile(t, f.cachePath, stored, time.Now())
 	cl, _ := f.cached()
@@ -282,14 +282,14 @@ func TestCachingLister_FileNamedByEarlierVersionIsNeverRead(t *testing.T) {
 	f := newFixture(t, nil)
 	oldFile := filepath.Join(cacheHome, "sesh", "sessions.gob")
 	stored := storedZoxide("/home/user/stored")
-	stored.OrderedIndex = append([]string{"tmux:gone"}, stored.OrderedIndex...)
-	stored.Directory["tmux:gone"] = model.SeshSession{Src: "tmux", Name: "gone", Path: "/gone"}
+	stored.OrderedIndex = append([]string{"running:gone"}, stored.OrderedIndex...)
+	stored.Directory["running:gone"] = model.SeshSession{Src: "running", Name: "gone", Path: "/gone"}
 	writeCacheFile(t, oldFile, stored, time.Now())
 	before, err := os.ReadFile(oldFile)
 	require.NoError(t, err)
 	cl := lister.NewCachingLister(f.real(), cache.NewFileCache())
 
-	got := listNames(t, cl, lister.ListOptions{Tmux: true, Zoxide: true})
+	got := listNames(t, cl, lister.ListOptions{Running: true, Zoxide: true})
 	cl.Wait()
 
 	assert.Equal(t, []string{"main", "dev", "~/code", "~/dev", "~/project"}, got)
@@ -301,27 +301,27 @@ func TestCachingLister_FileNamedByEarlierVersionIsNeverRead(t *testing.T) {
 
 func TestCachingLister_DelegatesTheOtherListerMethods(t *testing.T) {
 	inner := lister.NewMockSourceLister(t)
-	session := model.SeshSession{Src: "tmux", Name: "test"}
-	inner.On("FindTmuxSession", "test").Return(session, true)
-	inner.On("FindTmuxSessionByBase", "test").Return(session, true)
-	inner.On("GetAttachedTmuxSession").Return(session, true)
-	inner.On("GetLastTmuxSession").Return(session, true)
+	session := model.SeshSession{Src: "running", Name: "test"}
+	inner.On("FindMuxSession", "test").Return(session, true)
+	inner.On("FindMuxSessionByBase", "test").Return(session, true)
+	inner.On("GetAttachedMuxSession").Return(session, true)
+	inner.On("GetLastMuxSession").Return(session, true)
 	inner.On("FindConfigSession", "test").Return(session, true)
 	inner.On("FindConfigWildcard", "/path").Return(model.WildcardConfig{}, false)
 	inner.On("FindZoxideSession", "test").Return(session, true)
 	inner.On("FindTmuxinatorConfig", "test").Return(session, true)
-	inner.On("ListTmuxPanes").Return(model.SeshSessions{}, nil)
+	inner.On("ListPanes").Return(model.SeshSessions{}, nil)
 	inner.On("Format", model.SeshSessions{}, lister.ListOptions{}).Return(model.SeshSessions{}, nil)
 	cl := lister.NewCachingLister(inner, cache.NewFileCacheWithPath(filepath.Join(t.TempDir(), "sessions.v2.gob")))
 
-	s, ok := cl.FindTmuxSession("test")
+	s, ok := cl.FindMuxSession("test")
 	assert.True(t, ok)
 	assert.Equal(t, "test", s.Name)
-	_, ok = cl.FindTmuxSessionByBase("test")
+	_, ok = cl.FindMuxSessionByBase("test")
 	assert.True(t, ok)
-	_, ok = cl.GetAttachedTmuxSession()
+	_, ok = cl.GetAttachedMuxSession()
 	assert.True(t, ok)
-	_, ok = cl.GetLastTmuxSession()
+	_, ok = cl.GetLastMuxSession()
 	assert.True(t, ok)
 	_, ok = cl.FindConfigSession("test")
 	assert.True(t, ok)
@@ -331,7 +331,7 @@ func TestCachingLister_DelegatesTheOtherListerMethods(t *testing.T) {
 	assert.True(t, ok)
 	_, ok = cl.FindTmuxinatorConfig("test")
 	assert.True(t, ok)
-	panes, err := cl.ListTmuxPanes()
+	panes, err := cl.ListPanes()
 	assert.NoError(t, err)
 	assert.Empty(t, panes.OrderedIndex)
 	_, err = cl.Format(model.SeshSessions{}, lister.ListOptions{})

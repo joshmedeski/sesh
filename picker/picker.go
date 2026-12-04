@@ -300,6 +300,11 @@ func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, erro
 	if err != nil {
 		return "", err
 	}
+	muxName := ""
+	if p.mux != nil {
+		muxName = p.mux.Name()
+	}
+	glyphs = glyphs.ForMux(muxName)
 
 	m := New(fetchFunc, Options{
 		ShowIcons:               showIcons,

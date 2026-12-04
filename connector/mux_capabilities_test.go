@@ -53,8 +53,8 @@ func TestConnectToPaneWithoutPaneNavigatorErrors(t *testing.T) {
 		model.Config{}, nil, nil, lister.NewMockLister(t), nil, nil, m, nil, nil, nil,
 	).(*RealConnector)
 
-	_, err := connectToTmuxPane(c, model.Connection{
-		Session: model.SeshSession{Src: "tmux-pane", Name: "editor/nvim"},
+	_, err := connectToPane(c, model.Connection{
+		Session: model.SeshSession{Src: "pane", Name: "editor/nvim"},
 	}, model.ConnectOpts{})
 
 	require.Error(t, err)

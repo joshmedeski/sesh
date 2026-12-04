@@ -1,6 +1,6 @@
 package model
 
-type TmuxWindow struct {
+type MuxWindow struct {
 	Name   string
 	Path   string
 	Index  int

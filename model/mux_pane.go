@@ -1,6 +1,6 @@
 package model
 
-type TmuxPane struct {
+type MuxPane struct {
 	WindowIndex int
 	WindowName  string
 	PaneIndex   int

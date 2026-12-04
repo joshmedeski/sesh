@@ -33,7 +33,7 @@ func windowConnector(t *testing.T) (*RealConnector, *tmux.MockTmux, *lister.Mock
 }
 
 func attachedTo(mLister *lister.MockLister, name string, path string) {
-	mLister.EXPECT().GetAttachedTmuxSession().Return(model.SeshSession{Name: name, Path: path}, true)
+	mLister.EXPECT().GetAttachedMuxSession().Return(model.SeshSession{Name: name, Path: path}, true)
 }
 
 // notADirectory keeps a plain window name from being read as a path.
@@ -47,7 +47,7 @@ func TestConnectWindow(t *testing.T) {
 		c, mTmux, mLister, mDir, mHome := windowConnector(t)
 		attachedTo(mLister, "second-brain", "/home/dev/brain")
 		notADirectory(mHome, mDir, "notes")
-		mTmux.EXPECT().ListWindows("second-brain").Return([]*model.TmuxWindow{
+		mTmux.EXPECT().ListWindows("second-brain").Return([]*model.MuxWindow{
 			{Name: "shell", Index: 1},
 			{Name: "notes", Index: 4},
 		}, nil)
@@ -65,8 +65,8 @@ func TestConnectWindow(t *testing.T) {
 		c, mTmux, mLister, mDir, mHome := windowConnector(t)
 		attachedTo(mLister, "second-brain", "/home/dev/brain")
 		notADirectory(mHome, mDir, "notes")
-		mTmux.EXPECT().ListWindows("second-brain").Return([]*model.TmuxWindow{{Name: "shell", Index: 1}}, nil)
-		mTmux.EXPECT().NewWindowInSession(model.TmuxWindowOpts{
+		mTmux.EXPECT().ListWindows("second-brain").Return([]*model.MuxWindow{{Name: "shell", Index: 1}}, nil)
+		mTmux.EXPECT().NewWindowInSession(model.MuxWindowOpts{
 			Name:          "notes",
 			StartDir:      "/home/dev/brain",
 			TargetSession: "second-brain",
@@ -83,7 +83,7 @@ func TestConnectWindow(t *testing.T) {
 	t.Run("always creates when no name is given", func(t *testing.T) {
 		c, mTmux, mLister, _, _ := windowConnector(t)
 		attachedTo(mLister, "second-brain", "/home/dev/brain")
-		mTmux.EXPECT().NewWindowInSession(model.TmuxWindowOpts{
+		mTmux.EXPECT().NewWindowInSession(model.MuxWindowOpts{
 			StartDir:      "/home/dev/brain",
 			TargetSession: "second-brain",
 		}).Return("second-brain:2", nil)
@@ -99,7 +99,7 @@ func TestConnectWindow(t *testing.T) {
 		c, mTmux, mLister, mDir, mHome := windowConnector(t)
 		attachedTo(mLister, "second-brain", "/home/dev/brain")
 		notADirectory(mHome, mDir, "claude")
-		mTmux.EXPECT().NewWindowInSession(model.TmuxWindowOpts{
+		mTmux.EXPECT().NewWindowInSession(model.MuxWindowOpts{
 			Name:          "claude",
 			StartDir:      "/home/dev/brain",
 			TargetSession: "second-brain",
@@ -119,7 +119,7 @@ func TestConnectWindow(t *testing.T) {
 		c, mTmux, mLister, mDir, mHome := windowConnector(t)
 		attachedTo(mLister, "second-brain", "/home/dev/brain")
 		notADirectory(mHome, mDir, "claude")
-		mTmux.EXPECT().ListWindows("second-brain").Return([]*model.TmuxWindow{
+		mTmux.EXPECT().ListWindows("second-brain").Return([]*model.MuxWindow{
 			{Name: "claude", Index: 2},
 			{Name: "claude", Index: 5},
 		}, nil)
@@ -138,7 +138,7 @@ func TestConnectWindow(t *testing.T) {
 		attachedTo(mLister, "second-brain", "/home/dev/brain")
 		notADirectory(mHome, mDir, "notes")
 		mTmux.EXPECT().ListWindows("second-brain").Return(nil, nil)
-		mTmux.EXPECT().NewWindowInSession(model.TmuxWindowOpts{
+		mTmux.EXPECT().NewWindowInSession(model.MuxWindowOpts{
 			Name:          "notes",
 			StartDir:      "/home/dev/brain",
 			TargetSession: "second-brain",
@@ -157,7 +157,7 @@ func TestConnectWindow(t *testing.T) {
 		mHome.EXPECT().ExpandPath("~/c/sesh").Return("/home/dev/c/sesh", nil)
 		mDir.EXPECT().Dir("/home/dev/c/sesh").Return(true, "/home/dev/c/sesh")
 		mTmux.EXPECT().ListWindows("second-brain").Return(nil, nil)
-		mTmux.EXPECT().NewWindowInSession(model.TmuxWindowOpts{
+		mTmux.EXPECT().NewWindowInSession(model.MuxWindowOpts{
 			Name:          "sesh",
 			StartDir:      "/home/dev/c/sesh",
 			TargetSession: "second-brain",
@@ -175,7 +175,7 @@ func TestConnectWindow(t *testing.T) {
 		attachedTo(mLister, "second-brain", "/home/dev/brain")
 		mHome.EXPECT().ExpandPath("~/c/sesh").Return("/home/dev/c/sesh", nil)
 		mDir.EXPECT().Dir("/home/dev/c/sesh").Return(true, "/home/dev/c/sesh")
-		mTmux.EXPECT().ListWindows("second-brain").Return([]*model.TmuxWindow{{Name: "sesh", Index: 3}}, nil)
+		mTmux.EXPECT().ListWindows("second-brain").Return([]*model.MuxWindow{{Name: "sesh", Index: 3}}, nil)
 		mTmux.EXPECT().SelectWindow("second-brain:3").Return("", nil)
 		mTmux.EXPECT().SwitchOrAttach("second-brain", model.ConnectOpts{}).Return("", nil)
 
@@ -187,16 +187,16 @@ func TestConnectWindow(t *testing.T) {
 
 	t.Run("switches the client explicitly when triggered from outside tmux", func(t *testing.T) {
 		c, mTmux, mLister, _, _ := windowConnector(t)
-		mLister.EXPECT().FindTmuxSession("second-brain").Return(model.SeshSession{
-			Src: "tmux", Name: "second-brain", Path: "/home/dev/brain",
+		mLister.EXPECT().FindMuxSession("second-brain").Return(model.SeshSession{
+			Src: "running", Name: "second-brain", Path: "/home/dev/brain",
 		}, true)
 		mTmux.EXPECT().IsAttached().Return(false)
-		mTmux.EXPECT().NewWindowInSession(model.TmuxWindowOpts{
+		mTmux.EXPECT().NewWindowInSession(model.MuxWindowOpts{
 			StartDir:      "/home/dev/brain",
 			TargetSession: "second-brain",
 			Command:       "claude",
 		}).Return("second-brain:2", nil)
-		mTmux.EXPECT().ListClients().Return([]model.TmuxClient{
+		mTmux.EXPECT().ListClients().Return([]model.MuxClient{
 			{Name: "/dev/ttys002", TTY: "/dev/ttys002", SessionID: "$2"},
 		}, nil)
 		mTmux.EXPECT().ResolveClient().Return("/dev/ttys002")
@@ -219,7 +219,7 @@ func TestConnectWindow(t *testing.T) {
 
 	t.Run("errors when no session is given and tmux isn't attached", func(t *testing.T) {
 		c, mTmux, mLister, _, _ := windowConnector(t)
-		mLister.EXPECT().GetAttachedTmuxSession().Return(model.SeshSession{}, false)
+		mLister.EXPECT().GetAttachedMuxSession().Return(model.SeshSession{}, false)
 		mTmux.EXPECT().Name().Return("rex")
 
 		_, err := c.ConnectWindow(model.WindowConnectOpts{Name: "notes"})
@@ -236,7 +236,7 @@ func TestEnsureSessionShowsStartupErrorsWithoutFailing(t *testing.T) {
 	session := model.SeshSession{Src: "config", Name: "myapp", Path: "/repo/myapp"}
 
 	mTmux.EXPECT().IsAttached().Return(false)
-	mLister.EXPECT().FindTmuxSession("myapp").Return(model.SeshSession{}, false)
+	mLister.EXPECT().FindMuxSession("myapp").Return(model.SeshSession{}, false)
 	mLister.EXPECT().FindTmuxinatorConfig("myapp").Return(model.SeshSession{}, false)
 	mLister.EXPECT().FindConfigSession("myapp").Return(session, true)
 	mZoxide.EXPECT().Add("/repo/myapp").Return(nil)

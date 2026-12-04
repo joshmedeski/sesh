@@ -23,7 +23,7 @@ func TestExecTargetsSessionForWindowScriptsAndStartupCommand(t *testing.T) {
 	const sessionName = "myapp"
 	const sessionPath = "/repo/myapp"
 	mHome.EXPECT().ExpandPath(sessionPath).Return(sessionPath, nil)
-	mTmux.EXPECT().NewWindowInSession(model.TmuxWindowOpts{
+	mTmux.EXPECT().NewWindowInSession(model.MuxWindowOpts{
 		Name:          "myapp-logs",
 		StartDir:      sessionPath,
 		TargetSession: sessionName,
@@ -61,11 +61,11 @@ func TestExecCreatesConfiguredPanesWithWindowLayout(t *testing.T) {
 	const sessionName = "myapp"
 	const sessionPath = "/repo/myapp"
 	mHome.EXPECT().ExpandPath(sessionPath).Return(sessionPath, nil)
-	mTmux.EXPECT().NewWindowInSession(model.TmuxWindowOpts{
+	mTmux.EXPECT().NewWindowInSession(model.MuxWindowOpts{
 		Name: "dev", StartDir: sessionPath, TargetSession: sessionName,
 	}).Return("myapp:1", nil)
 	mTmux.EXPECT().SendKeys("myapp:1", "nvim").Return("", nil)
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{
 		TargetWindow: "myapp:1", StartDir: sessionPath,
 	}).Return("%1", nil).Once()
 	mTmux.EXPECT().SendKeys("%1", "lazydocker").Return("", nil).Once()
@@ -95,7 +95,7 @@ func TestCreatePanesStopsAtUndefinedPane(t *testing.T) {
 		lister.ConfigKey("logs"):   {Name: "logs", Focus: true},
 		lister.ConfigKey("server"): {Name: "server"},
 	}
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
 
 	s := &RealStartup{mux: mTmux}
 	err := s.createPanes("myapp:dev", "", windowPanes, panes)
@@ -110,7 +110,7 @@ func TestCreatePanesStopsWhenSplitFails(t *testing.T) {
 		lister.ConfigKey("logs"):   {Name: "logs"},
 		lister.ConfigKey("server"): {Name: "server"},
 	}
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("", errors.New("split failed")).Once()
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{TargetWindow: "myapp:dev"}).Return("", errors.New("split failed")).Once()
 
 	s := &RealStartup{mux: mTmux}
 	err := s.createPanes("myapp:dev", "", windowPanes, panes)
@@ -121,7 +121,7 @@ func TestCreatePanesReportsFocusFailure(t *testing.T) {
 	mTmux := tmux.NewMockTmux(t)
 	windowPanes := model.WindowPanes{Panes: []string{"logs"}}
 	panes := model.SeshPaneMap{lister.ConfigKey("logs"): {Name: "logs", Focus: true, Zoom: true}}
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
 	mTmux.EXPECT().SelectPaneByID("%1").Return("", errors.New("no pane")).Once()
 
 	s := &RealStartup{mux: mTmux}
@@ -134,7 +134,7 @@ func TestCreatePanesReportsZoomFailure(t *testing.T) {
 	mTmux := tmux.NewMockTmux(t)
 	windowPanes := model.WindowPanes{Panes: []string{"logs"}}
 	panes := model.SeshPaneMap{lister.ConfigKey("logs"): {Name: "logs", Zoom: true}}
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
 	mTmux.EXPECT().ZoomPane("%1").Return("", errors.New("cannot zoom")).Once()
 
 	s := &RealStartup{mux: mTmux}
@@ -164,7 +164,7 @@ func TestExecPrefixesPaneErrorsWithWindow(t *testing.T) {
 	mTmux := tmux.NewMockTmux(t)
 	mHome := home.NewMockHome(t)
 	mHome.EXPECT().ExpandPath("/repo/myapp").Return("/repo/myapp", nil)
-	mTmux.EXPECT().NewWindowInSession(model.TmuxWindowOpts{
+	mTmux.EXPECT().NewWindowInSession(model.MuxWindowOpts{
 		Name: "dev", StartDir: "/repo/myapp", TargetSession: "myapp",
 	}).Return("myapp:1", nil)
 	mTmux.EXPECT().SendKeys("myapp:1", "").Return("", nil)
@@ -215,7 +215,7 @@ func TestCreatePanesSelectsFirstFocusedPane(t *testing.T) {
 			prevID = fmt.Sprintf("%%%d", i)
 		}
 		paneID := fmt.Sprintf("%%%d", i+1)
-		mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{
+		mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{
 			TargetWindow: target,
 			TargetPane:   prevID,
 			StartDir:     "/repo/myapp",
@@ -242,10 +242,10 @@ func TestCreatePanesAppliesCustomLayoutAfterAllPanes(t *testing.T) {
 		lister.ConfigKey("server"): {Name: "server"},
 	}
 	var calls []string
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: target}).
-		Run(func(model.TmuxPaneOpts) { calls = append(calls, "split") }).Return("%1", nil).Once()
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: target, TargetPane: "%1"}).
-		Run(func(model.TmuxPaneOpts) { calls = append(calls, "split") }).Return("%2", nil).Once()
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{TargetWindow: target}).
+		Run(func(model.MuxPaneOpts) { calls = append(calls, "split") }).Return("%1", nil).Once()
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{TargetWindow: target, TargetPane: "%1"}).
+		Run(func(model.MuxPaneOpts) { calls = append(calls, "split") }).Return("%2", nil).Once()
 	mTmux.EXPECT().SelectLayout(target, layout).
 		Run(func(string, string) { calls = append(calls, "layout") }).Return("", nil).Once()
 
@@ -259,7 +259,7 @@ func TestCreatePanesReportsLayoutFailure(t *testing.T) {
 	mTmux := tmux.NewMockTmux(t)
 	windowPanes := model.WindowPanes{Panes: []string{"logs"}, Layout: "bogus", Zoom: true}
 	panes := model.SeshPaneMap{lister.ConfigKey("logs"): {Name: "logs", Focus: true}}
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
 	mTmux.EXPECT().SelectLayout("myapp:dev", "bogus").Return("", errors.New("invalid layout")).Once()
 
 	s := &RealStartup{mux: mTmux}
@@ -276,7 +276,7 @@ func TestCreatePanesReportsPaneCommandFailure(t *testing.T) {
 		lister.ConfigKey("logs"):   {Name: "logs", StartupCommand: "tail -f log"},
 		lister.ConfigKey("server"): {Name: "server"},
 	}
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
 	mTmux.EXPECT().SendKeys("%1", "tail -f log").Return("", errors.New("no pane")).Once()
 
 	s := &RealStartup{mux: mTmux}
@@ -288,7 +288,7 @@ func TestCreatePanesWithoutFocusKeepsMainPane(t *testing.T) {
 	mTmux := tmux.NewMockTmux(t)
 	windowPanes := model.WindowPanes{Panes: []string{"logs"}}
 	panes := model.SeshPaneMap{lister.ConfigKey("logs"): {Name: "logs"}}
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
 
 	s := &RealStartup{mux: mTmux}
 	err := s.createPanes("myapp:dev", "", windowPanes, panes)
@@ -300,7 +300,7 @@ func TestCreatePanesZoomsFocusedPane(t *testing.T) {
 	mTmux := tmux.NewMockTmux(t)
 	windowPanes := model.WindowPanes{Panes: []string{"logs"}, Zoom: true}
 	panes := model.SeshPaneMap{lister.ConfigKey("logs"): {Name: "logs", Focus: true}}
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
 	mTmux.EXPECT().SelectPaneByID("%1").Return("", nil).Once()
 	mTmux.EXPECT().ZoomPane("%1").Return("", nil).Once()
 
@@ -316,8 +316,8 @@ func TestCreatePanesZoomedPaneWinsOverFocus(t *testing.T) {
 		lister.ConfigKey("logs"):   {Name: "logs", Focus: true},
 		lister.ConfigKey("server"): {Name: "server", Zoom: true},
 	}
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev", TargetPane: "%1"}).Return("%2", nil).Once()
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{TargetWindow: "myapp:dev", TargetPane: "%1"}).Return("%2", nil).Once()
 	mTmux.EXPECT().SelectPaneByID("%1").Return("", nil).Once()
 	mTmux.EXPECT().ZoomPane("%2").Return("", nil).Once()
 
@@ -330,7 +330,7 @@ func TestCreatePanesZoomsMainPaneWithoutFocus(t *testing.T) {
 	mTmux := tmux.NewMockTmux(t)
 	windowPanes := model.WindowPanes{Panes: []string{"logs"}, Zoom: true}
 	panes := model.SeshPaneMap{lister.ConfigKey("logs"): {Name: "logs"}}
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{TargetWindow: "myapp:dev"}).Return("%1", nil).Once()
 	mTmux.EXPECT().ZoomPane("myapp:dev").Return("", nil).Once()
 
 	s := &RealStartup{mux: mTmux}
@@ -352,9 +352,9 @@ func TestExecCreatesFirstWindowPanesAfterStartupCommand(t *testing.T) {
 	mTmux.EXPECT().SendKeys("myapp:", "nvim").
 		Run(func(string, string) { calls = append(calls, "startup command") }).Return("", nil)
 	mHome.EXPECT().ExpandPath(sessionPath).Return(sessionPath, nil)
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{
 		TargetWindow: "myapp:^", StartDir: sessionPath,
-	}).Run(func(model.TmuxPaneOpts) { calls = append(calls, "pane") }).Return("%1", nil)
+	}).Run(func(model.MuxPaneOpts) { calls = append(calls, "pane") }).Return("%1", nil)
 	mTmux.EXPECT().SendKeys("%1", "lazydocker").Return("", nil)
 	mTmux.EXPECT().SelectLayout("myapp:^", "tiled").Return("", nil)
 
@@ -408,7 +408,7 @@ func TestExecFirstWindowPanePrecedence(t *testing.T) {
 			mLister.EXPECT().FindConfigWildcard(sessionPath).Return(tt.wildcard, tt.wildOK).Maybe()
 			mTmux.EXPECT().NextWindowInSession("myapp").Return("", nil)
 			mHome.EXPECT().ExpandPath(sessionPath).Return(sessionPath, nil)
-			mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{
+			mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{
 				TargetWindow: "myapp:^", StartDir: sessionPath,
 			}).Return("%1", nil).Once()
 			mTmux.EXPECT().SelectLayout("myapp:^", tt.layout).Return("", nil).Once()
@@ -527,7 +527,7 @@ func TestExecDisableStartupCommandKeepsOwnPanes(t *testing.T) {
 	mLister.EXPECT().FindConfigWildcard("/repo/myapp").Return(model.WildcardConfig{}, false)
 	mTmux.EXPECT().NextWindowInSession("myapp").Return("", nil)
 	mHome.EXPECT().ExpandPath("/repo/myapp").Return("/repo/myapp", nil)
-	mTmux.EXPECT().NewPaneInWindow(model.TmuxPaneOpts{TargetWindow: "myapp:^", StartDir: "/repo/myapp"}).Return("%1", nil).Once()
+	mTmux.EXPECT().NewPaneInWindow(model.MuxPaneOpts{TargetWindow: "myapp:^", StartDir: "/repo/myapp"}).Return("%1", nil).Once()
 
 	s := &RealStartup{
 		lister: mLister, mux: mTmux, home: mHome,

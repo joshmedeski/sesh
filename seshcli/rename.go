@@ -55,9 +55,9 @@ func runEnrich(deps *Deps, args []string) error {
 // arg, or the attached session when no arg is given.
 func renameTarget(deps *Deps, args []string) (model.SeshSession, bool) {
 	if len(args) > 0 && args[0] != "" {
-		return deps.Lister.FindTmuxSession(args[0])
+		return deps.Lister.FindMuxSession(args[0])
 	}
-	return deps.Lister.GetAttachedTmuxSession()
+	return deps.Lister.GetAttachedMuxSession()
 }
 
 // enrichedName recomputes the base name from path (the deterministic source of

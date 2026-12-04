@@ -37,13 +37,13 @@ func escapeFormatKeepStyles(s string) string {
 
 type Tmux interface {
 	Name() string
-	ListSessions() ([]*model.TmuxSession, error)
-	ListWindows(targetSession string) ([]*model.TmuxWindow, error)
+	ListSessions() ([]*model.MuxSession, error)
+	ListWindows(targetSession string) ([]*model.MuxWindow, error)
 	ListAllWindowNames(format string) (map[string][]string, error)
-	ListAllWindows() (map[string][]model.TmuxWindow, error)
+	ListAllWindows() (map[string][]model.MuxWindow, error)
 	NewSession(sessionName string, startDir string) (string, error)
-	NewWindowInSession(opts model.TmuxWindowOpts) (string, error)
-	NewPaneInWindow(opts model.TmuxPaneOpts) (string, error)
+	NewWindowInSession(opts model.MuxWindowOpts) (string, error)
+	NewPaneInWindow(opts model.MuxPaneOpts) (string, error)
 	IsAttached() bool
 	AttachSession(targetSession string, message string) (string, error)
 	SendKeys(name string, command string) (string, error)
@@ -55,12 +55,12 @@ type Tmux interface {
 	SelectWindow(targetWindow string) (string, error)
 	SelectLayout(targetWindow string, layout string) (string, error)
 	SwitchOrAttach(name string, opts model.ConnectOpts) (string, error)
-	ListTmuxPanes() ([]*model.TmuxPane, error)
+	ListPanes() ([]*model.MuxPane, error)
 	SelectPane(windowIndex int, paneIndex int) (string, error)
 	SelectPaneByID(paneID string) (string, error)
 	ZoomPane(target string) (string, error)
 	GetCurrentSession() (string, error)
-	ListClients() ([]model.TmuxClient, error)
+	ListClients() ([]model.MuxClient, error)
 	ResolveClient() string
 	FocusedSessionPath() (string, error)
 	SwitchClientTarget(client string, targetSession string) (string, error)
