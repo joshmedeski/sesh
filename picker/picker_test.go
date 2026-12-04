@@ -2326,3 +2326,44 @@ func TestMarkdownFormatterRendersAndWraps(t *testing.T) {
 		assert.LessOrEqual(t, lipgloss.Width(line), 30)
 	}
 }
+
+func newNumberedTestModel() Model {
+	sessions := testSessions()
+	m := New(testFetchFunc(sessions), testOptionsWith(func(o *Options) {
+		o.MultiSelect = true
+		o.Numbered = true
+	}))
+	result, _ := m.Update(sessionsLoadedMsg{sessions: sessions})
+	return result.(Model)
+}
+
+func TestNumberJump_OpensTheRowAfterTheDelay(t *testing.T) {
+	m, cmd := typeFilter(newNumberedTestModel(), "2")
+	require.NotNil(t, cmd)
+
+	result, _ := m.Update(numberJumpMsg{seq: m.aliasSeq, number: "2"})
+	assert.Equal(t, []string{"dotfiles"}, result.(Model).ChosenAll())
+}
+
+func TestNumberJump_TypingOnCancelsTheJump(t *testing.T) {
+	m, _ := typeFilter(newNumberedTestModel(), "2")
+	stale := numberJumpMsg{seq: m.aliasSeq, number: "2"}
+	m, _ = typeFilter(m, "3")
+
+	result, _ := m.Update(stale)
+	assert.Nil(t, result.(Model).ChosenAll())
+	assert.Equal(t, "23", result.(Model).filterInput.Value())
+}
+
+func TestNumberJump_PastTheEndFilters(t *testing.T) {
+	m, _ := typeFilter(newNumberedTestModel(), "9")
+	_, ok := m.jumpNumber("9")
+	assert.False(t, ok)
+	assert.Equal(t, "9", m.filterInput.Value())
+}
+
+func TestNumberJump_DisablesIndexMode(t *testing.T) {
+	m, _ := typeFilter(newNumberedTestModel(), "#")
+	_, ok := m.indexFilterQuery(m.filterInput.Value())
+	assert.False(t, ok)
+}

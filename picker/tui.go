@@ -101,6 +101,11 @@ type aliasAutoConnectMsg struct {
 	alias string
 }
 
+type numberJumpMsg struct {
+	seq    int
+	number string
+}
+
 // Alias is a picker shortcut for a single session, derived from an
 // [[session]] config block.
 type Alias struct {
@@ -595,6 +600,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.chosen = alias.Target
 		return m, tea.Quit
 
+	case numberJumpMsg:
+		if msg.seq != m.aliasSeq || m.filterInput.Value() != msg.number {
+			return m, nil
+		}
+		name := m.allItems[msg.number[0]-'1'].name
+		m.chosen = name
+		m.chosenAll = []string{name}
+		return m, tea.Quit
+
 	case previewFetchMsg:
 		// The tick can't be cancelled, so a stale one still arrives.
 		if msg.seq != m.previewSeq {
@@ -787,16 +801,26 @@ func (m *Model) scheduleAliasAutoConnect() tea.Cmd {
 	if m.disableAliasAutoConnect {
 		return nil
 	}
-	alias, ok := m.exactAlias(m.filterInput.Value())
-	if !ok {
+	var msg tea.Msg
+	if number, ok := m.jumpNumber(m.filterInput.Value()); ok {
+		msg = numberJumpMsg{seq: m.aliasSeq, number: number}
+	} else if alias, ok := m.exactAlias(m.filterInput.Value()); ok {
+		msg = aliasAutoConnectMsg{seq: m.aliasSeq, alias: alias.Alias}
+	} else {
 		return nil
 	}
 
-	msg := aliasAutoConnectMsg{seq: m.aliasSeq, alias: alias.Alias}
 	if m.aliasAutoConnectDelay <= 0 {
 		return func() tea.Msg { return msg }
 	}
 	return tea.Tick(m.aliasAutoConnectDelay, func(time.Time) tea.Msg { return msg })
+}
+
+func (m *Model) jumpNumber(raw string) (string, bool) {
+	if !m.numbered || m.loading || len(raw) != 1 || raw[0] < '1' || raw[0] > '9' {
+		return "", false
+	}
+	return raw, int(raw[0]-'0') <= len(m.allItems)
 }
 
 // aliasMatch resolves an exactly-typed alias to the session it points at. It
@@ -902,6 +926,9 @@ func (m *Model) filterAliases(query string) []filteredItem {
 // first, so configuring it as `#` keeps alias mode and leaves index mode
 // unreachable rather than making the two fight over the same keystroke.
 func (m *Model) indexFilterQuery(raw string) (string, bool) {
+	if m.numbered {
+		return "", false
+	}
 	if _, ok := m.aliasFilterQuery(raw); ok {
 		return "", false
 	}

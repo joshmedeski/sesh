@@ -418,17 +418,18 @@ func (p *RealPicker) PickURLs(urls []string, preview PreviewFunc) ([]string, err
 
 	prompt := cmp.Or(p.config.TUI.Prompt, defaultPrompt)
 	m := New(fetch, Options{
-		Prompt:          prompt,
-		Placeholder:     defaultURLPlaceholder,
-		Pointer:         cmp.Or(p.config.TUI.Pointer, model.DefaultPointer),
-		Preview:         preview != nil,
-		PreviewWidth:    previewWidth(p.config.TUI.PreviewWidth),
-		PreviewMinWidth: previewMinWidth(p.config.TUI.PreviewMinWidth),
-		PreviewBorder:   p.config.TUI.PreviewBorder,
-		PreviewFunc:     preview,
-		PreviewFormat:   markdownFormatter(markdownStyle()),
-		MultiSelect:     true,
-		Numbered:        true,
+		Prompt:                prompt,
+		Placeholder:           defaultURLPlaceholder,
+		Pointer:               cmp.Or(p.config.TUI.Pointer, model.DefaultPointer),
+		Preview:               preview != nil,
+		PreviewWidth:          previewWidth(p.config.TUI.PreviewWidth),
+		PreviewMinWidth:       previewMinWidth(p.config.TUI.PreviewMinWidth),
+		PreviewBorder:         p.config.TUI.PreviewBorder,
+		PreviewFunc:           preview,
+		PreviewFormat:         markdownFormatter(markdownStyle()),
+		MultiSelect:           true,
+		Numbered:              true,
+		AliasAutoConnectDelay: aliasAutoConnectDelay(p.config.TUI.AliasAutoConnectDelay),
 	})
 	result, err := tea.NewProgram(m).Run()
 	if err != nil {
