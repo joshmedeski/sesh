@@ -58,4 +58,18 @@ func TestFindMuxSessionByBase(t *testing.T) {
 		_, ok := l.FindMuxSessionByBase("gamma")
 		assert.False(t, ok)
 	})
+
+	t.Run("dotted base falls back to a legacy underscored session", func(t *testing.T) {
+		l := newListerWith("_dotfiles/nvim")
+		got, ok := l.FindMuxSessionByBase(".dotfiles/nvim")
+		assert.True(t, ok)
+		assert.Equal(t, "_dotfiles/nvim", got.Name)
+	})
+
+	t.Run("dotted base prefers the dotted session over the legacy one", func(t *testing.T) {
+		l := newListerWith("_dotfiles/nvim", ".dotfiles/nvim")
+		got, ok := l.FindMuxSessionByBase(".dotfiles/nvim")
+		assert.True(t, ok)
+		assert.Equal(t, ".dotfiles/nvim", got.Name)
+	})
 }

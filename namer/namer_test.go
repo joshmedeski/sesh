@@ -19,7 +19,7 @@ func TestFromPath(t *testing.T) {
 		mockJj := new(jj.MockJj)
 		mockHome := new(home.MockHome)
 		config := model.Config{DirLength: 1}
-		n := NewNamer(mockPathwrap, mockGit, mockJj, mockHome, config)
+		n := NewNamer(mockPathwrap, mockGit, mockJj, mockHome, config, nil)
 
 		t.Run("name for git repo", func(t *testing.T) {
 			path := "/Users/josh/config/dotfiles/.config/neovim"
@@ -54,7 +54,7 @@ branch refs/heads/main
 			mockJj := new(jj.MockJj)
 			mockHome := new(home.MockHome)
 			config := model.Config{DirLength: 1}
-			n := NewNamer(mockPathwrap, mockGit, mockJj, mockHome, config)
+			n := NewNamer(mockPathwrap, mockGit, mockJj, mockHome, config, nil)
 			resolved := "/Users/josh/dotfiles/.config/neovim"
 			list := `worktree /Users/josh/dotfiles
 HEAD abc123
@@ -74,7 +74,7 @@ branch refs/heads/main
 			mockJj := new(jj.MockJj)
 			mockHome := new(home.MockHome)
 			config := model.Config{DirLength: 1}
-			n := NewNamer(mockPathwrap, mockGit, mockJj, mockHome, config)
+			n := NewNamer(mockPathwrap, mockGit, mockJj, mockHome, config, nil)
 			resolved := "/Users/josh/projects/sesh/main"
 			list := `worktree /Users/josh/projects/sesh/.bare
 bare
@@ -91,13 +91,33 @@ branch refs/heads/main
 			assert.Equal(t, "sesh/main", name)
 		})
 
+		t.Run("keeps dots when the multiplexer allows them", func(t *testing.T) {
+			mockPathwrap := new(pathwrap.MockPath)
+			mockGit := new(git.MockGit)
+			mockJj := new(jj.MockJj)
+			mockHome := new(home.MockHome)
+			config := model.Config{DirLength: 1}
+			n := NewNamer(mockPathwrap, mockGit, mockJj, mockHome, config, func() bool { return true })
+			path := "/Users/josh/.dotfiles/.config/neovim"
+			list := `worktree /Users/josh/.dotfiles
+HEAD abc123
+branch refs/heads/main
+`
+			mockPathwrap.On("EvalSymlinks", path).Return(path, nil)
+			mockPathwrap.On("ToSlash", path).Return(path)
+			mockGit.On("WorktreeList", path).Return(true, list, nil)
+			mockPathwrap.On("Base", "/Users/josh/.dotfiles").Return(".dotfiles")
+			name, _ := n.Name(path)
+			assert.Equal(t, ".dotfiles/.config/neovim", name)
+		})
+
 		t.Run("returns base on non-git dir", func(t *testing.T) {
 			mockPathwrap := new(pathwrap.MockPath)
 			mockGit := new(git.MockGit)
 			mockJj := new(jj.MockJj)
 			mockHome := new(home.MockHome)
 			config := model.Config{DirLength: 1}
-			n := NewNamer(mockPathwrap, mockGit, mockJj, mockHome, config)
+			n := NewNamer(mockPathwrap, mockGit, mockJj, mockHome, config, nil)
 			resolved := "/Users/josh/.config/neovim"
 			mockPathwrap.On("EvalSymlinks", "/Users/josh/c/neovim").Return(resolved, nil)
 			mockPathwrap.On("ToSlash", resolved).Return(resolved)

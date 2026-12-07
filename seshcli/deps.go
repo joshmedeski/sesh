@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 
 	"github.com/joshmedeski/sesh/v2/clipboard"
 	"github.com/spf13/cobra"
@@ -210,7 +211,13 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 	}
 
 	s := startup.NewStartup(config, usedLister, t, b.Home, b.Replacer)
-	n := namer.NewNamer(b.Path, b.Git, b.Jj, b.Home, config)
+	keepDots := func() bool { return true }
+	if isTmux {
+		keepDots = sync.OnceValue(func() bool {
+			return tmux.KeepsDottedNames(b.Exec, b.Os, b.Shell, config.TmuxCommand)
+		})
+	}
+	n := namer.NewNamer(b.Path, b.Git, b.Jj, b.Home, config, keepDots)
 	c := connector.NewConnector(config, b.Dir, b.Home, usedLister, n, s, t, b.Zoxide, ti, b.Focuser)
 	p := previewer.NewPreviewer(usedLister, t, ic, b.Dir, b.Home, l, config, b.Shell)
 	cl := cloner.NewCloner(c, b.Git, b.Jj)
