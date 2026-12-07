@@ -201,6 +201,7 @@ func TestConnectWindow(t *testing.T) {
 		}, nil)
 		mTmux.EXPECT().ResolveClient().Return("/dev/ttys002")
 		mTmux.EXPECT().SwitchClientTarget("/dev/ttys002", "second-brain").Return("", nil)
+		mTmux.EXPECT().Name().Return("tmux")
 
 		mZoxide := zoxide.NewMockZoxide(t)
 		mZoxide.EXPECT().Add("/home/dev/brain").Return(nil)

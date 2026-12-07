@@ -323,6 +323,9 @@ func (r *Rex) selectSession(client string, name string) (string, error) {
 			return "", err
 		}
 	}
+	if client == "" {
+		client = r.localAppID()
+	}
 	args := []string{"do", "session.select", "session_id=" + id}
 	if client != "" {
 		args = append([]string{"-C", client}, args...)
@@ -333,6 +336,7 @@ func (r *Rex) selectSession(client string, name string) (string, error) {
 type app struct {
 	id    string
 	label string
+	local bool
 }
 
 func (r *Rex) apps(session string) ([]app, error) {
@@ -351,6 +355,9 @@ func (r *Rex) apps(session string) ([]app, error) {
 				Kind  string `json:"kind"`
 				Label string `json:"label"`
 			} `json:"info"`
+			Principal struct {
+				Transport string `json:"transport"`
+			} `json:"principal"`
 		} `json:"clients"`
 	}
 	if err := json.Unmarshal([]byte(out), &res); err != nil {
@@ -359,7 +366,7 @@ func (r *Rex) apps(session string) ([]app, error) {
 	var apps []app
 	for _, c := range res.Clients {
 		if c.Info != nil && c.Info.Kind == "app" && c.Info.Label != "" {
-			apps = append(apps, app{id: c.ID, label: c.Info.Label})
+			apps = append(apps, app{id: c.ID, label: c.Info.Label, local: c.Principal.Transport == "unix"})
 		}
 	}
 	return apps, nil
@@ -386,6 +393,19 @@ func (r *Rex) attachedAppLabel() (string, error) {
 		return "", errors.New("rex: no Rex app found to show the remote session in")
 	}
 	return apps[0].label, nil
+}
+
+func (r *Rex) localAppID() string {
+	apps, err := r.apps("")
+	if err != nil || len(apps) < 2 {
+		return ""
+	}
+	for _, a := range apps {
+		if a.local {
+			return a.id
+		}
+	}
+	return ""
 }
 
 func (r *Rex) SwitchClient(targetSession string) (string, error) {

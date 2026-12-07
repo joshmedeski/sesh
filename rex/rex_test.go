@@ -42,6 +42,8 @@ func TestListSessionsSortsByShownAndMarksCurrent(t *testing.T) {
 func TestSwitchOrAttachSelectsSessionByID(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "session", "ls", "--json", "--short=false").Return(lsJSON, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "client", "ls", "--json").
+		Return(`{"clients":[{"client_id":"client:x","info":{"kind":"app","label":"MacBook"}}]}`, nil)
 	sh.EXPECT().CmdCapture("rex", "do", "session.select", "session_id=session:a").Return("", nil)
 	os := oswrap.NewMockOs(t)
 	os.EXPECT().Getenv("SESH_REX_CLIENT").Return("")
@@ -50,6 +52,23 @@ func TestSwitchOrAttachSelectsSessionByID(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "switching to rex session: old", msg)
+}
+
+func TestSwitchWithSeveralAppsSelectsThroughLocalApp(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "session", "ls", "--json", "--short=false").Return(lsJSON, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "client", "ls", "--json").
+		Return(`{"clients":[
+			{"client_id":"client:mini","info":{"kind":"app","label":"Mac mini"},"principal":{"transport":"tailscale"}},
+			{"client_id":"client:mbp","info":{"kind":"app","label":"MacBook"},"principal":{"transport":"unix"}}
+		]}`, nil)
+	sh.EXPECT().CmdCapture("rex", "-C", "client:mbp", "do", "session.select", "session_id=session:a").Return("", nil)
+	os := oswrap.NewMockOs(t)
+	os.EXPECT().Getenv("SESH_REX_CLIENT").Return("")
+
+	_, err := New(os, sh, false).SwitchClient("old")
+
+	require.NoError(t, err)
 }
 
 func TestSwitchClientTargetPassesClient(t *testing.T) {
