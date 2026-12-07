@@ -3,6 +3,7 @@ package herdr
 import (
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/joshmedeski/sesh/v2/model"
@@ -55,6 +56,25 @@ func TestListSessions(t *testing.T) {
 	// Not focused, so the path comes from a pane on the active tab, which has
 	// no foreground process and falls back to the pane's cwd.
 	assert.Equal(t, &model.MuxSession{ID: "wK", Name: "sesh", Path: "/Users/dev/c/sesh", Attached: 0, Windows: 2}, sessions[1])
+}
+
+func TestListSessionsPutsFocusedFirst(t *testing.T) {
+	snapshot := strings.NewReplacer(
+		`"focused":true,"label":"~"`, `"focused":false,"label":"~"`,
+		`"focused":false,"label":"sesh"`, `"focused":true,"label":"sesh"`,
+	).Replace(liveSnapshot)
+	client := NewMockClient(t)
+	client.EXPECT().Call("session.snapshot", nil).Return(json.RawMessage(snapshot), nil)
+	os := oswrap.NewMockOs(t)
+	os.EXPECT().Getenv("HERDR_BIN_PATH").Return("").Maybe()
+	h := NewHerdr(os, shell.NewMockShell(t), client, "")
+
+	sessions, err := h.ListSessions()
+
+	require.NoError(t, err)
+	require.Len(t, sessions, 2)
+	assert.Equal(t, "sesh", sessions[0].Name)
+	assert.Equal(t, "~", sessions[1].Name)
 }
 
 func TestIsAttached(t *testing.T) {

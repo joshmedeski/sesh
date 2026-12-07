@@ -95,6 +95,11 @@ func (h *Herdr) ListSessions() ([]*model.MuxSession, error) {
 			Windows:  w.TabCount,
 		})
 	}
+	// herdr doesn't track when a workspace was last used, so the focused one
+	// stands in for tmux's most recently attached session at the top.
+	sort.SliceStable(sessions, func(i, j int) bool {
+		return sessions[i].Attached > sessions[j].Attached
+	})
 	return sessions, nil
 }
 
