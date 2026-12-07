@@ -264,7 +264,7 @@ func buildDeps(cmd *cobra.Command, base *BaseDeps) (*Deps, error) {
 	if err != nil {
 		var human *configurator.ConfigError
 		if errors.As(err, &human) {
-			fmt.Printf("Couldn't parse config, err: %v\n details:\n %s\n", err.Error(), human.Human())
+			_, _ = fmt.Fprintln(cmd.ErrOrStderr(), human.Human())
 		}
 		slog.Error("buildDeps", "error", err)
 		return nil, err

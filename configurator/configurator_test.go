@@ -159,9 +159,36 @@ func TestGetConfig_CustomPathInvalidTOML(t *testing.T) {
 	c := NewConfiguratorWithPath(mockOs, mockPath, mockRuntime, invalidFile)
 	_, err = c.GetConfig()
 
-	assert.Error(t, err)
+	assert.ErrorContains(t, err, "invalid config file "+invalidFile+": line ")
 	var configErr *ConfigError
 	assert.True(t, errors.As(err, &configErr))
+	assert.NotEmpty(t, configErr.Human())
+}
+
+func TestGetConfig_ValidationErrorNamesConfigFile(t *testing.T) {
+	mockOs := &testOs{
+		homeDir: "/home/testuser",
+		files: map[string][]byte{
+			"/main/sesh.toml": []byte("[[session]]\nname = \"a\"\nalias = \"x\"\n[[session]]\nname = \"b\"\nalias = \"x\"\n"),
+		},
+	}
+	c := NewConfiguratorWithPath(mockOs, pathwrap.NewPath(), &runtimewrap.MockRunTime{}, "/main/sesh.toml")
+	_, err := c.GetConfig()
+
+	assert.ErrorContains(t, err, "invalid config file /main/sesh.toml: duplicate alias")
+}
+
+func TestGetConfig_InvalidDefaultConfigNamesFile(t *testing.T) {
+	mockOs := &testOs{
+		homeDir: "/home/testuser",
+		files: map[string][]byte{
+			"/home/testuser/.config/sesh/sesh.toml": []byte("[[session]\n"),
+		},
+	}
+	c := NewConfigurator(mockOs, pathwrap.NewPath(), &runtimewrap.MockRunTime{})
+	_, err := c.GetConfig()
+
+	assert.ErrorContains(t, err, "invalid config file "+filepath.FromSlash("/home/testuser/.config/sesh/sesh.toml")+": line 1")
 }
 
 func TestGetConfig_EmptyConfigPath(t *testing.T) {
