@@ -1,6 +1,7 @@
 package configurator
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"regexp"
@@ -17,7 +18,7 @@ import (
 )
 
 type Configurator interface {
-	GetConfig() (model.Config, error) // Since error is an interface, we use it here to return a single variable instead of multiple variables (configError holds 2 strings, human and err)
+	GetConfig() (model.Config, error)
 }
 
 type RealConfigurator struct {
@@ -27,18 +28,17 @@ type RealConfigurator struct {
 	configPath string
 }
 
-// Helper for consolidation of error into a single structure
 type ConfigError struct {
-	Err          string // Load the (DecodeError/StrictMissingError).Error() into this
-	HumanDetails string // Load the (DecodeError/StrictMissingError).String() into this
+	Err          string
+	HumanDetails string
 }
 
 func (ce *ConfigError) Error() string {
-	return ce.Err // Return the error
+	return ce.Err
 }
 
 func (ce *ConfigError) Human() string {
-	return ce.HumanDetails // Return the string
+	return ce.HumanDetails
 }
 
 func NewConfigurator(os oswrap.Os, path pathwrap.Path, runtime runtimewrap.Runtime) Configurator {
@@ -62,34 +62,37 @@ func (c *RealConfigurator) fullImportPath(homeDir, importPath string) (string, e
 	return c.path.Join(homeDir, importPath[1:]), nil
 }
 
-func (c *RealConfigurator) parseConfigFile(file []byte) (model.Config, error) {
+func parseConfigFile(file []byte) (model.Config, error) {
 	config := model.Config{}
 	evaluation := model.Evaluation{}
-
 	_ = toml.Unmarshal(file, &evaluation)
+
+	d := toml.NewDecoder(bytes.NewReader(file))
 	if evaluation.StrictMode {
-		reader := strings.NewReader(string(file))
-		d := toml.NewDecoder(reader)
-		d.DisallowUnknownFields() // enable the strict mode
-		err := d.Decode(&config)
-		if err != nil {
-			var details *toml.StrictMissingError
-			if errors.As(err, &details) {
-				return config, &ConfigError{Err: err.Error(), HumanDetails: details.String()}
-			}
-			return config, err
-		}
-	} else {
-		err := toml.Unmarshal(file, &config)
-		if err != nil {
-			var derr *toml.DecodeError
-			if errors.As(err, &derr) {
-				return config, &ConfigError{Err: err.Error(), HumanDetails: derr.String()}
-			}
+		d.DisallowUnknownFields()
+	}
+	return config, tomlError(d.Decode(&config))
+}
+
+func tomlError(err error) error {
+	var strict *toml.StrictMissingError
+	if errors.As(err, &strict) && len(strict.Errors) > 0 {
+		first := &strict.Errors[0]
+		row, col := first.Position()
+		return &ConfigError{
+			Err:          fmt.Sprintf("line %d, column %d: unknown field %q", row, col, strings.Join(first.Key(), ".")),
+			HumanDetails: strict.String(),
 		}
 	}
-
-	return config, nil
+	var derr *toml.DecodeError
+	if errors.As(err, &derr) {
+		row, col := derr.Position()
+		return &ConfigError{
+			Err:          fmt.Sprintf("line %d, column %d: %s", row, col, strings.TrimPrefix(err.Error(), "toml: ")),
+			HumanDetails: derr.String(),
+		}
+	}
+	return err
 }
 
 func (c *RealConfigurator) resolveImports(config *model.Config, homeDir string) error {
@@ -106,7 +109,7 @@ func (c *RealConfigurator) resolveImports(config *model.Config, homeDir string) 
 
 		importConfig := model.Config{}
 		if err := toml.Unmarshal(importFile, &importConfig); err != nil {
-			return fmt.Errorf("couldn't unmarshal import file %s: %q", importFilePath, err)
+			return fmt.Errorf("import %s: %w", importFilePath, tomlError(err))
 		}
 
 		config.SessionConfigs = append(config.SessionConfigs, importConfig.SessionConfigs...)
@@ -231,22 +234,38 @@ func validateWorktrees(config *model.Config) error {
 	return nil
 }
 
-func (c *RealConfigurator) getConfigFileFromPath(configPath string) (model.Config, error) {
-	file, err := c.os.ReadFile(configPath)
+func (c *RealConfigurator) GetConfig() (model.Config, error) {
+	userHomeDir, err := c.os.UserHomeDir()
 	if err != nil {
+		return model.Config{}, fmt.Errorf("couldn't get user home dir: %w", err)
+	}
+
+	configPath := c.configPath
+	if configPath == "" {
+		userConfigDir := c.os.Getenv("XDG_CONFIG_HOME")
+		if userConfigDir == "" {
+			userConfigDir = c.path.Join(userHomeDir, ".config")
+		}
+		configPath = c.configFilePath(userConfigDir)
+	}
+
+	file, err := c.os.ReadFile(configPath)
+	if err != nil && c.configPath != "" {
 		return model.Config{}, fmt.Errorf("couldn't read config file %q: %w", configPath, err)
 	}
 
-	config, err := c.parseConfigFile(file)
+	config, err := c.loadConfig(file, userHomeDir)
 	if err != nil {
-		return model.Config{}, err
+		return model.Config{}, fmt.Errorf("invalid config file %s: %w", configPath, err)
 	}
+	return config, nil
+}
 
-	userHomeDir, err := c.os.UserHomeDir()
+func (c *RealConfigurator) loadConfig(file []byte, userHomeDir string) (model.Config, error) {
+	config, err := parseConfigFile(file)
 	if err != nil {
-		return config, fmt.Errorf("couldn't get user home dir: %q", err)
+		return config, err
 	}
-
 	if err := c.resolveImports(&config, userHomeDir); err != nil {
 		return config, err
 	}
@@ -269,67 +288,6 @@ func (c *RealConfigurator) getConfigFileFromPath(configPath string) (model.Confi
 	}
 	if _, err := icon.SourceGlyphs(config.Icons); err != nil {
 		return config, err
-	}
-	return config, nil
-}
-
-func (c *RealConfigurator) getConfigFileFromUserConfigDir() (model.Config, error) {
-	userHomeDir, err := c.os.UserHomeDir()
-	if err != nil {
-		return model.Config{}, fmt.Errorf("couldn't get user config dir: %q", err)
-	}
-
-	// Check XDG_CONFIG_HOME first, fall back to $HOME/.config
-	userConfigDir := c.os.Getenv("XDG_CONFIG_HOME")
-	if userConfigDir == "" {
-		userConfigDir = c.path.Join(userHomeDir, ".config")
-	}
-
-	configFilePath := c.configFilePath(userConfigDir)
-	file, _ := c.os.ReadFile(configFilePath)
-	// TODO: add to debugging logs (Update, added details string)
-	// if err != nil {
-	// 	return config, "", fmt.Errorf("couldn't read config file: %q", err)
-	// }
-
-	config, err := c.parseConfigFile(file)
-	if err != nil {
-		return config, err
-	}
-
-	if err := c.resolveImports(&config, userHomeDir); err != nil {
-		return config, err
-	}
-
-	c.applyDefaults(&config)
-	if err := validateWorktrees(&config); err != nil {
-		return config, err
-	}
-	if err := validateAliases(&config); err != nil {
-		return config, err
-	}
-	if _, err := time.ParseDuration(config.URL.NumberJumpDelay); err != nil {
-		return config, fmt.Errorf("invalid number_jump_delay %q: %w", config.URL.NumberJumpDelay, err)
-	}
-	if err := validateNameSubstitutions(&config); err != nil {
-		return config, err
-	}
-	if err := validateWindows(&config); err != nil {
-		return config, err
-	}
-	if _, err := icon.SourceGlyphs(config.Icons); err != nil {
-		return config, err
-	}
-	return config, nil
-}
-
-func (c *RealConfigurator) GetConfig() (model.Config, error) {
-	if c.configPath != "" {
-		return c.getConfigFileFromPath(c.configPath)
-	}
-	config, err := c.getConfigFileFromUserConfigDir()
-	if err != nil {
-		return model.Config{}, err
 	}
 	return config, nil
 }
