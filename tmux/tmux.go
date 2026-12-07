@@ -133,10 +133,12 @@ func (t *RealTmux) CurrentPanePath() (string, error) {
 
 // tmux is the reference backend: it satisfies mux.Mux and every capability.
 var (
-	_ mux.Mux            = (*RealTmux)(nil)
-	_ mux.PaneNavigator  = (*RealTmux)(nil)
-	_ mux.ClientSwitcher = (*RealTmux)(nil)
-	_ mux.PaneReader     = (*RealTmux)(nil)
+	_ mux.Mux                  = (*RealTmux)(nil)
+	_ mux.PaneNavigator        = (*RealTmux)(nil)
+	_ mux.ClientSwitcher       = (*RealTmux)(nil)
+	_ mux.PaneReader           = (*RealTmux)(nil)
+	_ mux.SessionKiller        = (*RealTmux)(nil)
+	_ mux.CurrentSessionGetter = (*RealTmux)(nil)
 )
 
 func (t *RealTmux) Name() string { return "tmux" }

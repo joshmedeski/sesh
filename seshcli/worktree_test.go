@@ -34,7 +34,7 @@ func TestPickWorktree(t *testing.T) {
 		}).Return("409", nil)
 
 		deps := &Deps{Picker: mockPicker, Worktree: mockWorktree}
-		assert.NoError(t, pickWorktree(deps, listOpts, true, picker.WorktreePickerOptions{}))
+		assert.NoError(t, pickWorktree(deps, listOpts, true, "", picker.WorktreePickerOptions{}))
 
 		mockWorktree.AssertExpectations(t)
 	})
@@ -46,7 +46,7 @@ func TestPickWorktree(t *testing.T) {
 			Return(model.WorktreeEntry{}, false, nil)
 
 		deps := &Deps{Picker: mockPicker, Worktree: mockWorktree}
-		assert.NoError(t, pickWorktree(deps, listOpts, false, picker.WorktreePickerOptions{}))
+		assert.NoError(t, pickWorktree(deps, listOpts, false, "", picker.WorktreePickerOptions{}))
 
 		mockWorktree.AssertNotCalled(t, "Connect", mock.Anything)
 	})
@@ -58,7 +58,7 @@ func TestPickWorktree(t *testing.T) {
 			Return(model.WorktreeEntry{}, false, errors.New("no [[worktree]] block"))
 
 		deps := &Deps{Picker: mockPicker, Worktree: mockWorktree}
-		assert.Error(t, pickWorktree(deps, listOpts, false, picker.WorktreePickerOptions{}))
+		assert.Error(t, pickWorktree(deps, listOpts, false, "", picker.WorktreePickerOptions{}))
 
 		mockWorktree.AssertNotCalled(t, "Connect", mock.Anything)
 	})
@@ -79,7 +79,7 @@ func TestPickWorktree(t *testing.T) {
 			Return(model.WorktreeEntry{}, false, nil)
 
 		deps := &Deps{Picker: mockPicker, Worktree: mockWorktree}
-		assert.NoError(t, pickWorktree(deps, listOpts, false, picker.WorktreePickerOptions{}))
+		assert.NoError(t, pickWorktree(deps, listOpts, false, "", picker.WorktreePickerOptions{}))
 
 		mockWorktree.AssertExpectations(t)
 	})
@@ -99,7 +99,7 @@ func TestPickWorktree(t *testing.T) {
 			Return(model.WorktreeEntry{}, false, nil)
 
 		deps := &Deps{Picker: mockPicker, Worktree: mockWorktree}
-		assert.NoError(t, pickWorktree(deps, listOpts, false, picker.WorktreePickerOptions{}))
+		assert.NoError(t, pickWorktree(deps, listOpts, false, "", picker.WorktreePickerOptions{}))
 
 		mockWorktree.AssertExpectations(t)
 	})

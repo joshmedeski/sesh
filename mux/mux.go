@@ -93,3 +93,7 @@ type PaneReader interface {
 type SessionKiller interface {
 	KillSession(target string) (string, error)
 }
+
+type CurrentSessionGetter interface {
+	GetCurrentSession() (string, error)
+}

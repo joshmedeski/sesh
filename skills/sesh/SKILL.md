@@ -172,6 +172,24 @@ wrong when it's a background step.
 | The user asked for this and wants to land there | *(default)* |
 | Background work; leave them where they are | `-b` (connect, mkdir, clone, windows), `--background` (worktrees) |
 | Triggered from outside tmux — hotkey, script, another app | `-s` |
+| The user is done with the current session (asked and said yes) | `-k` |
+
+### Replacing the current session
+
+Every command that moves the user to a session (`sesh connect`, `sesh mkdir`, `sesh clone`,
+`sesh worktree connect`) takes `-k` / `--kill-current`, which kills the session they were in once
+the switch succeeds.
+
+**Ask every time** before running one of those commands from inside a session and moving the user:
+"Kill the current session `<name>` after switching to `<target>`?" Get the name with
+`tmux display-message -p '#S'` (or `rex whoami --json`). Add `-k` only on a yes; on a no, or no
+answer, leave it off. Never decide on your own that a session is disposable.
+
+Don't ask, and never pass `-k`, when:
+
+- the command uses `-b` / `--background` (the user isn't leaving, and sesh rejects the combination)
+- you're not inside a tmux or Rex session
+- the target is the session the user is already in
 
 `-b` / `--background` creates the window without selecting it or moving the client. Prefer it for
 anything the user didn't explicitly ask to be taken to. `sesh connect -b`, `sesh mkdir -b`, and
@@ -214,14 +232,17 @@ sesh connect <name|directory>          Connect to a session, creating it if it d
   -s, --switch             Switch the client rather than attach
   -c, --command <cmd>      Startup command; ignored if the session already exists
   -T, --tmuxinator         Start via tmuxinator if the session isn't running
+  -k, --kill-current       Kill the current session after switching
 
 sesh mkdir <path>                      Create a directory and connect to it as a session
   -c, --command <cmd>      Startup command
   -s, --switch             Switch rather than attach
+  -k, --kill-current       Kill the current session after switching
 
 sesh clone <repo>                      Clone a git repo and connect to it as a session
   -d, --dir <name>         Directory git creates
   -c, --cmdDir <dir>       Directory to run git in
+  -k, --kill-current       Kill the current session after switching
 
 sesh window connect [name|directory]   Select a window, creating it if it doesn't exist
   -t, --target <session>   Target session (default: current attached session)
@@ -240,6 +261,7 @@ sesh worktree connect <number>         Connect to the worktree session for an is
   -c, --command <cmd>      Run in a new window named after its program
       --background         Create without attaching or switching the client
   -s, --switch             Switch the client rather than attach
+  -k, --kill-current       Kill the current session after switching
 
 sesh list                              List sessions from all sources
   -j, --json               Output as json

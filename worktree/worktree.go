@@ -183,20 +183,22 @@ func (w *RealWorktree) Connect(opts model.WorktreeConnectOpts) (string, error) {
 	}
 
 	sessionName, err := w.connector.Connect(target, model.ConnectOpts{
-		Switch:     opts.Switch,
-		Command:    connectCommand(cfg, created),
-		Background: opts.Background || opts.Command != "",
+		Switch:      opts.Switch,
+		Command:     connectCommand(cfg, created),
+		Background:  opts.Background || opts.Command != "",
+		KillSession: opts.KillSession,
 	})
 	if err != nil || opts.Command == "" {
 		return sessionName, err
 	}
 	return w.connector.ConnectWindow(model.WindowConnectOpts{
-		Name:       commandProgram(opts.Command),
-		New:        true,
-		Session:    sessionName,
-		Command:    opts.Command,
-		Background: opts.Background,
-		Switch:     opts.Switch,
+		Name:        commandProgram(opts.Command),
+		New:         true,
+		Session:     sessionName,
+		Command:     opts.Command,
+		Background:  opts.Background,
+		Switch:      opts.Switch,
+		KillSession: opts.KillSession,
 	})
 }
 

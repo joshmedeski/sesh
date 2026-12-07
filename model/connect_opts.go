@@ -5,11 +5,12 @@ import (
 )
 
 type ConnectOpts struct {
-	Command    string
-	Switch     bool
-	Tmuxinator bool
-	Background bool
-	Message    string
+	Command     string
+	Switch      bool
+	Tmuxinator  bool
+	Background  bool
+	Message     string
+	KillSession string
 }
 
 type WorktreeConnectOpts struct {
@@ -22,6 +23,7 @@ type WorktreeConnectOpts struct {
 	FromClipboard bool // resolve Number/Repo/Pr from the clipboard
 	Command       string
 	Background    bool
+	KillSession   string
 }
 
 // WorktreeListOpts selects which repo's worktrees to list. Path and Repo are
@@ -57,10 +59,11 @@ type WindowConnectOpts struct {
 	Name string
 	// New skips the match and always creates, for when the name is wanted as a
 	// label rather than as an identity to reuse.
-	New        bool
-	Session    string // target session; empty => the attached session
-	Path       string // start directory; empty => the target session's root
-	Command    string
-	Background bool // create without selecting it or moving the client
-	Switch     bool // switch rather than attach, for triggers outside tmux
+	New         bool
+	Session     string // target session; empty => the attached session
+	Path        string // start directory; empty => the target session's root
+	Command     string
+	Background  bool // create without selecting it or moving the client
+	Switch      bool // switch rather than attach, for triggers outside tmux
+	KillSession string
 }

@@ -621,6 +621,23 @@ sesh mkdir /Users/josh/dev/api   # 绝对路径
 sesh connect -b ~/c/api -c "npm run dev"
 ```
 
+### 替换当前会话
+
+向 `sesh connect`、`sesh mkdir`、`sesh clone`、`sesh picker`、`sesh worktree connect` 或 `sesh worktree picker` 传入 `-k` / `--kill-current`，即可在切换到新会话后结束当前所在的会话。适用于已经用完的会话，例如只是为了创建新项目而打开的 `~/Code` 会话：
+
+```sh
+sesh mkdir -k ~/Code/new-project
+sesh worktree connect -k 134
+```
+
+只有在切换成功后才会结束当前会话，如果连接的就是当前所在的会话则不会结束。在会话之外没有可结束的会话，此时 `--kill-current` 只会正常连接。该选项适用于 tmux 和 Rex，且不能与 `--background` 一起使用。
+
+如需一个替换当前会话的选择器，可以在常用的绑定旁再加一个：
+
+```sh
+bind-key "X" display-popup -E -w 40% -h 50% "sesh picker -i -k"
+```
+
 ## gum + tmux
 
 如果您更喜欢使用 [charmbracelet's gum](https://github.com/charmbracelet/gum)，那么您可以使用以下命令连接到会话：

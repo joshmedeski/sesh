@@ -65,7 +65,7 @@ func (c *RealConnector) ConnectWindow(opts model.WindowConnectOpts) (string, err
 	if _, err := c.focusSession(session.Name, opts.Switch, ""); err != nil {
 		return "", err
 	}
-	return target, nil
+	return target, c.killReplaced(opts.KillSession, session.Name)
 }
 
 // reuseWindow drops a command into a window that already exists. The window
@@ -86,7 +86,7 @@ func (c *RealConnector) reuseWindow(sessionName string, target string, opts mode
 	if _, err := c.focusSession(sessionName, opts.Switch, ""); err != nil {
 		return "", err
 	}
-	return target, nil
+	return target, c.killReplaced(opts.KillSession, sessionName)
 }
 
 // windowDir reads a window argument as a directory, reporting the window name
