@@ -33,6 +33,10 @@ func NewCloneCommand(base *BaseDeps) *cobra.Command {
 			switchFlag, _ := cmd.Flags().GetBool("switch")
 			command, _ := cmd.Flags().GetString("command")
 			background, _ := cmd.Flags().GetBool("background")
+			killSession, err := sessionToKill(cmd, deps.Mux)
+			if err != nil {
+				return err
+			}
 
 			var gitFlags []string
 			dashIdx := cmd.ArgsLenAtDash()
@@ -46,7 +50,7 @@ func NewCloneCommand(base *BaseDeps) *cobra.Command {
 				Dir:      dir,
 				GitFlags: gitFlags,
 				Vcs:      vcs,
-				Connect:  model.ConnectOpts{Switch: switchFlag, Command: command, Background: background},
+				Connect:  model.ConnectOpts{Switch: switchFlag, Command: command, Background: background, KillSession: killSession},
 			}
 			session, err := deps.Cloner.Clone(opts)
 			if err != nil {
@@ -65,6 +69,7 @@ func NewCloneCommand(base *BaseDeps) *cobra.Command {
 	cmd.Flags().BoolP("switch", "s", false, "Switch the session (rather than attach). This is useful for actions triggered outside the terminal.")
 	cmd.Flags().String("command", "", "Execute a command when connecting to the new session.")
 	cmd.Flags().BoolP("background", "b", false, "create without selecting it or moving the client")
+	addKillCurrentFlag(cmd)
 
 	return cmd
 }

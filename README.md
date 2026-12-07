@@ -624,6 +624,23 @@ Pass `-b` / `--background` to `sesh connect`, `sesh mkdir`, or `sesh clone` to c
 sesh connect -b ~/c/api -c "npm run dev"
 ```
 
+### Replace the current session
+
+Pass `-k` / `--kill-current` to `sesh connect`, `sesh mkdir`, `sesh clone`, `sesh picker`, `sesh worktree connect`, or `sesh worktree picker` to kill the session you're in once you've switched to the new one. It's for sessions you're done with, like the `~/Code` session you opened just to make a new project:
+
+```sh
+sesh mkdir -k ~/Code/new-project
+sesh worktree connect -k 134
+```
+
+The current session is only killed after the switch succeeds, and never when you connect to the session you're already in. Outside a session there is nothing to kill, so `--kill-current` just connects. It works on tmux and Rex and can't be combined with `--background`.
+
+For a picker that replaces the current session, bind it next to your usual one:
+
+```sh
+bind-key "X" display-popup -E -w 40% -h 50% "sesh picker -i -k"
+```
+
 ## gum + tmux
 
 If you prefer to use [charmbracelet's gum](https://github.com/charmbracelet/gum) then you can use the following command to connect to a session:

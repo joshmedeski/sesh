@@ -45,10 +45,11 @@ type Rex struct {
 }
 
 var (
-	_ mux.Mux            = (*Rex)(nil)
-	_ mux.ClientSwitcher = (*Rex)(nil)
-	_ mux.SessionKiller  = (*Rex)(nil)
-	_ mux.PaneReader     = (*Rex)(nil)
+	_ mux.Mux                  = (*Rex)(nil)
+	_ mux.ClientSwitcher       = (*Rex)(nil)
+	_ mux.SessionKiller        = (*Rex)(nil)
+	_ mux.CurrentSessionGetter = (*Rex)(nil)
+	_ mux.PaneReader           = (*Rex)(nil)
 )
 
 func New(os oswrap.Os, shell shell.Shell, allHosts bool) *Rex {
@@ -621,6 +622,14 @@ func (r *Rex) CurrentPanePath() (string, error) {
 		return "", err
 	}
 	return s.Cwd, nil
+}
+
+func (r *Rex) GetCurrentSession() (string, error) {
+	s, err := r.currentSession()
+	if err != nil {
+		return "", err
+	}
+	return s.Label, nil
 }
 
 func (r *Rex) FocusedSessionPath() (string, error) {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/joshmedeski/sesh/v2/model"
+	"github.com/joshmedeski/sesh/v2/mux"
 )
 
 // TODO: make it configurable to change the order of connection establishments?
@@ -62,5 +63,23 @@ func (c *RealConnector) Connect(name string, opts model.ConnectOpts) (string, er
 	if connection.AddToZoxide {
 		_ = c.zoxide.Add(connection.Session.Path)
 	}
-	return connectStrategy[connection.Session.Src](c, connection, opts)
+	out, err := connectStrategy[connection.Session.Src](c, connection, opts)
+	if err != nil || opts.Background {
+		return out, err
+	}
+	return out, c.killReplaced(opts.KillSession, connection.Session.Name)
+}
+
+func (c *RealConnector) killReplaced(replaced string, target string) error {
+	if replaced == "" || replaced == target {
+		return nil
+	}
+	killer, ok := c.mux.(mux.SessionKiller)
+	if !ok {
+		return fmt.Errorf("killing sessions is not supported on %s", c.mux.Name())
+	}
+	if _, err := killer.KillSession(replaced); err != nil {
+		return fmt.Errorf("failed to kill session '%s': %w", replaced, err)
+	}
+	return nil
 }

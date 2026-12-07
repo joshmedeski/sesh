@@ -25,6 +25,11 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 				}
 			}
 
+			killSession, err := sessionToKill(cmd, deps.Mux)
+			if err != nil {
+				return err
+			}
+
 			config, _ := cmd.Flags().GetBool("config")
 			running := runningFlag(cmd)
 			zoxide, _ := cmd.Flags().GetBool("zoxide")
@@ -99,7 +104,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 				return nil
 			}
 
-			if _, err := deps.Connector.Connect(chosen, model.ConnectOpts{}); err != nil {
+			if _, err := deps.Connector.Connect(chosen, model.ConnectOpts{KillSession: killSession}); err != nil {
 				return err
 			}
 
@@ -108,6 +113,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 	}
 
 	cmd.Flags().BoolP("config", "c", false, "show configured sessions")
+	addKillCurrentFlag(cmd)
 	addRunningFlags(cmd)
 	cmd.Flags().BoolP("zoxide", "z", false, "show zoxide results")
 	cmd.Flags().BoolP("hide-attached", "H", false, "don't show currently attached sessions")

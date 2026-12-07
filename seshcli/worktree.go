@@ -97,6 +97,10 @@ neither, the repo is detected from the current directory.`,
 			repo, _ := cmd.Flags().GetString("repo")
 			switchFlag, _ := cmd.Flags().GetBool("switch")
 			refresh, _ := cmd.Flags().GetBool("refresh")
+			killSession, err := sessionToKill(cmd, deps.Mux)
+			if err != nil {
+				return err
+			}
 
 			var pickerOpts picker.WorktreePickerOptions
 			// --refresh already ignored the cache on the initial load, so the
@@ -123,7 +127,7 @@ neither, the repo is detected from the current directory.`,
 			}
 
 			listOpts := model.WorktreeListOpts{Path: path, Repo: repo, Refresh: refresh}
-			return pickWorktree(deps, listOpts, switchFlag, pickerOpts)
+			return pickWorktree(deps, listOpts, switchFlag, killSession, pickerOpts)
 		},
 	}
 
@@ -131,6 +135,7 @@ neither, the repo is detected from the current directory.`,
 	cmd.Flags().StringP("repo", "r", "", "Target repo as org/repo (overrides cwd detection)")
 	cmd.Flags().Bool("refresh", false, "Refetch titles and states, ignoring the cache (ctrl+r does the same from the picker)")
 	cmd.Flags().BoolP("switch", "s", false, "Switch the session rather than attach (for use outside tmux)")
+	addKillCurrentFlag(cmd)
 	cmd.Flags().BoolP("icons", "i", false, "round the state badges off with nerd font half circles")
 	cmd.Flags().StringP("prompt", "p", "", "prompt shown in the picker TUI")
 	cmd.Flags().String("placeholder", "", "placeholder text in the picker TUI")
@@ -146,6 +151,7 @@ func pickWorktree(
 	deps *Deps,
 	listOpts model.WorktreeListOpts,
 	switchSession bool,
+	killSession string,
 	pickerOpts picker.WorktreePickerOptions,
 ) error {
 	// refresh is threaded through rather than baked into listOpts so ctrl+r can
@@ -168,10 +174,11 @@ func pickWorktree(
 	// picked path, so it lands in exactly the session `sesh worktree connect
 	// <number>` would have — startup command and PR refresh included.
 	_, err = deps.Worktree.Connect(model.WorktreeConnectOpts{
-		Number: entry.Number,
-		Pr:     entry.RefType == model.RefTypePr,
-		Repo:   listOpts.Repo,
-		Switch: switchSession,
+		Number:      entry.Number,
+		Pr:          entry.RefType == model.RefTypePr,
+		Repo:        listOpts.Repo,
+		Switch:      switchSession,
+		KillSession: killSession,
 	})
 	return err
 }
@@ -283,6 +290,10 @@ func newWorktreeConnectCommand(base *BaseDeps) *cobra.Command {
 			switchFlag, _ := cmd.Flags().GetBool("switch")
 			command, _ := cmd.Flags().GetString("command")
 			background, _ := cmd.Flags().GetBool("background")
+			killSession, err := sessionToKill(cmd, deps.Mux)
+			if err != nil {
+				return err
+			}
 
 			_, err = deps.Worktree.Connect(model.WorktreeConnectOpts{
 				Number:        number,
@@ -294,6 +305,7 @@ func newWorktreeConnectCommand(base *BaseDeps) *cobra.Command {
 				FromClipboard: fromClipboard,
 				Command:       command,
 				Background:    background,
+				KillSession:   killSession,
 			})
 			return err
 		},
@@ -306,6 +318,7 @@ func newWorktreeConnectCommand(base *BaseDeps) *cobra.Command {
 	cmd.Flags().BoolP("clipboard", "l", false, "Read the issue/PR from the clipboard")
 	cmd.Flags().StringP("command", "c", "", "Run a command in a new window named after its program")
 	cmd.Flags().Bool("background", false, "Create the session without attaching or switching the client")
+	addKillCurrentFlag(cmd)
 
 	return cmd
 }
