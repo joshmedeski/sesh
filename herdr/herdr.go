@@ -37,7 +37,10 @@ type Herdr struct {
 	snap *snapshot
 }
 
-var _ mux.Mux = (*Herdr)(nil)
+var (
+	_ mux.Mux           = (*Herdr)(nil)
+	_ mux.SessionKiller = (*Herdr)(nil)
+)
 
 // NewHerdr builds the backend. bin is the herdr executable used to attach;
 // empty falls back to HERDR_BIN_PATH (what herdr sets for its plugins) and
@@ -117,6 +120,18 @@ func (h *Herdr) RenameSession(target string, newName string) (string, error) {
 	}
 	params := map[string]any{"workspace_id": w.ID, "label": newName}
 	if err := call(h.client, "workspace.rename", params, nil); err != nil {
+		return "", err
+	}
+	h.invalidate()
+	return "", nil
+}
+
+func (h *Herdr) KillSession(target string) (string, error) {
+	w, err := h.resolveWorkspace(target)
+	if err != nil {
+		return "", err
+	}
+	if err := call(h.client, "workspace.close", map[string]any{"workspace_id": w.ID}, nil); err != nil {
 		return "", err
 	}
 	h.invalidate()
