@@ -441,7 +441,7 @@ func (r *Rex) CapturePane(targetSession string) (string, error) {
 	}
 	for _, s := range snap.Sessions {
 		if (s.Label == name || s.ID == name) && s.BlockID != "" {
-			return r.run("--autostart=false", "capture", "-b", s.BlockID, "--format", "vt", "--trim")
+			return r.run("--autostart=false", "capture", "-s", s.ID, "-b", s.BlockID, "--format", "vt", "--trim")
 		}
 	}
 	return r.run("--autostart=false", "capture", "-s", name, "--format", "vt", "--trim")
@@ -584,7 +584,7 @@ func (r *Rex) CaptureCurrentPane(history int) (string, error) {
 	if s.BlockID == "" {
 		return "", fmt.Errorf("rex: session %s has no terminal pane", s.Label)
 	}
-	out, err := r.run("--autostart=false", "capture", "-b", s.BlockID, "--unwrap")
+	out, err := r.run("--autostart=false", "capture", "-s", s.ID, "-b", s.BlockID, "--unwrap")
 	if err != nil {
 		return "", err
 	}
