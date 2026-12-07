@@ -23,15 +23,17 @@ type RealNamer struct {
 	jj       jj.Jj
 	home     home.Home
 	config   model.Config
+	keepDots func() bool
 }
 
-func NewNamer(pathwrap pathwrap.Path, git git.Git, jj jj.Jj, home home.Home, config model.Config) Namer {
+func NewNamer(pathwrap pathwrap.Path, git git.Git, jj jj.Jj, home home.Home, config model.Config, keepDots func() bool) Namer {
 	return &RealNamer{
 		pathwrap: pathwrap,
 		git:      git,
 		jj:       jj,
 		home:     home,
 		config:   config,
+		keepDots: keepDots,
 	}
 }
 
@@ -56,7 +58,7 @@ func (n *RealNamer) Name(path string) (string, error) {
 		// A strategy only wins if its output survives normalization. A rule
 		// that rewrites the path to whitespace, for example, collapses to
 		// nothing here and must not be handed to tmux as a session name.
-		if valid := convertToValidName(name); valid != "" {
+		if valid := convertToValidName(name, n.dotsAllowed()); valid != "" {
 			return valid, nil
 		}
 	}
@@ -81,7 +83,7 @@ func (n *RealNamer) RootName(path string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if valid := convertToValidName(name); valid != "" {
+		if valid := convertToValidName(name, n.dotsAllowed()); valid != "" {
 			return valid, nil
 		}
 	}

@@ -118,13 +118,23 @@ func (l *RealLister) FindMuxSession(name string) (model.SeshSession, bool) {
 // FindMuxSessionByBase finds a live tmux session for a namer-produced base
 // name. It prefers an exact name match; failing that it returns the first
 // session whose name is the base followed by the enrichment separator
-// (e.g. "base — issue title"). This keeps reconnection working after a
-// session has been renamed to include its issue title.
+// (e.g. "base — issue title"). A base containing "." also matches a session
+// created before dots were allowed, when "." was converted to "_".
 func (l *RealLister) FindMuxSessionByBase(base string) (model.SeshSession, bool) {
 	sessions, err := listMux(l)
 	if err != nil {
 		return model.SeshSession{}, false
 	}
+	if session, exists := findByBase(sessions, base); exists {
+		return session, true
+	}
+	if strings.Contains(base, ".") {
+		return findByBase(sessions, strings.ReplaceAll(base, ".", "_"))
+	}
+	return model.SeshSession{}, false
+}
+
+func findByBase(sessions model.SeshSessions, base string) (model.SeshSession, bool) {
 	if session, exists := sessions.Directory[muxKey(base)]; exists {
 		return session, true
 	}

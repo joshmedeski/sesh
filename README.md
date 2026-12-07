@@ -1082,8 +1082,9 @@ regex = true
 ```
 
 > [!NOTE]
-> tmux session names can't contain `.` or `:`, and spaces are turned into `_`,
-> so those characters in `replace` are normalized in the final name.
+> Session names can't contain `:`, and spaces are turned into `_`, so those
+> characters in `replace` are normalized in the final name. `.` is kept, except
+> on tmux older than 3.7, where it is also turned into `_`.
 
 ### Sorting
 
