@@ -97,7 +97,7 @@ func (c *RealConnector) connectDetached(sessionName string) (string, error) {
 	// attach.
 	if len(clients) == 0 {
 		_, _ = c.focuser.Activate(c.config.Terminal)
-		return fmt.Sprintf("connected to tmux session: %s", sessionName), nil
+		return fmt.Sprintf("connected to %s session: %s", c.mux.Name(), sessionName), nil
 	}
 
 	client := switcher.ResolveClient()
@@ -113,7 +113,7 @@ func (c *RealConnector) connectDetached(sessionName string) (string, error) {
 
 	if err != nil {
 		slog.Error("failed to switch client", "client", client, "session", sessionName, "error", err)
-		return "", fmt.Errorf("failed to switch to tmux session '%s': %w", sessionName, err)
+		return "", fmt.Errorf("failed to switch to %s session '%s': %w", c.mux.Name(), sessionName, err)
 	}
-	return fmt.Sprintf("switching to tmux session: %s", sessionName), nil
+	return fmt.Sprintf("switching to %s session: %s", c.mux.Name(), sessionName), nil
 }
