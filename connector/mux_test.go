@@ -69,6 +69,7 @@ func TestEstablishTmuxConnection(t *testing.T) {
 
 func TestConnectToTmuxDetachedSwitchesClientAndFocuses(t *testing.T) {
 	mTmux := tmux.NewMockTmux(t)
+	mTmux.EXPECT().Name().Return("tmux")
 	mFocuser := focuser.NewMockFocuser(t)
 
 	// New session path
@@ -101,6 +102,7 @@ func TestConnectToTmuxDetachedSwitchesClientAndFocuses(t *testing.T) {
 
 func TestConnectToTmuxDetachedShowsStartupErrorAfterSwitching(t *testing.T) {
 	mTmux := tmux.NewMockTmux(t)
+	mTmux.EXPECT().Name().Return("tmux")
 	mFocuser := focuser.NewMockFocuser(t)
 	mStartup := startup.NewMockStartup(t)
 	startupErr := errors.New("window foo is not defined in config")
@@ -156,6 +158,7 @@ func TestConnectToTmuxCommandTargetsSession(t *testing.T) {
 
 func TestConnectToTmuxDetachedWithNoClientStillFocuses(t *testing.T) {
 	mTmux := tmux.NewMockTmux(t)
+	mTmux.EXPECT().Name().Return("tmux")
 	mFocuser := focuser.NewMockFocuser(t)
 
 	// Nothing is attached to the server, so there is no client to switch.
