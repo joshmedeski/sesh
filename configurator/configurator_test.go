@@ -188,7 +188,7 @@ func TestGetConfig_InvalidDefaultConfigNamesFile(t *testing.T) {
 	c := NewConfigurator(mockOs, pathwrap.NewPath(), &runtimewrap.MockRunTime{})
 	_, err := c.GetConfig()
 
-	assert.ErrorContains(t, err, "invalid config file /home/testuser/.config/sesh/sesh.toml: line 1")
+	assert.ErrorContains(t, err, "invalid config file "+filepath.FromSlash("/home/testuser/.config/sesh/sesh.toml")+": line 1")
 }
 
 func TestGetConfig_EmptyConfigPath(t *testing.T) {
