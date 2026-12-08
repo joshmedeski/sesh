@@ -82,7 +82,7 @@ bench-compare: (_bench-run ".bench/current.txt")
 build version="dev":
     go build -buildvcs=false -ldflags "-X 'main.version={{version}}'" -o `go env GOPATH`/bin/sesh
 
-# Generate man page
-man: build
-    mkdir -p share/man/man1
-    sesh man > share/man/man1/sesh.1
+# Regenerate man/sesh.1 and open it (CI fails when it is stale)
+man:
+    go run . man > man/sesh.1
+    [ ! -t 1 ] || man ./man/sesh.1
