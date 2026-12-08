@@ -71,7 +71,6 @@ sesh connect ~/c/api -c 'npm run dev'
 |---|---|
 | `-s`, `--switch` | Switch the client rather than attach. Use when triggering sesh from outside the terminal — a hotkey, a script, another app. |
 | `-c`, `--command` | Startup command. **Only runs on a cold start** — silently ignored if the session already exists. |
-| `-T`, `--tmuxinator` | Start via tmuxinator if the session isn't running. |
 
 That `-c` caveat is the sharp edge: if the user might already have the session open, `sesh connect
 -c` may do nothing at all. To run a command in a session that may already be running, add a window
@@ -231,7 +230,6 @@ Panes are outside sesh's scope; `tmux split-window` and `tmux send-keys` (in Rex
 sesh connect <name|directory>          Connect to a session, creating it if it doesn't exist
   -s, --switch             Switch the client rather than attach
   -c, --command <cmd>      Startup command; ignored if the session already exists
-  -T, --tmuxinator         Start via tmuxinator if the session isn't running
   -k, --kill-current       Kill the current session after switching
 
 sesh mkdir <path>                      Create a directory and connect to it as a session

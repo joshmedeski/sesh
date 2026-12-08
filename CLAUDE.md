@@ -46,6 +46,7 @@ just build v2.0.0   # Build with specific version
 just test           # Run tests with coverage (regenerates mocks first)
 just mock           # Generate mocks only
 just lint           # golangci-lint at the version CI pins
+just man            # regenerate and open man/sesh.1; run after any CLI flag or command change
 just hooks          # run `just lint` as a pre-commit hook
 ```
 

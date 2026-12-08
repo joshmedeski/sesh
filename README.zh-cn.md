@@ -638,6 +638,23 @@ sesh worktree connect -k 134
 bind-key "X" display-popup -E -w 40% -h 50% "sesh picker -i -k"
 ```
 
+### Tmuxinator
+
+Sesh 会把您的 [tmuxinator](https://github.com/tmuxinator/tmuxinator) 项目与其他会话一起列出，并在连接时启动它们，无需任何配置：
+
+```sh
+sesh list              # 项目与其他所有内容一起列出
+sesh list -T           # 仅列出 tmuxinator 项目
+sesh picker -T         # 仅从 tmuxinator 项目中选择
+sesh connect dotfiles  # 启动 dotfiles 项目，如果已在运行则切换过去
+```
+
+`sesh connect <project>` 按项目的确切名称（即 `tmuxinator list` 打印的名称）进行匹配。如果同名会话已在运行，sesh 会切换过去；否则会运行 `tmuxinator start` 并切换到新会话，使用 `-b` / `--background` 时则留在原处。tmuxinator 项目优先于同名的 `[[session]]` 块或目录。
+
+项目排在已配置的会话之后、zoxide 结果之前；可以通过 [`sort_order`](#排序) 更改。tmuxinator 只能驱动 tmux，因此当 sesh 运行在其他[多路复用器](#多路复用器)上时，这些项目会被隐藏。
+
+`sesh connect` 的 `-T` 已弃用且不起任何作用，因为不加它也会按名称匹配项目。`[default_session]` 和 `[[session]]` 中的 `tmuxinator` 与 `tmuxp` 字段同样已弃用。其中只有 `[[session]]` 里的 `tmuxinator` 真正起过作用：它会把值输入到新会话中，与 `startup_command` 相同。请改为按名称连接到该项目。
+
 ## gum + tmux
 
 如果您更喜欢使用 [charmbracelet's gum](https://github.com/charmbracelet/gum)，那么您可以使用以下命令连接到会话：

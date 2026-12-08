@@ -305,11 +305,11 @@
         },
         "tmuxp": {
           "type": "string",
-          "description": "tmuxp session file to use"
+          "description": "Deprecated: has no effect"
         },
         "tmuxinator": {
           "type": "string",
-          "description": "tmuxinator project to use"
+          "description": "Deprecated: has no effect. Connect to the tmuxinator project by its name instead"
         },
         "preview_command": {
           "type": "string",
@@ -366,11 +366,11 @@
           },
           "tmuxp": {
             "type": "string",
-            "description": "tmuxp session file to use for this session"
+            "description": "Deprecated: has no effect"
           },
           "tmuxinator": {
             "type": "string",
-            "description": "tmuxinator project to use for this session"
+            "description": "Deprecated: sent to the shell as-is, like startup_command. Connect to the tmuxinator project by its name instead"
           },
           "preview_command": {
             "type": "string",

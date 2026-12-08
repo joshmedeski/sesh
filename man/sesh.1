@@ -1,4 +1,4 @@
-.TH SESH 1 "2026-02-20" "sesh" "Smart session manager for the terminal"
+.TH SESH 1 "2026-12-08" "sesh" "Smart session manager for the terminal"
 .SH NAME
 sesh - Smart session manager for the terminal
 .SH SYNOPSIS
@@ -11,18 +11,46 @@ Sesh is a smart terminal session manager that helps you create and manage tmux s
 path to config file
 .SH COMMANDS
 .TP
-\fBclone\fP
+\fBcache\fP
 .RS 4
-Clone a git repo and connect to it as a session
+Manage the session list cache
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBrefresh\fP
+.RS 4
+Rebuild the session list cache from live data
+.RE
+.RE
+.TP
+\fBclone\fP <repo> [-- <extra clone flags>]
+.RS 4
+Clone a repo with git or jj and connect to it as a session
 .RE
 .TP
 \fBOPTIONS\fP
 .RS 4
+\fB-b, --background\fP
+create without selecting it or moving the client
+.TP
 \fB-c, --cmdDir\fP
-The directory to run the git command in
+The directory to clone into
+.TP
+\fB--command\fP
+Execute a command when connecting to the new session\&.
 .TP
 \fB-d, --dir\fP
-The name of the directory that git is creating
+The name of the directory the clone creates
+.TP
+\fB-k, --kill-current\fP
+Kill the current session after switching to the new one
+.TP
+\fB-s, --switch\fP
+Switch the session (rather than attach)\&. This is useful for actions triggered outside the terminal\&.
+.TP
+\fB--vcs\fP
+Clone with {git|jj} (overrides the vcs config)
 .RE
 .TP
 \fBcompletion\fP
@@ -84,8 +112,14 @@ Connect to the given session
 .TP
 \fBOPTIONS\fP
 .RS 4
+\fB-b, --background\fP
+create without selecting it or moving the client
+.TP
 \fB-c, --command\fP
 Execute a command when connecting to a new session\&. Will be ignored if the session exists\&.
+.TP
+\fB-k, --kill-current\fP
+Kill the current session after switching to the new one
 .TP
 \fB-r, --root\fP
 Switches to the root of the current session
@@ -94,12 +128,17 @@ Switches to the root of the current session
 Switch the session (rather than attach)\&. This is useful for actions triggered outside the terminal\&.
 .TP
 \fB-T, --tmuxinator\fP
-Use tmuxinator to start session if it doesnt exist
+deprecated, has no effect
 .RE
 .TP
 \fBhelp\fP [command]
 .RS 4
 Help about any command
+.RE
+.TP
+\fBkill\fP <name>
+.RS 4
+Kill a running session
 .RE
 .TP
 \fBlast\fP
@@ -114,8 +153,14 @@ List sessions
 .TP
 \fBOPTIONS\fP
 .RS 4
+\fB-b, --blacklisted\fP
+show blacklisted sessions
+.TP
 \fB-c, --config\fP
 show configured sessions
+.TP
+\fB--format\fP
+format each session row ({name}, {session}, {source}, {path}, {active_window_name}, {active_window_name_prefix}; colors: {fg:yellow}\&.\&.\&.{/fg})
 .TP
 \fB-H, --hide-attached\fP
 don't show currently attached sessions
@@ -126,17 +171,52 @@ hide duplicate entries
 \fB-i, --icons\fP
 show icons
 .TP
+\fB--icons-exclude\fP
+don't show source icons for these session sources (for example: running)
+.TP
 \fB-j, --json\fP
 output as json
 .TP
-\fB-t, --tmux\fP
-show tmux sessions
+\fB--no-cache\fP
+list live sessions instead of reading the cache (still refreshes it)
+.TP
+\fB-n, --no-color\fP
+show icons without color (requires --icons)
+.TP
+\fB-p, --panes\fP
+show panes in current session
+.TP
+\fB-t, --running\fP
+show running sessions
+.TP
+\fB--tmux\fP
+show running sessions
 .TP
 \fB-T, --tmuxinator\fP
 show tmuxinator configs
 .TP
 \fB-z, --zoxide\fP
 show zoxide results
+.RE
+.TP
+\fBmkdir\fP <path>
+.RS 4
+Create a directory and connect to it as a session
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-b, --background\fP
+create without selecting it or moving the client
+.TP
+\fB-c, --command\fP
+Execute a command when connecting to the new session\&.
+.TP
+\fB-k, --kill-current\fP
+Kill the current session after switching to the new one
+.TP
+\fB-s, --switch\fP
+Switch the session (rather than attach)\&. This is useful for actions triggered outside the terminal\&.
 .RE
 .TP
 \fBpicker\fP
@@ -158,11 +238,38 @@ hide duplicate entries
 \fB-i, --icons\fP
 show icons
 .TP
+\fB-k, --kill-current\fP
+Kill the current session after switching to the new one
+.TP
+\fB--no-alias-auto\fP
+don't auto-connect when an alias is fully typed
+.TP
+\fB--no-cache\fP
+list live sessions instead of reading the cache (still refreshes it)
+.TP
+\fB--no-preview\fP
+hide the preview pane
+.TP
+\fB--placeholder\fP
+placeholder text in the picker TUI
+.TP
+\fB--preview\fP
+show a preview of the highlighted session beside the list
+.TP
+\fB-p, --prompt\fP
+prompt shown in the picker TUI
+.TP
+\fB-q, --query\fP
+prefill the picker's filter with this query
+.TP
+\fB-t, --running\fP
+show running sessions
+.TP
 \fB-s, --separator-aware\fP
 match spaces to separators (-_/\e)
 .TP
-\fB-t, --tmux\fP
-show tmux sessions
+\fB--tmux\fP
+show running sessions
 .TP
 \fB-T, --tmuxinator\fP
 show tmuxinator configs
@@ -176,7 +283,207 @@ show zoxide results
 Preview a session or directory
 .RE
 .TP
+\fBOPTIONS\fP
+.RS 4
+\fB--interval\fP
+refresh interval when watching
+.TP
+\fB-w, --watch\fP
+continuously refresh the preview
+.RE
+.TP
+\fBrename\fP [name]
+.RS 4
+Rename a tmux session, optionally enriching it with its issue title
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--enrich\fP
+Rename the session to include its issue title
+.RE
+.TP
 \fBroot\fP
 .RS 4
 Show the root from the active session
+.RE
+.TP
+\fBurl\fP
+.RS 4
+Pick URLs from the current pane and open them in the browser
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--history\fP
+lines of scrollback to search besides the visible screen
+.TP
+\fB--list\fP
+print the URLs instead of opening the picker
+.TP
+\fB--preview\fP
+show a preview of the highlighted URL beside the list
+.RE
+.TP
+\fBwindow\fP
+.RS 4
+List or connect to the windows of a tmux session
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBconnect\fP [name|directory]
+.RS 4
+Select a window, creating it if it doesn't exist
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-b, --background\fP
+create without selecting it or moving the client
+.TP
+\fB-c, --command\fP
+command to run in the target
+.TP
+\fB--new\fP
+always create, even when the name matches a window that exists
+.TP
+\fB-p, --path\fP
+start directory (default: the target session's root)
+.TP
+\fB--session\fP
+target session
+.TP
+\fB-s, --switch\fP
+Switch the session (rather than attach)\&. This is useful for actions triggered outside the terminal\&.
+.TP
+\fB-t, --target\fP
+target session (default: current attached session)
+.RE
+.TP
+\fBlist\fP
+.RS 4
+List the windows of a tmux session
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-j, --json\fP
+output as json
+.TP
+\fB--session\fP
+target session
+.TP
+\fB-t, --target\fP
+target session (default: current attached session)
+.RE
+.RE
+.TP
+\fBworktree\fP
+.RS 4
+Manage git worktrees as sesh sessions
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBbrowse\fP
+.RS 4
+Open the focused worktree session's issue/PR in the browser
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-p, --pr\fP
+Open the pull request for the worktree's branch
+.TP
+\fB--print\fP
+Print the URL instead of opening it
+.RE
+.TP
+\fBconnect\fP [number|url]
+.RS 4
+Connect to a worktree for an issue/PR, creating it if it doesn't exist
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--background\fP
+Create the session without attaching or switching the client
+.TP
+\fB-b, --browser\fP
+Read the issue/PR from the active browser tab (macOS)
+.TP
+\fB-l, --clipboard\fP
+Read the issue/PR from the clipboard
+.TP
+\fB-c, --command\fP
+Run a command in a new window named after its program
+.TP
+\fB-k, --kill-current\fP
+Kill the current session after switching to the new one
+.TP
+\fB-p, --pr\fP
+Treat the number as a pull request
+.TP
+\fB-r, --repo\fP
+Target repo as org/repo (overrides cwd detection)
+.TP
+\fB-s, --switch\fP
+Switch the session rather than attach (for use outside tmux)
+.RE
+.TP
+\fBlist\fP
+.RS 4
+List worktrees with their issue titles
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-j, --json\fP
+output as json
+.TP
+\fB--path\fP
+Worktree root to list, e\&.g\&. ~/c/nu/w
+.TP
+\fB--refresh\fP
+Refetch every title and state, ignoring the cache
+.TP
+\fB-r, --repo\fP
+Target repo as org/repo (overrides cwd detection)
+.RE
+.TP
+\fBpicker\fP
+.RS 4
+Interactively pick a worktree and connect to it
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-i, --icons\fP
+round the state badges off with nerd font half circles
+.TP
+\fB-k, --kill-current\fP
+Kill the current session after switching to the new one
+.TP
+\fB--path\fP
+Worktree root to pick from, e\&.g\&. ~/c/nu/w
+.TP
+\fB--placeholder\fP
+placeholder text in the picker TUI
+.TP
+\fB-p, --prompt\fP
+prompt shown in the picker TUI
+.TP
+\fB-q, --query\fP
+prefill the picker's filter with this query
+.TP
+\fB--refresh\fP
+Refetch titles and states, ignoring the cache (ctrl+r does the same from the picker)
+.TP
+\fB-r, --repo\fP
+Target repo as org/repo (overrides cwd detection)
+.TP
+\fB-s, --switch\fP
+Switch the session rather than attach (for use outside tmux)
+.RE
 .RE

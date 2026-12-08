@@ -641,6 +641,23 @@ For a picker that replaces the current session, bind it next to your usual one:
 bind-key "X" display-popup -E -w 40% -h 50% "sesh picker -i -k"
 ```
 
+### Tmuxinator
+
+Sesh lists your [tmuxinator](https://github.com/tmuxinator/tmuxinator) projects next to your other sessions and starts them when you connect, so there is nothing to configure:
+
+```sh
+sesh list              # projects are listed with everything else
+sesh list -T           # only tmuxinator projects
+sesh picker -T         # pick from tmuxinator projects only
+sesh connect dotfiles  # start the dotfiles project, or switch to it if it's running
+```
+
+`sesh connect <project>` matches the project by its exact name, as `tmuxinator list` prints it. If a session with that name is already running, sesh switches to it. Otherwise it runs `tmuxinator start` and switches to the new session, or stays put with `-b` / `--background`. A tmuxinator project wins over a `[[session]]` block or a directory with the same name.
+
+Projects sort after configured sessions and before zoxide results; change that with [`sort_order`](#sorting). tmuxinator only drives tmux, so its projects are hidden when sesh runs on any other [multiplexer](#multiplexers).
+
+`-T` on `sesh connect` is deprecated and does nothing, since projects are matched by name without it. The `tmuxinator` and `tmuxp` fields in `[default_session]` and `[[session]]` are deprecated too. Only `tmuxinator` in `[[session]]` ever did anything: it typed its value into the new session, the same as `startup_command`. Connect to the project by name instead.
+
 ## gum + tmux
 
 If you prefer to use [charmbracelet's gum](https://github.com/charmbracelet/gum) then you can use the following command to connect to a session:

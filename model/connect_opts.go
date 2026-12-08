@@ -7,7 +7,6 @@ import (
 type ConnectOpts struct {
 	Command     string
 	Switch      bool
-	Tmuxinator  bool
 	Background  bool
 	Message     string
 	KillSession string
