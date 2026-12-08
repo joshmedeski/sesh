@@ -27,6 +27,16 @@ import x from './local'`
 	}, Extract(text, "joshmedeski/sesh"))
 }
 
+func TestExtractBareDomains(t *testing.T) {
+	text := "Go to psnprofiles.com, or docs.sesh.dev/guide. mail josh@mail.com. Not main.go, lazy.nvim or https://a.com"
+	assert.Equal(t, []string{
+		"https://psnprofiles.com",
+		"https://docs.sesh.dev/guide",
+		"https://mail.com",
+		"https://a.com",
+	}, Extract(text, ""))
+}
+
 func TestExtractSkipsIssuesWithoutRepo(t *testing.T) {
 	assert.Empty(t, Extract("fixes #42", ""))
 }
