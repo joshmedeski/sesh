@@ -10,6 +10,7 @@ import (
 var (
 	urlRe    = regexp.MustCompile(`(?:https?|ftp|file):/?//[-A-Za-z0-9+&@#/%?=~_|!:,.;]*[-A-Za-z0-9+&@#/%=~_|]`)
 	wwwRe    = regexp.MustCompile(`www\.[a-zA-Z](?:-?[a-zA-Z0-9])+\.[a-zA-Z]{2,}(?:/\S+)*`)
+	domainRe = regexp.MustCompile(`(?:^|[^\w./-])((?:[a-zA-Z0-9](?:[-a-zA-Z0-9]*[a-zA-Z0-9])?\.)+(?:com|org|net|io|dev|app|ai|co|edu|gov)\b(?:/[-A-Za-z0-9+&@#/%?=~_|!:,.;]*[-A-Za-z0-9+&@#/%=~_|])?)`)
 	ipRe     = regexp.MustCompile(`[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(?::[0-9]{1,5})?(?:/\S+)*`)
 	gitRe    = regexp.MustCompile(`(?:ssh://)?git@(\S+)`)
 	ghRe     = regexp.MustCompile(`['"]([A-Za-z0-9-]+/[.A-Za-z0-9-]+)['"]`)
@@ -19,8 +20,8 @@ var (
 )
 
 type match struct {
-	pos int
-	url string
+	pos, start int
+	url        string
 }
 
 // Extract returns the unique links in text, in the order they appear. repo is
@@ -30,7 +31,7 @@ func Extract(text, repo string) []string {
 	add := func(re *regexp.Regexp, group int, toURL func(m string) string) {
 		for _, loc := range re.FindAllStringSubmatchIndex(text, -1) {
 			if url := toURL(text[loc[2*group]:loc[2*group+1]]); url != "" {
-				found = append(found, match{loc[0], url})
+				found = append(found, match{loc[0], loc[2*group], url})
 			}
 		}
 	}
@@ -52,7 +53,14 @@ func Extract(text, repo string) []string {
 		add(issueRe, 1, func(m string) string { return "https://github.com/" + repo + "/issues/" + m })
 	}
 
-	found = slices.DeleteFunc(found, func(m match) bool { return insideURL(text, m.pos) })
+	add(domainRe, 1, func(m string) string { return "https://" + m })
+
+	starts := map[int]bool{}
+	found = slices.DeleteFunc(found, func(m match) bool {
+		dup := starts[m.start]
+		starts[m.start] = true
+		return dup || insideURL(text, m.pos)
+	})
 	slices.SortStableFunc(found, func(a, b match) int { return a.pos - b.pos })
 
 	seen := map[string]bool{}
