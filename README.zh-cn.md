@@ -435,14 +435,14 @@ sesh connect $(sesh list | fzf)
 bind-key "T" run-shell "sesh connect \"$(
   sesh list --icons | fzf-tmux -p 80%,70% \
     --no-sort --ansi --border-label ' sesh ' --prompt '⚡  ' \
-    --header '  ^a all ^t tmux ^g configs ^x zoxide ^d tmux kill ^f find' \
+    --header '  ^a all ^t tmux ^g configs ^x zoxide ^d kill ^f find' \
     --bind 'tab:down,btab:up' \
     --bind 'ctrl-a:change-prompt(⚡  )+reload(sesh list --icons)' \
     --bind 'ctrl-t:change-prompt(🪟  )+reload(sesh list -t --icons)' \
     --bind 'ctrl-g:change-prompt(⚙️  )+reload(sesh list -c --icons)' \
     --bind 'ctrl-x:change-prompt(📁  )+reload(sesh list -z --icons)' \
     --bind 'ctrl-f:change-prompt(🔎  )+reload(fd -H -d 2 -t d -E .Trash . ~)' \
-    --bind 'ctrl-d:execute(tmux kill-session -t {2..})+change-prompt(⚡  )+reload(sesh list --icons)' \
+    --bind 'ctrl-d:execute(sesh kill {2..})+change-prompt(⚡  )+reload(sesh list --icons)' \
     --preview-window 'right:55%' \
     --preview 'sesh preview {}'
 )\""
@@ -837,6 +837,7 @@ Sesh 可以驱动 [herdr](https://herdr.dev) 终端界面。一个 sesh 会话�
 - Herdr 工作区标签不要求唯一。Sesh 会连接到第一个标签匹配的工作区，并且在任何接受会话名称的地方都接受工作区 ID（例如 `wJ`）。
 - `sesh list --panes` 和窗格目标（`window/pane`）仅适用于 tmux，tmuxinator 也是如此。
 - 从 herdr 外部附加时，会先聚焦该工作区，然后启动 `herdr` 客户端（如果设置了 `HERDR_BIN_PATH` 则使用它，否则使用 `PATH` 中的 `herdr`）。
+- 终止打开选择器的那个工作区时，选择器也会关闭，因为 herdr 会在弹出窗口所属的标签页关闭时一并关闭该弹出窗口。
 
 #### Herdr 桌面应用
 

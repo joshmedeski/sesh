@@ -238,6 +238,34 @@ func TestRenameSession(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestKillSession(t *testing.T) {
+	t.Run("closes the workspace matching the label", func(t *testing.T) {
+		h, client, _, _ := newTestHerdr(t)
+		client.EXPECT().Call("workspace.close", map[string]any{"workspace_id": "wK"}).Return(ok(), nil)
+
+		_, err := h.KillSession("sesh")
+
+		require.NoError(t, err)
+	})
+
+	t.Run("accepts a workspace ID", func(t *testing.T) {
+		h, client, _, _ := newTestHerdr(t)
+		client.EXPECT().Call("workspace.close", map[string]any{"workspace_id": "wJ"}).Return(ok(), nil)
+
+		_, err := h.KillSession("wJ")
+
+		require.NoError(t, err)
+	})
+
+	t.Run("unknown workspace closes nothing", func(t *testing.T) {
+		h, _, _, _ := newTestHerdr(t)
+
+		_, err := h.KillSession("missing")
+
+		require.ErrorContains(t, err, `herdr workspace "missing" not found`)
+	})
+}
+
 func TestSwitchOrAttach(t *testing.T) {
 	t.Run("inside herdr only focuses", func(t *testing.T) {
 		h, client, os, _ := newTestHerdr(t)
