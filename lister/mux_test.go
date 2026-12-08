@@ -9,7 +9,6 @@ import (
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/tmux"
-	"github.com/joshmedeski/sesh/v2/tmuxinator"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 	"github.com/stretchr/testify/assert"
 )
@@ -76,8 +75,7 @@ func TestListMuxSessions(t *testing.T) {
 		mockConfig := model.Config{}
 		mockHome := new(home.MockHome)
 		mockZoxide := new(zoxide.MockZoxide)
-		mockTmuxinator := new(tmuxinator.MockTmuxinator)
-		lister := NewLister(mockConfig, mockHome, mockTmux, mockZoxide, mockTmuxinator, nil, nil, nil)
+		lister := NewLister(mockConfig, mockHome, mockTmux, mockZoxide, nil, SourceSet{}, nil, nil, nil)
 
 		realLister, ok := lister.(*RealLister)
 		if !ok {
@@ -168,7 +166,7 @@ func TestGetLastMuxSession(t *testing.T) {
 			mockTmux.On("ListSessions").Return(tt.sessions, nil)
 
 			config := model.Config{Blacklist: tt.blacklist}
-			lister := NewLister(config, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), new(tmuxinator.MockTmuxinator), nil, nil, nil)
+			lister := NewLister(config, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), nil, SourceSet{}, nil, nil, nil)
 
 			session, ok := lister.GetLastMuxSession()
 			assert.Equal(t, tt.wantOk, ok)
@@ -187,8 +185,7 @@ func TestListMuxSessionsError(t *testing.T) {
 		mockConfig := model.Config{}
 		mockHome := new(home.MockHome)
 		mockZoxide := new(zoxide.MockZoxide)
-		mockTmuxinator := new(tmuxinator.MockTmuxinator)
-		lister := NewLister(mockConfig, mockHome, mockTmux, mockZoxide, mockTmuxinator, nil, nil, nil)
+		lister := NewLister(mockConfig, mockHome, mockTmux, mockZoxide, nil, SourceSet{}, nil, nil, nil)
 
 		realLister, ok := lister.(*RealLister)
 		if !ok {
@@ -216,7 +213,7 @@ func TestListMuxInheritsAliasFromConfig(t *testing.T) {
 			{Name: "dotfiles", Alias: "DOT"},
 		},
 	}
-	lister := NewLister(config, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), new(tmuxinator.MockTmuxinator), nil, nil, nil)
+	lister := NewLister(config, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), nil, SourceSet{}, nil, nil, nil)
 
 	realLister, ok := lister.(*RealLister)
 	if !ok {

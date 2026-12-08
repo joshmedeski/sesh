@@ -1,12 +1,15 @@
 package shell
 
 import (
+	"context"
 	"testing"
+	"time"
 
 	"github.com/joshmedeski/sesh/v2/execwrap"
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 )
 
 func TestShellCmd(t *testing.T) {
@@ -114,12 +117,35 @@ func TestShellShellCmd(t *testing.T) {
 	})
 }
 
+func TestShellShellCmdContext(t *testing.T) {
+	newShell := func() *RealShell {
+		mockExec := new(execwrap.MockExec)
+		mockExec.On("LookPath", userShell()).Return(userShell(), nil)
+		return &RealShell{exec: mockExec}
+	}
+
+	t.Run("reports stderr in the error", func(t *testing.T) {
+		_, err := newShell().ShellCmdContext(context.Background(), "echo broken >&2; exit 3", nil)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "broken")
+	})
+
+	t.Run("stops the command when the context times out", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+		defer cancel()
+		start := time.Now()
+		_, err := newShell().ShellCmdContext(ctx, "sleep 5 | cat", nil)
+		require.ErrorIs(t, err, context.DeadlineExceeded)
+		assert.Less(t, time.Since(start), 3*time.Second)
+	})
+}
+
 func TestShellQuote(t *testing.T) {
 	t.Run("wraps plain values in single quotes", func(t *testing.T) {
-		assert.Equal(t, "'hello'", shellQuote("hello"))
+		assert.Equal(t, "'hello'", Quote("hello"))
 	})
 
 	t.Run("escapes embedded single quotes", func(t *testing.T) {
-		assert.Equal(t, `'it'\''s'`, shellQuote("it's"))
+		assert.Equal(t, `'it'\''s'`, Quote("it's"))
 	})
 }

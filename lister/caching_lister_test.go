@@ -24,7 +24,7 @@ func TestCachingLister_TmuxSessionsAreLiveNotTheCachedSnapshot(t *testing.T) {
 	f := newFixture(t, nil)
 	f.config.SessionConfigs = nil
 	f.zoxide.set()
-	f.tmuxinator.configs = nil
+	f.tmuxinator.names = nil
 	cl, _ := f.cached()
 
 	f.tmux.set(&model.MuxSession{Name: "a"}, &model.MuxSession{Name: "b"})
@@ -40,7 +40,7 @@ func TestCachingLister_EmptyTmuxListIsNotServedLater(t *testing.T) {
 	f := newFixture(t, nil)
 	f.config.SessionConfigs = nil
 	f.zoxide.set()
-	f.tmuxinator.configs = nil
+	f.tmuxinator.names = nil
 	f.tmux.set()
 	cl, _ := f.cached()
 	require.Empty(t, listNames(t, cl, lister.ListOptions{}))
@@ -89,7 +89,7 @@ func TestCachingLister_FreshHitRunsNoSlowSource(t *testing.T) {
 
 func TestCachingLister_CachedSourceWithNoRowsIsNotFetchedAgain(t *testing.T) {
 	f := newFixture(t, nil)
-	f.tmuxinator.configs = nil
+	f.tmuxinator.names = nil
 	cl, _ := f.cached()
 	listNames(t, cl, lister.ListOptions{})
 
@@ -101,7 +101,7 @@ func TestCachingLister_CachedSourceWithNoRowsIsNotFetchedAgain(t *testing.T) {
 func TestCachingLister_StaleHitServesStoredSourcesAndRevalidates(t *testing.T) {
 	f := newFixture(t, nil)
 	f.config.SessionConfigs = nil
-	f.tmuxinator.configs = nil
+	f.tmuxinator.names = nil
 	writeCacheFile(t, f.cachePath, storedZoxide("/home/user/old"), longAgo)
 	f.zoxide.set(&model.ZoxideResult{Path: "/home/user/new", Score: 1})
 	started, release := f.zoxide.hold()
@@ -124,7 +124,7 @@ func TestCachingLister_StaleHitServesStoredSourcesAndRevalidates(t *testing.T) {
 func TestCachingLister_StaleHitSurvivesAFailingRefresh(t *testing.T) {
 	f := newFixture(t, nil)
 	f.config.SessionConfigs = nil
-	f.tmuxinator.configs = nil
+	f.tmuxinator.names = nil
 	writeCacheFile(t, f.cachePath, storedZoxide("/home/user/old"), longAgo)
 	before, err := os.ReadFile(f.cachePath)
 	require.NoError(t, err)
@@ -144,7 +144,7 @@ func TestCachingLister_StaleHitSurvivesAFailingRefresh(t *testing.T) {
 func TestCachingLister_SkipReadFetchesTheSlowSourcesAndWritesThem(t *testing.T) {
 	f := newFixture(t, nil)
 	f.config.SessionConfigs = nil
-	f.tmuxinator.configs = nil
+	f.tmuxinator.names = nil
 	writeCacheFile(t, f.cachePath, storedZoxide("/home/user/old"), time.Now())
 	f.zoxide.set(&model.ZoxideResult{Path: "/home/user/new", Score: 1})
 	cl, fc := f.cached()
@@ -213,7 +213,7 @@ func TestCachingLister_ColdStartWithOnlyTmuxinatorRequestedSurvivesAFailingZoxid
 	f.zoxide.fail(errors.New("zoxide is broken"))
 	cl, _ := f.cached()
 
-	got, err := cl.List(lister.ListOptions{Tmuxinator: true})
+	got, err := cl.List(lister.ListOptions{Sources: []string{"tmuxinator"}})
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{"work"}, names(got))
@@ -309,7 +309,7 @@ func TestCachingLister_DelegatesTheOtherListerMethods(t *testing.T) {
 	inner.On("FindConfigSession", "test").Return(session, true)
 	inner.On("FindConfigWildcard", "/path").Return(model.WildcardConfig{}, false)
 	inner.On("FindZoxideSession", "test").Return(session, true)
-	inner.On("FindTmuxinatorConfig", "test").Return(session, true)
+	inner.On("FindSourceSession", "test").Return(session, true)
 	inner.On("ListPanes").Return(model.SeshSessions{}, nil)
 	inner.On("Format", model.SeshSessions{}, lister.ListOptions{}).Return(model.SeshSessions{}, nil)
 	cl := lister.NewCachingLister(inner, cache.NewFileCacheWithPath(filepath.Join(t.TempDir(), "sessions.v2.gob")))
@@ -329,11 +329,37 @@ func TestCachingLister_DelegatesTheOtherListerMethods(t *testing.T) {
 	assert.False(t, ok)
 	_, ok = cl.FindZoxideSession("test")
 	assert.True(t, ok)
-	_, ok = cl.FindTmuxinatorConfig("test")
+	_, ok = cl.FindSourceSession("test")
 	assert.True(t, ok)
 	panes, err := cl.ListPanes()
 	assert.NoError(t, err)
 	assert.Empty(t, panes.OrderedIndex)
 	_, err = cl.Format(model.SeshSessions{}, lister.ListOptions{})
 	assert.NoError(t, err)
+}
+
+func TestCachingLister_FindSourceSessionReadsTheCache(t *testing.T) {
+	f := newFixture(t, nil)
+	cl, _ := f.cached()
+	listNames(t, cl, lister.ListOptions{})
+	calls := f.tmuxinator.calls.Load()
+
+	session, ok := cl.FindSourceSession("work")
+
+	require.True(t, ok)
+	assert.Equal(t, model.SeshSession{Src: "tmuxinator", Name: "work"}, session)
+	_, ok = cl.FindSourceSession("~/code")
+	assert.False(t, ok, "a zoxide row in the cache is not a source session")
+	assert.Equal(t, calls, f.tmuxinator.calls.Load(), "no list_command ran")
+}
+
+func TestCachingLister_FindSourceSessionWithoutACacheListsLive(t *testing.T) {
+	f := newFixture(t, nil)
+	cl, _ := f.cached()
+
+	session, ok := cl.FindSourceSession("work")
+
+	require.True(t, ok)
+	assert.Equal(t, "tmuxinator", session.Src)
+	assert.EqualValues(t, 1, f.tmuxinator.calls.Load())
 }

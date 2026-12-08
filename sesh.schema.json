@@ -31,7 +31,7 @@
     },
     "sort_order": {
       "type": "array",
-      "description": "Order in which session sources appear in the list (running, config, tmuxinator, zoxide; tmux is a deprecated alias for running). An entry may be a source name, listed as its own block, or a nested array of source names, merged into a single block ordered by zoxide score.",
+      "description": "Order in which session sources appear in the list (running, config, zoxide, tmuxinator, or a [[source]] name; tmux is a deprecated alias for running). An entry may be a source name, listed as its own block, or a nested array of source names, merged into a single block ordered by zoxide score.",
       "items": {
         "oneOf": [
           {
@@ -279,9 +279,48 @@
       },
       "additionalProperties": false
     },
+    "default_sources": {
+      "type": "array",
+      "description": "Sources `sesh list` and `sesh picker` show when no source flag is given (running, config, zoxide, pane, tmuxinator, or a [[source]] name). Defaults to running, config, the enabled built-in sources, every [[source]] in config order, then zoxide.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "source": {
+      "type": "array",
+      "description": "Custom session sources: a shell command that lists session names, and how to connect to one of them",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Source name, used as the session's source, in --source, sort_order, default_sources, [icons.<name>], {source} and `sesh list --json`. Naming it tmuxinator replaces the built-in tmuxinator source"
+          },
+          "list_command": {
+            "type": "string",
+            "description": "Shell command that lists the sessions: one name per line, or a JSON array of objects with a name and an optional path. Runs with a 5 second timeout; a failure lists nothing"
+          },
+          "connect_command": {
+            "type": "string",
+            "description": "Shell command that creates a session named exactly {} without attaching to it. sesh switches to the session afterwards"
+          },
+          "startup_command": {
+            "type": "string",
+            "description": "Used when connect_command is empty: sesh creates the session and runs this command in it. {} is replaced with the session name"
+          },
+          "mux": {
+            "type": "string",
+            "description": "Only enable the source under this multiplexer. Empty means every multiplexer",
+            "enum": ["tmux", "herdr", "herdr-app", "rex"]
+          }
+        },
+        "required": ["name", "list_command"],
+        "additionalProperties": false
+      }
+    },
     "icons": {
       "type": "object",
-      "description": "Default icon and color for each session source, used in the picker and `sesh list --icons`. Running sessions use the key of the active multiplexer (tmux, herdr, herdr-app, or rex). Icons set on a [[session]], [[wildcard]], or [[worktree]] take precedence. Omitted fields keep the built-in glyph and color.",
+      "description": "Default icon and color for each session source, used in the picker and `sesh list --icons`. Running sessions use the key of the active multiplexer (tmux, herdr, herdr-app, or rex), and a [[source]] uses its name. Icons set on a [[session]], [[wildcard]], or [[worktree]] take precedence. Omitted fields keep the built-in glyph and color.",
       "properties": {
         "tmux": { "$ref": "#/definitions/sourceIcon" },
         "herdr": { "$ref": "#/definitions/sourceIcon" },
@@ -293,7 +332,7 @@
         "pane": { "$ref": "#/definitions/sourceIcon" },
         "tmux-pane": { "$ref": "#/definitions/sourceIcon", "description": "Deprecated: use pane" }
       },
-      "additionalProperties": false
+      "additionalProperties": { "$ref": "#/definitions/sourceIcon", "description": "Icon for a [[source]] by its name" }
     },
     "default_session": {
       "type": "object",

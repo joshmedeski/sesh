@@ -18,3 +18,10 @@ func configStrategy(s *RealStartup, session model.SeshSession) (string, error) {
 	}
 	return "", nil
 }
+
+func sourceStrategy(_ *RealStartup, session model.SeshSession) (string, error) {
+	if session.Src == "config" {
+		return "", nil
+	}
+	return session.StartupCommand, nil
+}

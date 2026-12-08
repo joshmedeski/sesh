@@ -7,7 +7,6 @@ import (
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/tmux"
-	"github.com/joshmedeski/sesh/v2/tmuxinator"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 	"github.com/stretchr/testify/assert"
 )
@@ -16,7 +15,6 @@ func TestFindConfigWildcard(t *testing.T) {
 	mockHome := new(home.MockHome)
 	mockZoxide := new(zoxide.MockZoxide)
 	mockTmux := new(tmux.MockTmux)
-	mockTmuxinator := new(tmuxinator.MockTmuxinator)
 
 	config := model.Config{
 		WildcardConfigs: []model.WildcardConfig{
@@ -35,7 +33,7 @@ func TestFindConfigWildcard(t *testing.T) {
 			},
 		},
 	}
-	lister := NewLister(config, mockHome, mockTmux, mockZoxide, mockTmuxinator, nil, nil, nil)
+	lister := NewLister(config, mockHome, mockTmux, mockZoxide, nil, SourceSet{}, nil, nil, nil)
 	realLister, ok := lister.(*RealLister)
 	if !ok {
 		log.Fatal("Cannot convert lister to *RealLister")

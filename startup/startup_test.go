@@ -546,3 +546,29 @@ func TestExecDisableStartupCommandKeepsOwnPanes(t *testing.T) {
 
 	assert.NoError(t, err)
 }
+
+func TestExecRunsACustomSourceStartupCommandFirst(t *testing.T) {
+	mLister := lister.NewMockLister(t)
+	mTmux := tmux.NewMockTmux(t)
+	mTmux.EXPECT().NextWindowInSession("web").Return("", nil)
+	mTmux.EXPECT().SendKeys("web:", "ssh 'web'").Return("", nil)
+	mLister.EXPECT().FindConfigWildcard("/home/user").Return(model.WildcardConfig{}, false)
+
+	s := &RealStartup{
+		lister: mLister,
+		mux:    mTmux,
+		config: model.Config{DefaultSessionConfig: model.DefaultSessionConfig{StartupCommand: "nvim"}},
+	}
+
+	message, err := s.Exec(model.SeshSession{Src: "devbox", Name: "web", Path: "/home/user", StartupCommand: "ssh 'web'"})
+
+	assert.NoError(t, err)
+	assert.Equal(t, "executing startup command: ssh 'web'", message)
+}
+
+func TestSourceStrategyIgnoresConfigSessions(t *testing.T) {
+	command, err := sourceStrategy(nil, model.SeshSession{Src: "config", Name: "notes", StartupCommand: "nvim {}"})
+
+	assert.NoError(t, err)
+	assert.Empty(t, command)
+}

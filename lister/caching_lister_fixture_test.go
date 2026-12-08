@@ -2,6 +2,7 @@ package lister_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/gob"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"github.com/joshmedeski/sesh/v2/icon"
 	"github.com/joshmedeski/sesh/v2/lister"
 	"github.com/joshmedeski/sesh/v2/model"
+	"github.com/joshmedeski/sesh/v2/shell"
 	"github.com/joshmedeski/sesh/v2/tmux"
 )
 
@@ -151,28 +153,30 @@ func (z *fakeZoxide) Add(string) error                          { return nil }
 func (z *fakeZoxide) Query(string) (*model.ZoxideResult, error) { return nil, nil }
 func (z *fakeZoxide) Remove(string) error                       { return nil }
 
-type fakeTmuxinator struct {
-	mu      sync.Mutex
-	configs []*model.TmuxinatorConfig
+type fakeSourceShell struct {
+	*shell.MockShell
+
+	mu    sync.Mutex
+	names []string
 
 	calls atomic.Int32
 }
 
-func (t *fakeTmuxinator) List() ([]*model.TmuxinatorConfig, error) {
-	t.calls.Add(1)
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.configs, nil
+func (s *fakeSourceShell) ShellCmdContext(context.Context, string, map[string]string) (string, error) {
+	s.calls.Add(1)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return strings.Join(s.names, "\n"), nil
 }
 
-func (t *fakeTmuxinator) Start(string) (string, error) { return "", nil }
+var fixtureSources = lister.SourceSet{Enabled: []model.SourceConfig{{Name: "tmuxinator", ListCommand: "tmuxinator list"}}}
 
 // fixture is one machine: a tmux server, zoxide, tmuxinator and a config, plus
 // the cache file a CachingLister over them reads and writes.
 type fixture struct {
 	tmux       *fakeTmux
 	zoxide     *fakeZoxide
-	tmuxinator *fakeTmuxinator
+	tmuxinator *fakeSourceShell
 	config     model.Config
 	cachePath  string
 	t          *testing.T
@@ -201,7 +205,7 @@ func newFixture(t *testing.T, tweak func(*model.Config)) *fixture {
 			windowNames: map[string][]string{"main": {"editor", "shell"}, "dev": {"server"}},
 		},
 		zoxide:     &fakeZoxide{},
-		tmuxinator: &fakeTmuxinator{configs: []*model.TmuxinatorConfig{{Name: "work"}}},
+		tmuxinator: &fakeSourceShell{MockShell: new(shell.MockShell), names: []string{"work"}},
 		config:     config,
 		cachePath:  filepath.Join(t.TempDir(), "sessions.v2.gob"),
 		t:          t,
@@ -220,7 +224,7 @@ func newFixture(t *testing.T, tweak func(*model.Config)) *fixture {
 
 // real is the uncached lister over the machine.
 func (f *fixture) real() lister.SourceLister {
-	return lister.NewLister(f.config, fakeHome{}, f.tmux, f.zoxide, f.tmuxinator,
+	return lister.NewLister(f.config, fakeHome{}, f.tmux, f.zoxide, f.tmuxinator, fixtureSources,
 		formatter.NewFormatter(icon.NewIcon(f.config, "")), nil, nil)
 }
 

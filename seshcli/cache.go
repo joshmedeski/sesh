@@ -19,7 +19,7 @@ func newCacheRefreshCommand(base *BaseDeps) *cobra.Command {
 	return &cobra.Command{
 		Use:   "refresh",
 		Short: "Rebuild the session list cache from live data",
-		Long: `Fetch the slow sources (zoxide and tmuxinator) and rewrite the cache,
+		Long: `Fetch the slow sources (zoxide and custom sources) and rewrite the cache,
 so the next 'sesh list' reflects changes made outside 'sesh connect'
 (which refreshes the cache itself). tmux sessions are never cached and
 need no refresh.

@@ -20,7 +20,7 @@ type RealIcon struct {
 }
 
 func NewIcon(config model.Config, mux string) Icon {
-	glyphs, _ := SourceGlyphs(config.Icons)
+	glyphs, _ := SourceGlyphs(config.Icons, config.SourceConfigs)
 	return &RealIcon{glyphs: glyphs.ForMux(mux)}
 }
 
@@ -44,10 +44,19 @@ var defaultGlyphs = Glyphs{
 	"pane":       {Icon: "", ColorCode: ansi.Green},
 }
 
-func SourceGlyphs(icons map[string]model.SourceIcon) (Glyphs, error) {
-	glyphs := make(Glyphs, len(defaultGlyphs))
+var defaultSourceGlyph = Glyph{Icon: "", ColorCode: ansi.White}
+
+// SourceGlyphs is the glyph of every built-in source and of each configured
+// source, with the [icons] overrides applied.
+func SourceGlyphs(icons map[string]model.SourceIcon, sources []model.SourceConfig) (Glyphs, error) {
+	glyphs := make(Glyphs, len(defaultGlyphs)+len(sources))
 	for src, g := range defaultGlyphs {
 		glyphs[src] = g
+	}
+	for _, src := range sources {
+		if _, ok := glyphs[src.Name]; !ok {
+			glyphs[src.Name] = defaultSourceGlyph
+		}
 	}
 
 	var errs []error
@@ -57,7 +66,7 @@ func SourceGlyphs(icons map[string]model.SourceIcon) (Glyphs, error) {
 		}
 		g, ok := glyphs[src]
 		if !ok {
-			errs = append(errs, fmt.Errorf("icons: unknown source %q (use tmux, herdr, herdr-app, rex, config, zoxide, tmuxinator, or pane)", src))
+			errs = append(errs, fmt.Errorf("icons: unknown source %q (use tmux, herdr, herdr-app, rex, config, zoxide, tmuxinator, pane, or a [[source]] name)", src))
 			continue
 		}
 		if override.Color != "" {
