@@ -831,6 +831,7 @@ Notes when running on herdr:
 - Herdr workspace labels don't have to be unique. Sesh connects to the first workspace whose label matches, and accepts a workspace ID (for example `wJ`) anywhere it accepts a session name.
 - `sesh list --panes` and pane targets (`window/pane`) are tmux-only, as is tmuxinator.
 - Attaching from outside herdr focuses the workspace and then launches the `herdr` client (`HERDR_BIN_PATH` if set, otherwise `herdr` on your `PATH`).
+- Killing the workspace the picker was opened from also closes the picker, because herdr closes a popup along with the tab it was opened from.
 
 #### Herdr desktop app
 
