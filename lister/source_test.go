@@ -214,7 +214,7 @@ func fakeTmuxinatorOnPath(t *testing.T, script string) string {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "tmuxinator"), []byte("#!/bin/sh\n"+script), 0o755))
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("SHELL", "/bin/sh")
+	t.Setenv("SHELL", "")
 	return dir
 }
 
