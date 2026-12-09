@@ -39,8 +39,8 @@ func connectToSource(c *RealConnector, connection model.Connection, opts model.C
 		connection.Session = c.sourceSession(src, connection.Session)
 		return connectToMux(c, connection, opts)
 	}
-	name := connection.Session.Name
-	if err := c.runConnectCommand(src, name); err != nil {
+	name, err := c.runConnectCommand(src, connection.Session.Name)
+	if err != nil {
 		return "", err
 	}
 	if opts.Background {
@@ -49,14 +49,25 @@ func connectToSource(c *RealConnector, connection model.Connection, opts model.C
 	return c.focusSession(name, opts.Switch, "")
 }
 
-func (c *RealConnector) runConnectCommand(src model.SourceConfig, name string) error {
-	if _, err := c.shell.ShellCmd(src.ConnectCommand, map[string]string{"{}": name}); err != nil {
-		return fmt.Errorf("source %s: connect_command for %q failed: %w", src.Name, name, err)
+func (c *RealConnector) runConnectCommand(src model.SourceConfig, name string) (string, error) {
+	out, err := c.shell.ShellCmd(src.ConnectCommand, map[string]string{"{}": name})
+	if err != nil {
+		return "", fmt.Errorf("source %s: connect_command for %q failed: %w", src.Name, name, err)
+	}
+	if printed := lastLine(out); printed != "" && printed != name {
+		if _, exists := c.lister.FindMuxSession(printed); exists {
+			return printed, nil
+		}
 	}
 	if _, exists := c.lister.FindMuxSession(name); !exists {
-		return fmt.Errorf("source %s: connect_command did not create session %q", src.Name, name)
+		return "", fmt.Errorf("source %s: connect_command did not create session %q", src.Name, name)
 	}
-	return nil
+	return name, nil
+}
+
+func lastLine(out string) string {
+	out = strings.TrimSpace(out)
+	return strings.TrimSpace(out[strings.LastIndex(out, "\n")+1:])
 }
 
 func (c *RealConnector) sourceSession(src model.SourceConfig, session model.SeshSession) model.SeshSession {

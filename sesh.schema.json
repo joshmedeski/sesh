@@ -302,7 +302,7 @@
           },
           "connect_command": {
             "type": "string",
-            "description": "Shell command that creates a session named exactly {} without attaching to it. sesh switches to the session afterwards"
+            "description": "Shell command that creates a session without attaching to it. sesh switches to the session named on its last line of output, or to {} when that line names no running session"
           },
           "startup_command": {
             "type": "string",

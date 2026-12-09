@@ -43,7 +43,12 @@ func (c *RealConnector) ensureSession(name string) (model.SeshSession, error) {
 	}
 	if src, ok := c.source(connection.Session.Src); ok {
 		if src.ConnectCommand != "" {
-			return connection.Session, c.runConnectCommand(src, connection.Session.Name)
+			name, err := c.runConnectCommand(src, connection.Session.Name)
+			if err != nil {
+				return model.SeshSession{}, err
+			}
+			connection.Session.Name = name
+			return connection.Session, nil
 		}
 		connection.Session = c.sourceSession(src, connection.Session)
 	}

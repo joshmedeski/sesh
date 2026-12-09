@@ -73,6 +73,43 @@ func TestConnectToSource_BackgroundSkipsTheSwitch(t *testing.T) {
 	assert.Equal(t, "sys", out)
 }
 
+func TestConnectToSource_SwitchesToTheSessionTheCommandPrints(t *testing.T) {
+	c, m := sourceConnector(t)
+	m.shell.EXPECT().ShellCmd(tmuxinatorSource.ConnectCommand, map[string]string{"{}": "box"}).Return("creating\nhome@box\n", nil)
+	m.lister.EXPECT().FindMuxSession("home@box").Return(model.SeshSession{Name: "home@box"}, true)
+	m.tmux.EXPECT().SwitchOrAttach("home@box", model.ConnectOpts{}).Return("", nil)
+
+	_, err := connectToSource(c, sourceConnection("tmuxinator", "box"), model.ConnectOpts{})
+
+	require.NoError(t, err)
+}
+
+func TestConnectToSource_IgnoresPrintedTextThatIsNotASession(t *testing.T) {
+	c, m := sourceConnector(t)
+	m.shell.EXPECT().ShellCmd(tmuxinatorSource.ConnectCommand, map[string]string{"{}": "sys"}).Return("Starting project\n", nil)
+	m.lister.EXPECT().FindMuxSession("Starting project").Return(model.SeshSession{}, false)
+	m.lister.EXPECT().FindMuxSession("sys").Return(model.SeshSession{Name: "sys"}, true)
+
+	out, err := connectToSource(c, sourceConnection("tmuxinator", "sys"), model.ConnectOpts{Background: true})
+
+	require.NoError(t, err)
+	assert.Equal(t, "sys", out)
+}
+
+func TestEnsureSession_ReturnsTheSessionTheCommandPrints(t *testing.T) {
+	c, m := sourceConnector(t)
+	m.tmux.EXPECT().IsAttached().Return(true)
+	m.lister.EXPECT().FindMuxSession("box").Return(model.SeshSession{}, false).Once()
+	m.lister.EXPECT().FindSourceSession("box").Return(model.SeshSession{Src: "tmuxinator", Name: "box"}, true)
+	m.shell.EXPECT().ShellCmd(tmuxinatorSource.ConnectCommand, map[string]string{"{}": "box"}).Return("home@box", nil)
+	m.lister.EXPECT().FindMuxSession("home@box").Return(model.SeshSession{Name: "home@box"}, true)
+
+	got, err := c.ensureSession("box")
+
+	require.NoError(t, err)
+	assert.Equal(t, "home@box", got.Name)
+}
+
 func TestConnectToSource_FailsWhenTheCommandCreatesNoSession(t *testing.T) {
 	c, m := sourceConnector(t)
 	m.shell.EXPECT().ShellCmd(tmuxinatorSource.ConnectCommand, map[string]string{"{}": "sys"}).Return("", nil)

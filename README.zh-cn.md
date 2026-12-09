@@ -657,7 +657,7 @@ color = "cyan"
 |---|---|---|
 | `name` | 是 | 来源名称，用于 `--source`、`sort_order`、`default_sources`、`[icons.<name>]`、`{source}` 和 `sesh list --json`。不能是 `running`、`pane`、`config`、`zoxide`、`tmux` 或 `tmux-pane`。 |
 | `list_command` | 是 | 一条 shell 命令，其输出列出会话。 |
-| `connect_command` | 否 | 创建会话的 shell 命令。`{}` 会被替换为会话名称。sesh 随后会切换到该会话。 |
+| `connect_command` | 否 | 创建会话的 shell 命令。`{}` 会被替换为会话名称。sesh 随后会切换到该会话：命令输出最后一行所指的会话，否则为 `{}`。 |
 | `startup_command` | 否 | 在 `connect_command` 为空时使用。sesh 创建会话并在其中运行此命令，与 `[[session]]` 的启动命令相同。`{}` 是会话名称。 |
 | `mux` | 否 | 仅在此[多路复用器](#多路复用器)下启用该来源：`tmux`、`herdr`、`herdr-app` 或 `rex`。为空表示全部启用。 |
 
@@ -665,7 +665,7 @@ color = "cyan"
 
 **列出。** `list_command` 通过您的 `$SHELL` 运行。输出的每个非空行都是一个会话名称。如果输出是一个 JSON 对象数组，则每个对象是一行：`name` 必填，`path` 可选（会展开 `~`），其他键会被忽略。重复列出的名称保留第一个。命令失败、未安装或运行超过 5 秒时，该来源不列出任何内容并记录一条警告；它永远不会导致 `sesh list` 失败。
 
-**连接。** 设置了 `connect_command` 时，sesh 会运行它，然后切换到该会话，使用 `-b` / `--background` 时则留在原处。该命令必须创建一个名称恰好为 `{}` 的会话，并且不能附加到它；如果命令结束后不存在这样的会话，`sesh connect` 会失败。没有 `connect_command` 时，sesh 会在该行的 `path`（没有时为您的主目录）中创建会话并在其中运行 `startup_command`，适用于任何多路复用器。如果同名会话已在运行，sesh 会切换过去。来源会话优先于同名的 `[[session]]` 块或目录；当两个来源列出同一名称时，配置顺序中靠前的来源优先。
+**连接。** 设置了 `connect_command` 时，sesh 会运行它，然后切换到该会话，使用 `-b` / `--background` 时则留在原处。该命令必须创建一个会话，并且不能附加到它。如果它输出的最后一行是一个正在运行的会话名称，sesh 会切换到该会话，因此命令可以自行决定会话名称（例如为 Rex 主机行创建 `home@{}`）。否则会话名称必须恰好为 `{}`；如果两者都不存在，`sesh connect` 会失败。没有 `connect_command` 时，sesh 会在该行的 `path`（没有时为您的主目录）中创建会话并在其中运行 `startup_command`，适用于任何多路复用器。如果同名会话已在运行，sesh 会切换过去。来源会话优先于同名的 `[[session]]` 块或目录；当两个来源列出同一名称时，配置顺序中靠前的来源优先。
 
 **选择来源。** `sesh list` 和 `sesh picker` 上的 `--source <name>` 只显示该来源，可以重复使用，也可以与 `-t`、`-c` 和 `-z` 组合。不带来源参数时，列表显示 `running`、`config`、内置来源、按配置顺序排列的每个 `[[source]]`，然后是 `zoxide`。设置 `default_sources` 可以更改这个列表；未包含在其中的来源仍可通过 `--source` 列出，`sesh connect` 也仍能找到它：
 

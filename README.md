@@ -660,7 +660,7 @@ color = "cyan"
 |---|---|---|
 | `name` | yes | The source name, used in `--source`, `sort_order`, `default_sources`, `[icons.<name>]`, `{source}` and `sesh list --json`. It can't be `running`, `pane`, `config`, `zoxide`, `tmux` or `tmux-pane`. |
 | `list_command` | yes | A shell command whose output lists the sessions. |
-| `connect_command` | no | A shell command that creates the session. `{}` is replaced with the session name. sesh switches to the session afterwards. |
+| `connect_command` | no | A shell command that creates the session. `{}` is replaced with the session name. sesh switches to the session afterwards: the one named on the command's last line of output, or `{}`. |
 | `startup_command` | no | Used when `connect_command` is empty. sesh creates the session and runs this in it, like a `[[session]]` startup command. `{}` is the session name. |
 | `mux` | no | Only enable the source under this [multiplexer](#multiplexers): `tmux`, `herdr`, `herdr-app` or `rex`. Empty means all of them. |
 
@@ -668,7 +668,7 @@ color = "cyan"
 
 **Listing.** `list_command` runs through your `$SHELL`. Each non-empty line of its output is a session name. If the output is a JSON array of objects instead, each object is a row: `name` is required, `path` is optional (`~` is expanded) and other keys are ignored. A name listed twice keeps the first. A command that fails, isn't installed, or takes longer than 5 seconds lists nothing and logs a warning; it never fails `sesh list`.
 
-**Connecting.** With `connect_command`, sesh runs it and then switches to the session, or stays put with `-b` / `--background`. The command must create a session named exactly `{}` and must not attach to it; if no such session exists afterwards, `sesh connect` fails. Without `connect_command`, sesh creates the session in the row's `path` (your home directory when there is none) and runs `startup_command` in it, on any multiplexer. If a session with that name is already running, sesh switches to it. A source session wins over a `[[session]]` block or a directory with the same name, and when two sources list the same name the first one in config order wins.
+**Connecting.** With `connect_command`, sesh runs it and then switches to the session, or stays put with `-b` / `--background`. The command must create a session and must not attach to it. If the last line it prints names a running session, sesh switches to that one, so a command can pick its own session name (for example a Rex host row that creates `home@{}`). Otherwise the session must be named exactly `{}`; if neither exists afterwards, `sesh connect` fails. Without `connect_command`, sesh creates the session in the row's `path` (your home directory when there is none) and runs `startup_command` in it, on any multiplexer. If a session with that name is already running, sesh switches to it. A source session wins over a `[[session]]` block or a directory with the same name, and when two sources list the same name the first one in config order wins.
 
 **Picking sources.** `--source <name>` on `sesh list` and `sesh picker` shows only that source, and can be repeated or combined with `-t`, `-c` and `-z`. Without a source flag, the list shows `running`, `config`, the built-in sources, every `[[source]]` in config order, then `zoxide`. Set `default_sources` to change that list; a source left out of it is still listed by `--source` and still found by `sesh connect`:
 
