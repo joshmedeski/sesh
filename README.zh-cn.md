@@ -241,6 +241,19 @@ pixi global install sesh
 
 有关如何通过 nix 平台安装 sesh 的说明，请参阅 [nix 软件包目录](https://search.nixos.org/packages?channel=unstable&show=sesh&from=0&size=50&sort=relevance&type=packages&query=sesh)。
 
+Home Manager 用户可以启用 [`programs.sesh`](https://nix-community.github.io/home-manager/options.xhtml#opt-programs.sesh.enable) 模块，它会安装 sesh 并根据 `programs.sesh.settings` 生成 `sesh.toml`：
+
+```nix
+programs.sesh = {
+  enable = true;
+  settings = {
+    session = [
+      { name = "Downloads 📥"; path = "~/Downloads"; }
+    ];
+  };
+};
+```
+
 </details>
 
 **注意：** 您希望在其他包管理器上使用它吗？[创建一个 issue](https://github.com/joshmedeski/sesh/issues/new) 让我知道！

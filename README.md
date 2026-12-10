@@ -241,6 +241,19 @@ pixi global install sesh
 
 See the [nix package directory](https://search.nixos.org/packages?channel=unstable&show=sesh&from=0&size=50&sort=relevance&type=packages&query=sesh) for instructions on how to install sesh through the nix platform.
 
+Home Manager users can enable the [`programs.sesh`](https://nix-community.github.io/home-manager/options.xhtml#opt-programs.sesh.enable) module, which installs sesh and writes `sesh.toml` from `programs.sesh.settings`:
+
+```nix
+programs.sesh = {
+  enable = true;
+  settings = {
+    session = [
+      { name = "Downloads 📥"; path = "~/Downloads"; }
+    ];
+  };
+};
+```
+
 </details>
 
 **Note:** Do you want this on another package manager? [Create an issue](https://github.com/joshmedeski/sesh/issues/new) and let me know!
