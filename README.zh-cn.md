@@ -260,7 +260,7 @@ programs.sesh = {
 
 ### 升级通知
 
-当有新版本发布时，`sesh picker` 会在过滤输入框下方的那一行显示提示，`sesh --version` 会将其输出到 stderr，并附上升级方式（`brew upgrade sesh`、`go install` 或发布页面链接）。sesh 每天最多向 GitHub 查询一次，并将结果缓存在 `$XDG_CACHE_HOME/sesh/latest-release.v1.json`。通过 Nix 安装时不会显示该提示，因为升级由 Nix 管理。设置 `SESH_NO_UPDATE_NOTIFIER=1` 可将其关闭。
+当有新版本发布时，`sesh picker` 会在过滤输入框下方显示提示，`sesh --version` 会将其输出到 stderr，并附上升级方式（`brew upgrade sesh`、`go install` 或发布页面链接）。sesh 每天最多向 GitHub 查询一次，并将结果缓存在 `$XDG_CACHE_HOME/sesh/latest-release.v1.json`。通过 Nix 安装时不会显示该提示，因为升级由 Nix 管理。设置 `SESH_NO_UPDATE_NOTIFIER=1` 可将其关闭。
 
 ## Shell 补全
 
