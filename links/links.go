@@ -7,12 +7,14 @@ import (
 	"strings"
 )
 
+const nonQuote = `[^\s"'` + "`" + `]`
+
 var (
 	urlRe    = regexp.MustCompile(`(?:https?|ftp|file):/?//[-A-Za-z0-9+&@#/%?=~_|!:,.;]*[-A-Za-z0-9+&@#/%=~_|]`)
-	wwwRe    = regexp.MustCompile(`www\.[a-zA-Z](?:-?[a-zA-Z0-9])+\.[a-zA-Z]{2,}(?:/\S+)*`)
+	wwwRe    = regexp.MustCompile(`www\.[a-zA-Z](?:-?[a-zA-Z0-9])+\.[a-zA-Z]{2,}(?:/` + nonQuote + `+)*`)
 	domainRe = regexp.MustCompile(`(?:^|[^\w./-])((?:[a-zA-Z0-9](?:[-a-zA-Z0-9]*[a-zA-Z0-9])?\.)+(?:com|org|net|io|dev|app|ai|co|edu|gov)\b(?:/[-A-Za-z0-9+&@#/%?=~_|!:,.;]*[-A-Za-z0-9+&@#/%=~_|])?)`)
-	ipRe     = regexp.MustCompile(`[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(?::[0-9]{1,5})?(?:/\S+)*`)
-	gitRe    = regexp.MustCompile(`(?:ssh://)?git@(\S+)`)
+	ipRe     = regexp.MustCompile(`[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(?::[0-9]{1,5})?(?:/` + nonQuote + `+)*`)
+	gitRe    = regexp.MustCompile(`(?:ssh://)?git@(` + nonQuote + `+)`)
 	ghRe     = regexp.MustCompile(`['"]([A-Za-z0-9-]+/[.A-Za-z0-9-]+)['"]`)
 	npmRe    = regexp.MustCompile(`import\s+[^"';]*["']([^.][^"';]*)["']`)
 	issueRe  = regexp.MustCompile(`(?:^|[^\w/&#])#(\d+)\b`)

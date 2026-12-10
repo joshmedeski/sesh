@@ -37,6 +37,16 @@ func TestExtractBareDomains(t *testing.T) {
 	}, Extract(text, ""))
 }
 
+func TestExtractStripsWrappingQuotes(t *testing.T) {
+	text := "'www.sesh.dev/docs' \"10.0.0.1/health\" `git@github.com:joshmedeski/sesh.git` \"ssh://git@gitlab.com/org/repo.git\""
+	assert.Equal(t, []string{
+		"http://www.sesh.dev/docs",
+		"http://10.0.0.1/health",
+		"https://github.com/joshmedeski/sesh",
+		"https://gitlab.com/org/repo",
+	}, Extract(text, ""))
+}
+
 func TestExtractSkipsIssuesWithoutRepo(t *testing.T) {
 	assert.Empty(t, Extract("fixes #42", ""))
 }
