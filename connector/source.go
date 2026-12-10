@@ -54,15 +54,20 @@ func (c *RealConnector) runConnectCommand(src model.SourceConfig, name string) (
 	if err != nil {
 		return "", fmt.Errorf("source %s: connect_command for %q failed: %w", src.Name, name, err)
 	}
-	if printed := lastLine(out); printed != "" && printed != name {
+	printed := lastLine(out)
+	printedOther := printed != "" && printed != name
+	if printedOther {
 		if _, exists := c.lister.FindMuxSession(printed); exists {
 			return printed, nil
 		}
 	}
-	if _, exists := c.lister.FindMuxSession(name); !exists {
-		return "", fmt.Errorf("source %s: connect_command did not create session %q", src.Name, name)
+	if _, exists := c.lister.FindMuxSession(name); exists {
+		return name, nil
 	}
-	return name, nil
+	if printedOther {
+		return "", fmt.Errorf("source %s: connect_command did not create session %q or %q", src.Name, printed, name)
+	}
+	return "", fmt.Errorf("source %s: connect_command did not create session %q", src.Name, name)
 }
 
 func lastLine(out string) string {

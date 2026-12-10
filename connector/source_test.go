@@ -120,6 +120,17 @@ func TestConnectToSource_FailsWhenTheCommandCreatesNoSession(t *testing.T) {
 	assert.EqualError(t, err, `source tmuxinator: connect_command did not create session "sys"`)
 }
 
+func TestConnectToSource_FailureNamesTheSessionTheCommandPrinted(t *testing.T) {
+	c, m := sourceConnector(t)
+	m.shell.EXPECT().ShellCmd(tmuxinatorSource.ConnectCommand, map[string]string{"{}": "box"}).Return("shy-prairie@box\n", nil)
+	m.lister.EXPECT().FindMuxSession("shy-prairie@box").Return(model.SeshSession{}, false)
+	m.lister.EXPECT().FindMuxSession("box").Return(model.SeshSession{}, false)
+
+	_, err := connectToSource(c, sourceConnection("tmuxinator", "box"), model.ConnectOpts{})
+
+	assert.EqualError(t, err, `source tmuxinator: connect_command did not create session "shy-prairie@box" or "box"`)
+}
+
 func TestConnectToSource_ReportsAFailingCommand(t *testing.T) {
 	c, m := sourceConnector(t)
 	m.shell.EXPECT().ShellCmd(tmuxinatorSource.ConnectCommand, map[string]string{"{}": "sys"}).Return("", errors.New("boom"))
