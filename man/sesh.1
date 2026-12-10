@@ -11,11 +11,6 @@ Sesh is a smart terminal session manager that helps you create and manage tmux s
 path to config file
 .SH COMMANDS
 .TP
-\fBbuild\fP
-.RS 4
-Build the project of the current session
-.RE
-.TP
 \fBcache\fP
 .RS 4
 Manage the session list cache
@@ -317,6 +312,11 @@ Rename the session to include its issue title
 \fBroot\fP
 .RS 4
 Show the root from the active session
+.RE
+.TP
+\fBrun\fP <script>
+.RS 4
+Run a project script, like build or dev, in the current session
 .RE
 .TP
 \fBurl\fP

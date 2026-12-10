@@ -880,28 +880,28 @@ set -g detach-on-destroy off  # 关闭会话时不要退出 tmux
 bind -N "last-session (via sesh) " L run-shell "sesh last"
 ```
 
-### 构建
+### 运行项目脚本
 
-`sesh build` 构建当前会话的项目。它在会话的目录中运行，并使用第一个匹配项：
+`sesh run <script>` 在当前会话的目录中运行项目脚本，例如 `build` 或 `dev`。它使用第一个匹配项：
 
-1. `sesh.toml` 中为该会话设置的 `build`
-2. 存在 `justfile` 时运行 `just build`
-3. 存在 `Makefile` 时运行 `make build`
-4. 存在 `package.json` 时运行 `<包管理器> run build`：根据锁文件选择 `bun`、`pnpm` 或 `yarn`，否则使用 `npm`
+1. `sesh.toml` 中该会话 `run` 表里的脚本
+2. 存在 `justfile` 时运行 `just <script>`
+3. 存在 `Makefile` 时运行 `make <script>`
+4. 存在 `package.json` 时运行 `<包管理器> run <script>`：根据锁文件选择 `bun`、`pnpm` 或 `yarn`，否则使用 `npm`
 
 ```toml
 [[session]]
 name = "sesh"
 path = "~/c/sesh"
-build = "go build -o ~/go/bin/sesh"
+run = { build = "go build -o ~/go/bin/sesh", dev = "air" }
 ```
 
 在您的 `tmux.conf` 中绑定它，例如在分屏、弹出窗口或新窗口中：
 
 ```sh
-bind -N "build (via sesh)" b split-window -v -l 10 "sesh build; read"
-bind -N "build (via sesh)" b display-popup -w 80% -h 80% "sesh build"
-bind -N "build (via sesh)" b new-window -n build "sesh build && exit; read"
+bind -N "build (via sesh)" b split-window -v -l 10 "sesh run build; read"
+bind -N "build (via sesh)" b display-popup -w 80% -h 80% "sesh run build"
+bind -N "dev server (via sesh)" D new-window -n dev "sesh run dev"
 ```
 
 ### 用 GitHub issue 标题丰富会话名称
@@ -1626,7 +1626,7 @@ preview_command = "bat --color=always ~/c/dotfiles/.config/tmux/tmux.conf"
 
 会话还可以设置 `icon` 来替换它在选择器中的来源图标 —— 请参阅 [自定义图标](#自定义图标)。
 
-会话还可以设置 `build` 来覆盖 `sesh build` 检测到的命令 —— 请参阅 [构建](#构建)。
+会话还可以设置 `run` 来覆盖 `sesh run` 检测到的脚本 —— 请参阅 [运行项目脚本](#运行项目脚本)。
 
 ### 会话别名
 
