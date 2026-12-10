@@ -258,6 +258,10 @@ programs.sesh = {
 
 **注意：** 您希望在其他包管理器上使用它吗？[创建一个 issue](https://github.com/joshmedeski/sesh/issues/new) 让我知道！
 
+### 升级通知
+
+当有新版本发布时，`sesh picker` 会在过滤输入框下方显示提示，`sesh --version` 会将其输出到 stderr，并附上升级方式（`brew upgrade sesh`、`go install` 或发布页面链接）。sesh 每天最多向 GitHub 查询一次，并将结果缓存在 `$XDG_CACHE_HOME/sesh/latest-release.v1.json`。通过 Nix 安装时不会显示该提示，因为升级由 Nix 管理。设置 `SESH_NO_UPDATE_NOTIFIER=1` 可将其关闭。
+
 ## Shell 补全
 
 Sesh 支持 Bash、Zsh、Fish 和 PowerShell 的 shell 补全（tab 补全）。这可以帮助您通过按 Tab 键发现命令、标志和参数。

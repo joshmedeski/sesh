@@ -41,6 +41,7 @@ type PickerOptions struct {
 	DisableAliasAutoConnect *bool
 	Preview                 *bool
 	Query                   *string
+	UpdateNotice            func() string
 }
 
 // WorktreePickerOptions overrides the configured defaults for a single
@@ -330,6 +331,7 @@ func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, erro
 		GroupSeparator:          p.config.TUI.GroupSeparator,
 		Remove:                  removeFunc,
 		Kill:                    killFunc,
+		UpdateNotice:            opts.UpdateNotice,
 	})
 	prog := tea.NewProgram(m)
 	result, err := prog.Run()

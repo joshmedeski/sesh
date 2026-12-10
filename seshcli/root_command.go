@@ -1,7 +1,11 @@
 package seshcli
 
 import (
+	"fmt"
+
 	"github.com/spf13/cobra"
+
+	"github.com/joshmedeski/sesh/v2/update"
 )
 
 func NewRootCommand(version string) *cobra.Command {
@@ -14,6 +18,15 @@ func NewRootCommand(version string) *cobra.Command {
 		Long:             "Sesh is a smart terminal session manager that helps you create and manage tmux sessions quickly and easily using zoxide.",
 		TraverseChildren: true,
 	}
+
+	rootCmd.SetVersionTemplate(`{{printf "%s version %s" .Name .Version}}
+{{updateNotice .Version}}`)
+	cobra.AddTemplateFunc("updateNotice", func(v string) string {
+		if notice := update.Notice(v); notice != "" {
+			_, _ = fmt.Fprintln(rootCmd.ErrOrStderr(), notice)
+		}
+		return ""
+	})
 
 	rootCmd.PersistentFlags().StringP("config", "C", "", "path to config file")
 
