@@ -380,7 +380,7 @@ ssession=$(sesh l -t -T -d -H | walker -d -f -k -p "Sesh sessions"); sesh cn --s
 
 ## Agent skill
 
-Sesh ships an [agent skill](https://agentskills.io) that teaches coding agents to start work through sesh instead of shelling out to `tmux new-session`, `tmux new-window`, and `tmux send-keys`. An agent that has it will pick a session or a window depending on whether the work belongs to something already open, resolve names and directories across tmux, zoxide, config, and tmuxinator, reuse what's already running instead of duplicating it, and leave you where you are when the work is a background step.
+Sesh ships an [agent skill](https://agentskills.io) that teaches coding agents to start work through sesh instead of shelling out to `tmux new-session`, `tmux new-window`, and `tmux send-keys`. An agent that has it will pick a session or a window depending on whether the work belongs to something already open, resolve names and directories across tmux, zoxide, config, and custom sources, reuse what's already running instead of duplicating it, and leave you where you are when the work is a background step.
 
 Install it with the [`skills`](https://github.com/vercel-labs/skills) CLI:
 
@@ -582,7 +582,7 @@ sesh window list -t work
 sesh window connect ~/projects/my-app -t work
 ```
 
-The target is resolved the same way `sesh connect` resolves a session — across tmux, zoxide, config, and tmuxinator — and started if it isn't running yet, without moving you out of the session you're in. Use `-b` / `--background` to create the window without being taken to it, and `-s` / `--switch` when triggering sesh from outside the terminal.
+The target is resolved the same way `sesh connect` resolves a session — across tmux, zoxide, config, and custom sources — and started if it isn't running yet, without moving you out of the session you're in. Use `-b` / `--background` to create the window without being taken to it, and `-s` / `--switch` when triggering sesh from outside the terminal.
 
 > [!NOTE]
 > `sesh window <name>` and `sesh window -s <session>` were replaced by `sesh window connect <name>` and `sesh window list -t <session>`. `--session` still works as a deprecated alias for `--target`, and `-s` now means `--switch` on `sesh window connect`, consistent with `sesh connect`.
@@ -641,22 +641,159 @@ For a picker that replaces the current session, bind it next to your usual one:
 bind-key "X" display-popup -E -w 40% -h 50% "sesh picker -i -k"
 ```
 
-### Tmuxinator
+### Custom sources
 
-Sesh lists your [tmuxinator](https://github.com/tmuxinator/tmuxinator) projects next to your other sessions and starts them when you connect, so there is nothing to configure:
+A source is a shell command that lists session names, plus how to connect to one of them. Add your own with `[[source]]` blocks and they show up in `sesh list`, `sesh picker`, `sesh list --json` and every fzf or tmux binding built on them, and `sesh connect <name>` starts them.
 
-```sh
-sesh list              # projects are listed with everything else
-sesh list -T           # only tmuxinator projects
-sesh picker -T         # pick from tmuxinator projects only
-sesh connect dotfiles  # start the dotfiles project, or switch to it if it's running
+```toml
+[[source]]
+name = "devbox"
+list_command = "grep '^Host ' ~/.ssh/config | awk '{print $2}'"
+startup_command = "ssh {}"
+
+[icons.devbox]
+icon = "󰒋"
+color = "cyan"
 ```
 
-`sesh connect <project>` matches the project by its exact name, as `tmuxinator list` prints it. If a session with that name is already running, sesh switches to it. Otherwise it runs `tmuxinator start` and switches to the new session, or stays put with `-b` / `--background`. A tmuxinator project wins over a `[[session]]` block or a directory with the same name.
+| Field | Required | Meaning |
+|---|---|---|
+| `name` | yes | The source name, used in `--source`, `sort_order`, `default_sources`, `[icons.<name>]`, `{source}` and `sesh list --json`. It can't be `running`, `pane`, `config`, `zoxide`, `tmux` or `tmux-pane`. |
+| `list_command` | yes | A shell command whose output lists the sessions. |
+| `connect_command` | no | A shell command that creates the session. `{}` is replaced with the session name. sesh switches to the session afterwards: the one named on the command's last line of output, or `{}`. |
+| `startup_command` | no | Used when `connect_command` is empty. sesh creates the session and runs this in it, like a `[[session]]` startup command. `{}` is the session name. |
+| `mux` | no | Only enable the source under this [multiplexer](#multiplexers): `tmux`, `herdr`, `herdr-app` or `rex`. Empty means all of them. |
 
-Projects sort after configured sessions and before zoxide results; change that with [`sort_order`](#sorting). tmuxinator only drives tmux, so its projects are hidden when sesh runs on any other [multiplexer](#multiplexers).
+`{}` is replaced shell-quoted, so a name with spaces or quotes stays one argument.
 
-`-T` on `sesh connect` is deprecated and does nothing, since projects are matched by name without it. The `tmuxinator` and `tmuxp` fields in `[default_session]` and `[[session]]` are deprecated too. Only `tmuxinator` in `[[session]]` ever did anything: it typed its value into the new session, the same as `startup_command`. Connect to the project by name instead.
+**Listing.** `list_command` runs through your `$SHELL`. Each non-empty line of its output is a session name. If the output is a JSON array of objects instead, each object is a row: `name` is required, `path` is optional (`~` is expanded) and other keys are ignored. A name listed twice keeps the first. A command that fails, isn't installed, or takes longer than 5 seconds lists nothing and logs a warning; it never fails `sesh list`.
+
+**Connecting.** With `connect_command`, sesh runs it and then switches to the session, or stays put with `-b` / `--background`. The command must create a session and must not attach to it. If the last line it prints names a running session, sesh switches to that one, so a command can pick its own session name (see the Rex hosts recipe below). Otherwise the session must be named exactly `{}`; if neither exists afterwards, `sesh connect` fails. Without `connect_command`, sesh creates the session in the row's `path` (your home directory when there is none) and runs `startup_command` in it, on any multiplexer. If a session with that name is already running, sesh switches to it. A source session wins over a `[[session]]` block or a directory with the same name, and when two sources list the same name the first one in config order wins.
+
+**Picking sources.** `--source <name>` on `sesh list` and `sesh picker` shows only that source, and can be repeated or combined with `-t`, `-c` and `-z`. Without a source flag, the list shows `running`, `config`, the built-in sources, every `[[source]]` in config order, then `zoxide`. Set `default_sources` to change that list; a source left out of it is still listed by `--source` and still found by `sesh connect`:
+
+```toml
+default_sources = ["running", "config", "devbox", "zoxide"]
+```
+
+Source rows sort where `sort_order` puts them, are hidden by `-d` / `--hide-duplicates` when a running session has the same name, and are kept in the [cache](#cache) with zoxide. Without an `[icons]` entry they get a shared default glyph.
+
+`[[source]]` blocks are merged from imported files too, so a recipe can live in a file of its own: `import = ["~/.config/sesh/sources.toml"]`.
+
+#### Tmuxinator
+
+Sesh ships one source built in: your [tmuxinator](https://github.com/tmuxinator/tmuxinator) projects, listed when `tmuxinator` is on your `PATH` and sesh is driving tmux. There is nothing to configure:
+
+```sh
+sesh list                      # projects are listed with everything else
+sesh list --source tmuxinator  # only tmuxinator projects
+sesh picker --source tmuxinator
+sesh connect dotfiles          # start the dotfiles project, or switch to it if it's running
+```
+
+It is the same as this `[[source]]`, and a `[[source]]` named `tmuxinator` replaces it:
+
+```toml
+[[source]]
+name = "tmuxinator"
+mux = "tmux"
+list_command = "tmuxinator list -n | tail -n +2"
+connect_command = "tmuxinator start --no-attach --name {} {}"
+```
+
+`-T` still works on `sesh list` and `sesh picker` as a hidden alias for `--source tmuxinator`. On `sesh connect` it is deprecated and does nothing, since projects are matched by name without it. The `tmuxinator` and `tmuxp` fields in `[default_session]` and `[[session]]` are deprecated too. Only `tmuxinator` in `[[session]]` ever did anything: it typed its value into the new session, the same as `startup_command`. Connect to the project by name instead.
+
+#### Recipes
+
+**tmuxifier.** tmuxifier switches to the session itself and has no way to skip attaching, so this works inside tmux only. Each layout's `initialize_session` name has to match the layout's file name, since that is the name sesh looks for after loading it.
+
+```toml
+[[source]]
+name = "tmuxifier"
+mux = "tmux"
+list_command = "tmuxifier list-sessions"
+connect_command = "tmuxifier load-session {}"
+```
+
+**SSH hosts.** One session per host in `~/.ssh/config`, which opens with an SSH connection:
+
+```toml
+[[source]]
+name = "ssh"
+list_command = "awk '$1 == \"Host\" && $2 !~ /[*?]/ {print $2}' ~/.ssh/config"
+startup_command = "ssh {}"
+```
+
+**Tailscale machines.** One session per machine online in your tailnet, which opens with an SSH connection:
+
+```toml
+[[source]]
+name = "tailscale"
+list_command = "tailscale status --json | jq -r '(.Peer // {})[] | select(.Online) | .DNSName | split(\".\")[0]'"
+startup_command = "ssh {}"
+```
+
+**Rex hosts.** One row per machine in `rex hosts`. Picking one starts a new session on that machine, like Rex's own New Session, and switches to it. Rex gives the session a random label, so picking a host twice opens a second session. The last line the command prints, `<label>@<host>`, is the session sesh switches to, and `all_hosts = true` lets sesh see it. The command runs under `sh`, so it works whatever your `$SHELL` is:
+
+```toml
+[rex]
+all_hosts = true
+
+[[source]]
+name = "rex-hosts"
+mux = "rex"
+list_command = "rex hosts --json | jq -r '.hosts[].host.label'"
+connect_command = '''env SESH_REX_HOST={} sh -c '
+  id=$(rex -S "$SESH_REX_HOST" new) || exit 1
+  label=$(rex -S "$SESH_REX_HOST" session inspect "$id" --json | jq -er .label) || exit 1
+  printf "%s@%s\n" "$label" "$SESH_REX_HOST"
+' '''
+```
+
+**Kubernetes contexts.** One session per kubeconfig context, which opens [k9s](https://k9scli.io) on it:
+
+```toml
+[[source]]
+name = "k8s"
+list_command = "kubectl config get-contexts -o name"
+startup_command = "k9s --context {}"
+```
+
+**A different tmuxinator project list.** Replace the built-in with your own command, for example to read the project files directly:
+
+```toml
+[[source]]
+name = "tmuxinator"
+mux = "tmux"
+list_command = "ls ~/.config/tmuxinator | sed 's/\\.yml$//'"
+connect_command = "tmuxinator start --no-attach --name {} {}"
+```
+
+**A project folder.** One session per directory in `~/code`, listed before zoxide has learned them. Printing JSON gives each session its directory. Sessions start there, and the preview shows it:
+
+```toml
+[[source]]
+name = "projects"
+list_command = "find ~/code -mindepth 1 -maxdepth 1 -type d | jq -R '{name: (split(\"/\") | last), path: .}' | jq -s ."
+startup_command = "nvim"
+```
+
+**Neovim sessions.** One session per file saved with `:mksession ~/.local/share/nvim/session/<name>.vim`, which reopens it:
+
+```toml
+[[source]]
+name = "nvim"
+list_command = "ls ~/.local/share/nvim/session | sed 's/\\.vim$//'"
+startup_command = "nvim -S ~/.local/share/nvim/session/{}.vim"
+```
+
+**An fzf binding per source.** Reload the list with one source:
+
+```sh
+--bind 'ctrl-s:change-prompt(󰒋  )+reload(sesh list --source devbox --icons)'
+```
+
+Share a recipe by opening a pull request that adds it here.
 
 ## gum + tmux
 
@@ -1134,7 +1271,7 @@ sort_order = [
 ]
 ```
 
-The default order is `running`, `config`, `tmuxinator`, and then `zoxide`.
+The default order is `running`, `config`, the [custom sources](#custom-sources) (tmuxinator first), and then `zoxide`. `sort_order` only orders the sources that are listed; to change which ones are listed, use [`default_sources`](#custom-sources).
 
 `running` is every session that exists right now in the [multiplexer](#multiplexers) sesh is driving, whether that is tmux, herdr, herdr-app, or rex. It replaces the `tmux` source name, which still works in `sort_order`, `--icons-exclude`, and as `--tmux` (now `--running`, `-t`) but is deprecated. Likewise, the panes from `--panes` are the `pane` source, and `tmux-pane` is a deprecated alias for it. `sesh list --json` and the `{source}` format placeholder still report the old names (`tmux` and `tmux-pane`) so existing integrations keep working.
 
@@ -1188,10 +1325,10 @@ and the groups no longer line up with contiguous ranges.
 > [!WARNING]
 > This feature is experimental and may not work as expected.
 
-Sesh can cache session lists to speed up repeated calls. Caching is opt-in and disabled by default. When enabled, sesh stores the results of the slow sources, zoxide and tmuxinator, at `$XDG_CACHE_HOME/sesh/sessions.v2.gob` (default `~/.cache/sesh/sessions.v2.gob`) and uses a stale-while-revalidate strategy with a 5-second TTL:
+Sesh can cache session lists to speed up repeated calls. Caching is opt-in and disabled by default. When enabled, sesh stores the results of the slow sources, zoxide and the [custom sources](#custom-sources), at `$XDG_CACHE_HOME/sesh/sessions.v2.gob` (default `~/.cache/sesh/sessions.v2.gob`) and uses a stale-while-revalidate strategy with a 5-second TTL:
 
-- **Cold start**: no cache exists, fetches zoxide and tmuxinator and writes the cache
-- **Fresh hit** (within 5s): uses the cached zoxide and tmuxinator results
+- **Cold start**: no cache exists, fetches zoxide and the custom sources and writes the cache
+- **Fresh hit** (within 5s): uses the cached zoxide and custom source results
 - **Stale hit** (after 5s): uses the cached results and refreshes the cache in the background
 
 The cache is also refreshed automatically after `sesh connect` and `sesh mkdir`.
@@ -1202,9 +1339,9 @@ cache = true
 
 tmux sessions are never cached. Listing them is a single call over a local socket and takes milliseconds, so every list shows the live sessions, and the cache cannot hold an out-of-date or empty tmux session list. Sessions from `[[session]]` blocks and the panes of `--panes` are listed live too. Source order, the blacklist, `--hide-attached`, `--hide-duplicates` and formatting work as they do without the cache.
 
-Other changes to zoxide or tmuxinator, including the zoxide entry a connect from `sesh picker` adds, show up after the next stale-hit refresh. Run `sesh cache refresh` to refetch both sources and rewrite the cache right away; it does nothing when the cache is disabled. tmux hooks on `session-created` and `session-closed` are not needed.
+Other changes to zoxide or a custom source, including the zoxide entry a connect from `sesh picker` adds, show up after the next stale-hit refresh. Run `sesh cache refresh` to refetch them and rewrite the cache right away; it does nothing when the cache is disabled. tmux hooks on `session-created` and `session-closed` are not needed.
 
-To skip the cache for a single run, pass `--no-cache` to `sesh list` or `sesh picker`. It fetches zoxide and tmuxinator live and writes them back to the cache, so the next cached launch is current too. It does nothing when the cache is disabled.
+To skip the cache for a single run, pass `--no-cache` to `sesh list` or `sesh picker`. It fetches zoxide and the custom sources live and writes them back to the cache, so the next cached launch is current too. It does nothing when the cache is disabled.
 
 ```sh
 sesh list --no-cache
@@ -1260,7 +1397,7 @@ window_name_format = "#{?#{pane_title},#{pane_title},#{window_name}}"
 
 #### Custom icons
 
-With `show_icons = true`, each row gets a glyph for where the session came from — tmux, config, zoxide, tmuxinator. That says where it was found, not what it is, so `[[session]]` and `[[wildcard]]` blocks can name their own icon instead. It can be any string: a nerd font glyph or an emoji.
+With `show_icons = true`, each row gets a glyph for where the session came from — tmux, config, zoxide, tmuxinator, or a custom source. That says where it was found, not what it is, so `[[session]]` and `[[wildcard]]` blocks can name their own icon instead. It can be any string: a nerd font glyph or an emoji.
 
 ```toml
 [[session]]
@@ -1316,6 +1453,7 @@ The source glyphs themselves can be changed under `[icons]`, keyed by source. Ea
 | `zoxide` | zoxide directories | `` | `cyan` |
 | `tmuxinator` | tmuxinator projects | `` | `yellow` |
 | `pane` | `sesh list --panes` entries | `` | `green` |
+| `<name>` | rows of a [`[[source]]`](#custom-sources) with that name | `` | `white` |
 
 Running sessions take the icon of the [multiplexer](#multiplexers) sesh is driving, so on Rex you change `rex`, not `tmux`. Set each one you use if you switch between them:
 
@@ -1399,7 +1537,7 @@ On a tmux row it runs `tmux kill-session` instead, which is the built-in launche
 
 <kbd>y</kbd> or <kbd>enter</kbd> confirms, <kbd>n</kbd>, <kbd>q</kbd>, or <kbd>esc</kbd> cancels, and <kbd>←</kbd>/<kbd>→</kbd> or <kbd>tab</kbd> move between the buttons. Nothing typed while the dialog is open reaches the filter, so the list is exactly as you left it either way.
 
-Only tmux and zoxide rows can be removed — a `[[session]]` block or a tmuxinator config describes a session that might exist, and getting rid of either means editing a file, so <kbd>ctrl+x</kbd> says so and does nothing. The row disappears only once the command actually succeeded; a backend that refuses it reports the error and leaves the row in place.
+Only tmux and zoxide rows can be removed — a `[[session]]` block or a custom source row such as a tmuxinator project describes a session that might exist, and getting rid of either means editing a file, so <kbd>ctrl+x</kbd> says so and does nothing. The row disappears only once the command actually succeeded; a backend that refuses it reports the error and leaves the row in place.
 
 Killing the session you are attached to is allowed: tmux moves your client to another session, or exits if that was the last one. The picker goes with it, since it was running there.
 

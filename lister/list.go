@@ -18,7 +18,7 @@ type (
 		Json           bool
 		Running        bool
 		Zoxide         bool
-		Tmuxinator     bool
+		Sources        []string
 		HideDuplicates bool
 		Panes          bool
 		Blacklisted    bool
@@ -37,20 +37,22 @@ type strategyResult struct {
 }
 
 var srcStrategies = map[string]srcStrategy{
-	"running":    listMux,
-	"config":     listConfig,
-	"tmuxinator": listTmuxinator,
-	"zoxide":     listZoxide,
-	"pane":       listPanes,
+	"running": listMux,
+	"config":  listConfig,
+	"zoxide":  listZoxide,
+	"pane":    listPanes,
 }
 
 // ListSources runs the strategies of the named sources concurrently. A name
 // that is not a source fails the call before any strategy starts.
 func (l *RealLister) ListSources(sources []string) (SourceResults, error) {
+	strategies := make(map[string]srcStrategy, len(sources))
 	for _, src := range sources {
-		if _, ok := srcStrategies[src]; !ok {
+		strategy, ok := l.strategy(src)
+		if !ok {
 			return nil, fmt.Errorf("unknown source %q", src)
 		}
+		strategies[src] = strategy
 	}
 
 	resultsChan := make(chan strategyResult, len(sources))
@@ -59,7 +61,7 @@ func (l *RealLister) ListSources(sources []string) (SourceResults, error) {
 		wg.Add(1)
 		go func(s string) {
 			defer wg.Done()
-			sessions, err := srcStrategies[s](l)
+			sessions, err := strategies[s](l)
 			resultsChan <- strategyResult{source: s, sessions: sessions, err: err}
 		}(src)
 	}
@@ -92,7 +94,7 @@ func (l *RealLister) ListWith(opts ListOptions, fetched SourceResults) (model.Se
 	if opts.SortOrder != nil {
 		sortOrder = opts.SortOrder
 	}
-	srcGroups := groupSources(srcs(opts), sortOrder)
+	srcGroups := groupSources(l.RequestedSources(opts), sortOrder)
 	srcsOrderedIndex := slices.Concat(srcGroups...)
 
 	var missing []string

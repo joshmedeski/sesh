@@ -34,7 +34,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 			running := runningFlag(cmd)
 			zoxide, _ := cmd.Flags().GetBool("zoxide")
 			hideAttached, _ := cmd.Flags().GetBool("hide-attached")
-			tmuxinator, _ := cmd.Flags().GetBool("tmuxinator")
+			sources := sourcesFlag(cmd)
 			hideDuplicates, _ := cmd.Flags().GetBool("hide-duplicates")
 
 			listerOpts := lister.ListOptions{
@@ -42,7 +42,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 				HideAttached:   hideAttached,
 				Running:        running,
 				Zoxide:         zoxide,
-				Tmuxinator:     tmuxinator,
+				Sources:        sources,
 				HideDuplicates: hideDuplicates,
 			}
 			fetchFunc := func() (model.SeshSessions, error) {
@@ -118,7 +118,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 	cmd.Flags().BoolP("zoxide", "z", false, "show zoxide results")
 	cmd.Flags().BoolP("hide-attached", "H", false, "don't show currently attached sessions")
 	cmd.Flags().BoolP("icons", "i", false, "show icons")
-	cmd.Flags().BoolP("tmuxinator", "T", false, "show tmuxinator configs")
+	addSourceFlags(cmd)
 	cmd.Flags().BoolP("hide-duplicates", "d", false, "hide duplicate entries")
 	cmd.Flags().BoolP("separator-aware", "s", false, "match spaces to separators (-_/\\)")
 	cmd.Flags().StringP("prompt", "p", "", "prompt shown in the picker TUI")

@@ -1,6 +1,7 @@
 package lister
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/joshmedeski/sesh/v2/cache"
 	"github.com/joshmedeski/sesh/v2/model"
+	"github.com/joshmedeski/sesh/v2/shell"
 	"github.com/joshmedeski/sesh/v2/tmux"
 )
 
@@ -60,12 +62,16 @@ func (z *benchZoxide) Add(string) error                            { return nil 
 func (z *benchZoxide) Query(string) (*model.ZoxideResult, error)   { return nil, nil }
 func (z *benchZoxide) Remove(string) error                         { return nil }
 
-type benchTmuxinator struct {
-	configs []*model.TmuxinatorConfig
+type benchShell struct {
+	shell.Shell
+	output string
 }
 
-func (t *benchTmuxinator) List() ([]*model.TmuxinatorConfig, error) { return t.configs, nil }
-func (t *benchTmuxinator) Start(string) (string, error)             { return "", nil }
+func (s *benchShell) ShellCmdContext(context.Context, string, map[string]string) (string, error) {
+	return s.output, nil
+}
+
+var benchSourceSet = SourceSet{Enabled: []model.SourceConfig{{Name: "tmuxinator", ListCommand: "list"}}}
 
 // benchSources splits n sessions across the sources in roughly the proportions
 // a real machine has them: a handful of live tmux sessions, a handful of
@@ -74,7 +80,7 @@ func (t *benchTmuxinator) Start(string) (string, error)             { return "",
 // Every fifth zoxide entry reuses a tmux session's path and every fifth config
 // entry reuses a tmux session's name, so dedup has real matches to drop rather
 // than walking a list that can never collide.
-func benchSources(n int) (*benchTmux, *benchZoxide, *benchTmuxinator, []model.SessionConfig) {
+func benchSources(n int) (*benchTmux, *benchZoxide, *benchShell, []model.SessionConfig) {
 	tmuxCount := max(n/10, 1)
 	tmuxinatorCount := max(n/20, 1)
 	configCount := max(n/10, 1)
@@ -105,9 +111,9 @@ func benchSources(n int) (*benchTmux, *benchZoxide, *benchTmuxinator, []model.Se
 		}
 	}
 
-	tmuxinatorConfigs := make([]*model.TmuxinatorConfig, tmuxinatorCount)
-	for i := range tmuxinatorConfigs {
-		tmuxinatorConfigs[i] = &model.TmuxinatorConfig{Name: fmt.Sprintf("tmuxinator-%d", i)}
+	tmuxinatorNames := make([]string, tmuxinatorCount)
+	for i := range tmuxinatorNames {
+		tmuxinatorNames[i] = fmt.Sprintf("tmuxinator-%d", i)
 	}
 
 	zoxideResults := make([]*model.ZoxideResult, zoxideCount)
@@ -122,19 +128,19 @@ func benchSources(n int) (*benchTmux, *benchZoxide, *benchTmuxinator, []model.Se
 
 	return &benchTmux{sessions: tmuxSessions, windowNames: windowNames},
 		&benchZoxide{results: zoxideResults},
-		&benchTmuxinator{configs: tmuxinatorConfigs},
+		&benchShell{output: strings.Join(tmuxinatorNames, "\n")},
 		configSessions
 }
 
 // benchLister wires a RealLister over the fixtures, with config overrides
 // applied before the lister is built (the lister copies its config).
 func benchLister(n int, tweak func(*model.Config)) *RealLister {
-	mockTmux, mockZoxide, mockTmuxinator, configSessions := benchSources(n)
+	mockTmux, mockZoxide, sourceShell, configSessions := benchSources(n)
 	config := model.Config{SessionConfigs: configSessions}
 	if tweak != nil {
 		tweak(&config)
 	}
-	return NewLister(config, benchHome{}, mockTmux, mockZoxide, mockTmuxinator, nil, nil, nil).(*RealLister)
+	return NewLister(config, benchHome{}, mockTmux, mockZoxide, sourceShell, benchSourceSet, nil, nil, nil).(*RealLister)
 }
 
 // benchSessions is the merged, unfiltered list the post-merge stages operate
@@ -269,13 +275,14 @@ func BenchmarkCachingListerList(b *testing.B) {
 			b.Run(fmt.Sprintf("n=%d/%s", n, tc.name), func(b *testing.B) {
 				l := benchLister(n, nil)
 				l.mux.(*benchTmux).sessions[0].Attached = 1
+				cachedSources := append(l.CustomSources(), "zoxide")
 				fetched, err := l.ListSources(cachedSources)
 				if err != nil {
 					b.Fatal(err)
 				}
 				// Dated in the future so the snapshot stays fresh however long the
 				// benchmark runs, instead of starting a background refresh.
-				snapshot := cache.CachedData{Sessions: flatten(fetched), Timestamp: time.Now().Add(time.Hour)}
+				snapshot := cache.CachedData{Sessions: flatten(fetched, cachedSources), Timestamp: time.Now().Add(time.Hour)}
 				cl := NewCachingLister(l, &benchCache{cached: snapshot})
 				b.ReportAllocs()
 				for b.Loop() {

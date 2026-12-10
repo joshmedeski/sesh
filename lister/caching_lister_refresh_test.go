@@ -45,7 +45,7 @@ func TestCachingLister_RefreshCacheKeepsTheCacheWhenAFetchFails(t *testing.T) {
 func TestCachingLister_RefreshCacheThenListUsesTheRefreshedSources(t *testing.T) {
 	f := newFixture(t, nil)
 	f.config.SessionConfigs = nil
-	f.tmuxinator.configs = nil
+	f.tmuxinator.names = nil
 	f.zoxide.set(&model.ZoxideResult{Path: "/home/user/fresh", Score: 1})
 	cl, _ := f.cached()
 

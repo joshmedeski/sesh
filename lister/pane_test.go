@@ -9,7 +9,6 @@ import (
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/tmux"
-	"github.com/joshmedeski/sesh/v2/tmuxinator"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 	"github.com/stretchr/testify/assert"
 )
@@ -37,7 +36,7 @@ func TestListPanes(t *testing.T) {
 			makeTmuxPane(1, "tests", 0, hostname, "go", "/home/user/project", "%2"),
 		}, nil)
 
-		lister := NewLister(model.Config{}, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), new(tmuxinator.MockTmuxinator), nil, nil, nil)
+		lister := NewLister(model.Config{}, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), nil, SourceSet{}, nil, nil, nil)
 		realLister, ok := lister.(*RealLister)
 		if !ok {
 			log.Fatal("Cannot convert lister to *RealLister")
@@ -62,7 +61,7 @@ func TestListPanes(t *testing.T) {
 			makeTmuxPane(0, "editor", 1, hostname, "zsh", "/home/user/project", "%1"),
 		}, nil)
 
-		lister := NewLister(model.Config{}, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), new(tmuxinator.MockTmuxinator), nil, nil, nil)
+		lister := NewLister(model.Config{}, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), nil, SourceSet{}, nil, nil, nil)
 		realLister, ok := lister.(*RealLister)
 		if !ok {
 			log.Fatal("Cannot convert lister to *RealLister")
@@ -82,7 +81,7 @@ func TestListPanes(t *testing.T) {
 			makeTmuxPane(1, "tests", 0, hostname, "zsh", "/tmp", "%2"),
 		}, nil)
 
-		lister := NewLister(model.Config{}, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), new(tmuxinator.MockTmuxinator), nil, nil, nil)
+		lister := NewLister(model.Config{}, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), nil, SourceSet{}, nil, nil, nil)
 		realLister, ok := lister.(*RealLister)
 		if !ok {
 			log.Fatal("Cannot convert lister to *RealLister")
@@ -99,7 +98,7 @@ func TestListPanes(t *testing.T) {
 		mockTmux := new(tmux.MockTmux)
 		mockTmux.On("ListPanes").Return(nil, fmt.Errorf("some error"))
 
-		lister := NewLister(model.Config{}, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), new(tmuxinator.MockTmuxinator), nil, nil, nil)
+		lister := NewLister(model.Config{}, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), nil, SourceSet{}, nil, nil, nil)
 		realLister, ok := lister.(*RealLister)
 		if !ok {
 			log.Fatal("Cannot convert lister to *RealLister")

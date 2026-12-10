@@ -9,7 +9,7 @@ import (
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/mux"
-	"github.com/joshmedeski/sesh/v2/tmuxinator"
+	"github.com/joshmedeski/sesh/v2/shell"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 )
 
@@ -23,12 +23,12 @@ type Lister interface {
 	FindConfigSession(name string) (model.SeshSession, bool)
 	FindConfigWildcard(path string) (model.WildcardConfig, bool)
 	FindZoxideSession(name string) (model.SeshSession, bool)
-	FindTmuxinatorConfig(name string) (model.SeshSession, bool)
+	FindSourceSession(name string) (model.SeshSession, bool)
 	Format(sessions model.SeshSessions, opts ListOptions) (model.SeshSessions, error)
 }
 
 // SourceResults holds what individual sources returned, keyed by source name
-// ("running", "config", "tmuxinator", "zoxide", "pane").
+// ("running", "config", "zoxide", "pane", or a custom source).
 type SourceResults map[string]model.SeshSessions
 
 // SourceLister is a Lister that can fetch sources one by one and assemble a
@@ -41,17 +41,22 @@ type SourceLister interface {
 	// ListWith is List where every requested source that is a key of fetched
 	// is taken from fetched instead of being fetched.
 	ListWith(opts ListOptions, fetched SourceResults) (model.SeshSessions, error)
+	// RequestedSources is the sources opts ask for, in list order.
+	RequestedSources(opts ListOptions) []string
+	// CustomSources is the enabled custom sources in config order.
+	CustomSources() []string
 }
 
 type RealLister struct {
-	config     model.Config
-	home       home.Home
-	mux        mux.Mux
-	zoxide     zoxide.Zoxide
-	tmuxinator tmuxinator.Tmuxinator
-	formatter  formatter.Formatter
-	forges     forge.Resolver
-	issues     *cache.Namespace[forge.Issue]
+	config    model.Config
+	home      home.Home
+	mux       mux.Mux
+	zoxide    zoxide.Zoxide
+	shell     shell.Shell
+	sources   SourceSet
+	formatter formatter.Formatter
+	forges    forge.Resolver
+	issues    *cache.Namespace[forge.Issue]
 
 	// wildcards caches config.WildcardConfigs with their patterns expanded, so
 	// resolving a wildcard for every session in a list expands each pattern
@@ -65,19 +70,21 @@ func NewLister(
 	home home.Home,
 	m mux.Mux,
 	zoxide zoxide.Zoxide,
-	tmuxinator tmuxinator.Tmuxinator,
+	sh shell.Shell,
+	sources SourceSet,
 	formatter formatter.Formatter,
 	forges forge.Resolver,
 	issues *cache.Namespace[forge.Issue],
 ) SourceLister {
 	return &RealLister{
-		config:     config,
-		home:       home,
-		mux:        m,
-		zoxide:     zoxide,
-		tmuxinator: tmuxinator,
-		formatter:  formatter,
-		forges:     forges,
-		issues:     issues,
+		config:    config,
+		home:      home,
+		mux:       m,
+		zoxide:    zoxide,
+		shell:     sh,
+		sources:   sources,
+		formatter: formatter,
+		forges:    forges,
+		issues:    issues,
 	}
 }

@@ -8,8 +8,8 @@ import (
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/mux"
 	"github.com/joshmedeski/sesh/v2/namer"
+	"github.com/joshmedeski/sesh/v2/shell"
 	"github.com/joshmedeski/sesh/v2/startup"
-	"github.com/joshmedeski/sesh/v2/tmuxinator"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 )
 
@@ -19,16 +19,17 @@ type Connector interface {
 }
 
 type RealConnector struct {
-	config     model.Config
-	dir        dir.Dir
-	home       home.Home
-	lister     lister.Lister
-	namer      namer.Namer
-	startup    startup.Startup
-	mux        mux.Mux
-	zoxide     zoxide.Zoxide
-	tmuxinator tmuxinator.Tmuxinator
-	focuser    focuser.Focuser
+	config  model.Config
+	dir     dir.Dir
+	home    home.Home
+	lister  lister.Lister
+	namer   namer.Namer
+	startup startup.Startup
+	mux     mux.Mux
+	zoxide  zoxide.Zoxide
+	shell   shell.Shell
+	sources []model.SourceConfig
+	focuser focuser.Focuser
 }
 
 func NewConnector(
@@ -40,7 +41,8 @@ func NewConnector(
 	startup startup.Startup,
 	m mux.Mux,
 	zoxide zoxide.Zoxide,
-	tmuxinator tmuxinator.Tmuxinator,
+	sh shell.Shell,
+	sources []model.SourceConfig,
 	focuser focuser.Focuser,
 ) Connector {
 	return &RealConnector{
@@ -52,7 +54,8 @@ func NewConnector(
 		startup,
 		m,
 		zoxide,
-		tmuxinator,
+		sh,
+		sources,
 		focuser,
 	}
 }

@@ -12,8 +12,8 @@ import (
 
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/model"
+	"github.com/joshmedeski/sesh/v2/shell"
 	"github.com/joshmedeski/sesh/v2/tmux"
-	"github.com/joshmedeski/sesh/v2/tmuxinator"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 )
 
@@ -21,23 +21,24 @@ import (
 // without an expectation fails the test when it is called, so a backend that
 // must stay untouched needs no assertion of its own.
 type listWithBackends struct {
-	tmux       *tmux.MockTmux
-	zoxide     *zoxide.MockZoxide
-	tmuxinator *tmuxinator.MockTmuxinator
-	home       *home.MockHome
+	tmux   *tmux.MockTmux
+	zoxide *zoxide.MockZoxide
+	shell  *shell.MockShell
+	home   *home.MockHome
 }
 
 func newListWithBackends() *listWithBackends {
 	return &listWithBackends{
-		tmux:       new(tmux.MockTmux),
-		zoxide:     new(zoxide.MockZoxide),
-		tmuxinator: new(tmuxinator.MockTmuxinator),
-		home:       new(home.MockHome),
+		tmux:   new(tmux.MockTmux),
+		zoxide: new(zoxide.MockZoxide),
+		shell:  new(shell.MockShell),
+		home:   new(home.MockHome),
 	}
 }
 
 func (b *listWithBackends) lister(config model.Config) SourceLister {
-	return NewLister(config, b.home, b.tmux, b.zoxide, b.tmuxinator, nil, nil, nil)
+	sources := SourceSet{Enabled: []model.SourceConfig{{Name: "tmuxinator", ListCommand: "list"}}}
+	return NewLister(config, b.home, b.tmux, b.zoxide, b.shell, sources, nil, nil, nil)
 }
 
 func zoxideSource(name, path string, score float64) model.SeshSessions {
@@ -206,7 +207,7 @@ func TestListSources_FetchesOnlyTheNamedSources(t *testing.T) {
 	b := newListWithBackends()
 	b.zoxide.On("ListResults").Return([]*model.ZoxideResult{{Path: "/code", Score: 1}}, nil)
 	b.home.On("ShortenHome", "/code").Return("code", nil)
-	b.tmuxinator.On("List").Return([]*model.TmuxinatorConfig{{Name: "dev"}}, nil)
+	b.shell.On("ShellCmdContext", mock.Anything, "list", mock.Anything).Return("dev", nil)
 
 	got, err := b.lister(model.Config{}).ListSources([]string{"zoxide", "tmuxinator"})
 
@@ -220,7 +221,7 @@ func TestListSources_FetchesOnlyTheNamedSources(t *testing.T) {
 func TestListSources_ReturnsASourceError(t *testing.T) {
 	b := newListWithBackends()
 	b.zoxide.On("ListResults").Return(nil, errors.New("zoxide failed"))
-	b.tmuxinator.On("List").Return([]*model.TmuxinatorConfig{}, nil)
+	b.shell.On("ShellCmdContext", mock.Anything, "list", mock.Anything).Return("", nil).Maybe()
 
 	_, err := b.lister(model.Config{}).ListSources([]string{"zoxide", "tmuxinator"})
 

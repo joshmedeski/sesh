@@ -483,7 +483,7 @@ func New(fetchFunc FetchFunc, opts Options) Model {
 
 	glyphs := opts.Glyphs
 	if glyphs == nil {
-		glyphs, _ = icon.SourceGlyphs(nil)
+		glyphs, _ = icon.SourceGlyphs(nil, nil)
 		glyphs = glyphs.ForMux("")
 	}
 

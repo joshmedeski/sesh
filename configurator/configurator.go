@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -117,6 +118,7 @@ func (c *RealConfigurator) resolveImports(config *model.Config, homeDir string) 
 		config.PaneConfigs = append(config.PaneConfigs, importConfig.PaneConfigs...)
 		config.WildcardConfigs = append(config.WildcardConfigs, importConfig.WildcardConfigs...)
 		config.WorktreeConfigs = append(config.WorktreeConfigs, importConfig.WorktreeConfigs...)
+		config.SourceConfigs = append(config.SourceConfigs, importConfig.SourceConfigs...)
 	}
 	return nil
 }
@@ -216,6 +218,34 @@ func validateWindows(config *model.Config) error {
 	return nil
 }
 
+func validateSources(config *model.Config) error {
+	seen := make(map[string]bool, len(config.SourceConfigs))
+	for i, src := range config.SourceConfigs {
+		if src.Name == "" {
+			return fmt.Errorf("[[source]] block %d has no name", i+1)
+		}
+		if src.ListCommand == "" {
+			return fmt.Errorf("source %q has no list_command", src.Name)
+		}
+		if model.IsCoreSource(src.Name) {
+			return fmt.Errorf("source %q is a built-in source name; pick another", src.Name)
+		}
+		if seen[src.Name] {
+			return fmt.Errorf("source %q is defined more than once", src.Name)
+		}
+		seen[src.Name] = true
+	}
+	for _, name := range config.DefaultSources {
+		known := model.IsCoreSource(name) || slices.ContainsFunc(model.Sources(config.SourceConfigs), func(src model.SourceConfig) bool {
+			return src.Name == name
+		})
+		if !known {
+			return fmt.Errorf("default_sources: unknown source %q", name)
+		}
+	}
+	return nil
+}
+
 // validateWorktrees normalizes the forge in each worktree config so that
 // the rest of the code can rely on a canonical value. It also rejects configs
 // that can't be normalized, which would otherwise cause errors later.
@@ -286,7 +316,10 @@ func (c *RealConfigurator) loadConfig(file []byte, userHomeDir string) (model.Co
 	if err := validateWindows(&config); err != nil {
 		return config, err
 	}
-	if _, err := icon.SourceGlyphs(config.Icons); err != nil {
+	if err := validateSources(&config); err != nil {
+		return config, err
+	}
+	if _, err := icon.SourceGlyphs(config.Icons, config.SourceConfigs); err != nil {
 		return config, err
 	}
 	return config, nil

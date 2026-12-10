@@ -380,7 +380,7 @@ ssession=$(sesh l -t -T -d -H | walker -d -f -k -p "Sesh sessions"); sesh cn --s
 
 ## Agent skill
 
-Sesh 附带一个 [agent skill](https://agentskills.io)，教会编码 agent 通过 sesh 开始工作，而不是直接调用 `tmux new-session`、`tmux new-window` 和 `tmux send-keys`。安装了它的 agent 会根据工作是否属于已打开的内容来选择会话或窗口，在 tmux、zoxide、配置和 tmuxinator 之间解析名称和目录，复用已在运行的内容而不是重复创建，并且在工作只是后台步骤时让您留在原处。
+Sesh 附带一个 [agent skill](https://agentskills.io)，教会编码 agent 通过 sesh 开始工作，而不是直接调用 `tmux new-session`、`tmux new-window` 和 `tmux send-keys`。安装了它的 agent 会根据工作是否属于已打开的内容来选择会话或窗口，在 tmux、zoxide、配置和自定义来源之间解析名称和目录，复用已在运行的内容而不是重复创建，并且在工作只是后台步骤时让您留在原处。
 
 使用 [`skills`](https://github.com/vercel-labs/skills) CLI 安装：
 
@@ -580,7 +580,7 @@ sesh window list -t work
 sesh window connect ~/projects/my-app -t work
 ```
 
-目标的解析方式与 `sesh connect` 解析会话的方式相同 —— 跨 tmux、zoxide、配置和 tmuxinator —— 如果尚未运行则会启动它，且不会让您离开当前所在的会话。使用 `-b` / `--background` 创建窗口但不跳转过去；从终端外触发 sesh 时使用 `-s` / `--switch`。
+目标的解析方式与 `sesh connect` 解析会话的方式相同 —— 跨 tmux、zoxide、配置和自定义来源 —— 如果尚未运行则会启动它，且不会让您离开当前所在的会话。使用 `-b` / `--background` 创建窗口但不跳转过去；从终端外触发 sesh 时使用 `-s` / `--switch`。
 
 > [!NOTE]
 > `sesh window <name>` 和 `sesh window -s <session>` 已被 `sesh window connect <name>` 和 `sesh window list -t <session>` 取代。`--session` 仍可作为 `--target` 的已弃用别名使用，而 `-s` 在 `sesh window connect` 上现在表示 `--switch`，与 `sesh connect` 保持一致。
@@ -638,22 +638,159 @@ sesh worktree connect -k 134
 bind-key "X" display-popup -E -w 40% -h 50% "sesh picker -i -k"
 ```
 
-### Tmuxinator
+### 自定义来源
 
-Sesh 会把您的 [tmuxinator](https://github.com/tmuxinator/tmuxinator) 项目与其他会话一起列出，并在连接时启动它们，无需任何配置：
+来源就是一条列出会话名称的 shell 命令，外加连接其中某个会话的方式。用 `[[source]]` 块添加您自己的来源，它们就会出现在 `sesh list`、`sesh picker`、`sesh list --json` 以及基于它们的所有 fzf 或 tmux 绑定中，`sesh connect <name>` 也能启动它们。
 
-```sh
-sesh list              # 项目与其他所有内容一起列出
-sesh list -T           # 仅列出 tmuxinator 项目
-sesh picker -T         # 仅从 tmuxinator 项目中选择
-sesh connect dotfiles  # 启动 dotfiles 项目，如果已在运行则切换过去
+```toml
+[[source]]
+name = "devbox"
+list_command = "grep '^Host ' ~/.ssh/config | awk '{print $2}'"
+startup_command = "ssh {}"
+
+[icons.devbox]
+icon = "󰒋"
+color = "cyan"
 ```
 
-`sesh connect <project>` 按项目的确切名称（即 `tmuxinator list` 打印的名称）进行匹配。如果同名会话已在运行，sesh 会切换过去；否则会运行 `tmuxinator start` 并切换到新会话，使用 `-b` / `--background` 时则留在原处。tmuxinator 项目优先于同名的 `[[session]]` 块或目录。
+| 字段 | 必填 | 含义 |
+|---|---|---|
+| `name` | 是 | 来源名称，用于 `--source`、`sort_order`、`default_sources`、`[icons.<name>]`、`{source}` 和 `sesh list --json`。不能是 `running`、`pane`、`config`、`zoxide`、`tmux` 或 `tmux-pane`。 |
+| `list_command` | 是 | 一条 shell 命令，其输出列出会话。 |
+| `connect_command` | 否 | 创建会话的 shell 命令。`{}` 会被替换为会话名称。sesh 随后会切换到该会话：命令输出最后一行所指的会话，否则为 `{}`。 |
+| `startup_command` | 否 | 在 `connect_command` 为空时使用。sesh 创建会话并在其中运行此命令，与 `[[session]]` 的启动命令相同。`{}` 是会话名称。 |
+| `mux` | 否 | 仅在此[多路复用器](#多路复用器)下启用该来源：`tmux`、`herdr`、`herdr-app` 或 `rex`。为空表示全部启用。 |
 
-项目排在已配置的会话之后、zoxide 结果之前；可以通过 [`sort_order`](#排序) 更改。tmuxinator 只能驱动 tmux，因此当 sesh 运行在其他[多路复用器](#多路复用器)上时，这些项目会被隐藏。
+`{}` 会以 shell 引号形式替换，因此包含空格或引号的名称仍然是一个参数。
 
-`sesh connect` 的 `-T` 已弃用且不起任何作用，因为不加它也会按名称匹配项目。`[default_session]` 和 `[[session]]` 中的 `tmuxinator` 与 `tmuxp` 字段同样已弃用。其中只有 `[[session]]` 里的 `tmuxinator` 真正起过作用：它会把值输入到新会话中，与 `startup_command` 相同。请改为按名称连接到该项目。
+**列出。** `list_command` 通过您的 `$SHELL` 运行。输出的每个非空行都是一个会话名称。如果输出是一个 JSON 对象数组，则每个对象是一行：`name` 必填，`path` 可选（会展开 `~`），其他键会被忽略。重复列出的名称保留第一个。命令失败、未安装或运行超过 5 秒时，该来源不列出任何内容并记录一条警告；它永远不会导致 `sesh list` 失败。
+
+**连接。** 设置了 `connect_command` 时，sesh 会运行它，然后切换到该会话，使用 `-b` / `--background` 时则留在原处。该命令必须创建一个会话，并且不能附加到它。如果它输出的最后一行是一个正在运行的会话名称，sesh 会切换到该会话，因此命令可以自行决定会话名称（参见下方的 Rex 主机配方）。否则会话名称必须恰好为 `{}`；如果两者都不存在，`sesh connect` 会失败。没有 `connect_command` 时，sesh 会在该行的 `path`（没有时为您的主目录）中创建会话并在其中运行 `startup_command`，适用于任何多路复用器。如果同名会话已在运行，sesh 会切换过去。来源会话优先于同名的 `[[session]]` 块或目录；当两个来源列出同一名称时，配置顺序中靠前的来源优先。
+
+**选择来源。** `sesh list` 和 `sesh picker` 上的 `--source <name>` 只显示该来源，可以重复使用，也可以与 `-t`、`-c` 和 `-z` 组合。不带来源参数时，列表显示 `running`、`config`、内置来源、按配置顺序排列的每个 `[[source]]`，然后是 `zoxide`。设置 `default_sources` 可以更改这个列表；未包含在其中的来源仍可通过 `--source` 列出，`sesh connect` 也仍能找到它：
+
+```toml
+default_sources = ["running", "config", "devbox", "zoxide"]
+```
+
+来源行按 `sort_order` 排序；当存在同名的运行中会话时，`-d` / `--hide-duplicates` 会隐藏它们；它们会与 zoxide 一起保存在[缓存](#缓存)中。没有 `[icons]` 条目时，它们使用一个共享的默认图标。
+
+导入的文件中的 `[[source]]` 块也会被合并，因此一个配方可以放在单独的文件中：`import = ["~/.config/sesh/sources.toml"]`。
+
+#### Tmuxinator
+
+Sesh 内置了一个来源：您的 [tmuxinator](https://github.com/tmuxinator/tmuxinator) 项目。当 `tmuxinator` 位于 `PATH` 中且 sesh 驱动 tmux 时会列出它们，无需任何配置：
+
+```sh
+sesh list                      # 项目与其他所有内容一起列出
+sesh list --source tmuxinator  # 仅列出 tmuxinator 项目
+sesh picker --source tmuxinator
+sesh connect dotfiles          # 启动 dotfiles 项目，如果已在运行则切换过去
+```
+
+它等同于下面这个 `[[source]]`，而名为 `tmuxinator` 的 `[[source]]` 会替换它：
+
+```toml
+[[source]]
+name = "tmuxinator"
+mux = "tmux"
+list_command = "tmuxinator list -n | tail -n +2"
+connect_command = "tmuxinator start --no-attach --name {} {}"
+```
+
+`-T` 在 `sesh list` 和 `sesh picker` 上仍然可用，作为 `--source tmuxinator` 的隐藏别名。在 `sesh connect` 上它已弃用且不起任何作用，因为不加它也会按名称匹配项目。`[default_session]` 和 `[[session]]` 中的 `tmuxinator` 与 `tmuxp` 字段同样已弃用。其中只有 `[[session]]` 里的 `tmuxinator` 真正起过作用：它会把值输入到新会话中，与 `startup_command` 相同。请改为按名称连接到该项目。
+
+#### 配方
+
+**tmuxifier。** tmuxifier 会自行切换到会话，且无法跳过附加，因此只能在 tmux 内部使用。每个布局中 `initialize_session` 的名称必须与布局文件名一致，因为 sesh 在加载后会按该名称查找会话。
+
+```toml
+[[source]]
+name = "tmuxifier"
+mux = "tmux"
+list_command = "tmuxifier list-sessions"
+connect_command = "tmuxifier load-session {}"
+```
+
+**SSH 主机。** 为 `~/.ssh/config` 中的每个主机创建一个会话，打开时建立 SSH 连接：
+
+```toml
+[[source]]
+name = "ssh"
+list_command = "awk '$1 == \"Host\" && $2 !~ /[*?]/ {print $2}' ~/.ssh/config"
+startup_command = "ssh {}"
+```
+
+**Tailscale 机器。** 为您 tailnet 中每台在线的机器创建一个会话，打开时建立 SSH 连接：
+
+```toml
+[[source]]
+name = "tailscale"
+list_command = "tailscale status --json | jq -r '(.Peer // {})[] | select(.Online) | .DNSName | split(\".\")[0]'"
+startup_command = "ssh {}"
+```
+
+**Rex 主机。** 为 `rex hosts` 中的每台机器显示一行。选择一行会在该机器上新建一个会话（与 Rex 自带的 New Session 相同）并切换过去。Rex 会为会话分配一个随机标签，因此两次选择同一主机会打开第二个会话。命令输出的最后一行 `<label>@<host>` 就是 sesh 要切换到的会话，而 `all_hosts = true` 让 sesh 能看到它。该命令在 `sh` 下运行，因此无论您的 `$SHELL` 是什么都能工作：
+
+```toml
+[rex]
+all_hosts = true
+
+[[source]]
+name = "rex-hosts"
+mux = "rex"
+list_command = "rex hosts --json | jq -r '.hosts[].host.label'"
+connect_command = '''env SESH_REX_HOST={} sh -c '
+  id=$(rex -S "$SESH_REX_HOST" new) || exit 1
+  label=$(rex -S "$SESH_REX_HOST" session inspect "$id" --json | jq -er .label) || exit 1
+  printf "%s@%s\n" "$label" "$SESH_REX_HOST"
+' '''
+```
+
+**Kubernetes 上下文。** 为每个 kubeconfig 上下文创建一个会话，并在其中打开 [k9s](https://k9scli.io)：
+
+```toml
+[[source]]
+name = "k8s"
+list_command = "kubectl config get-contexts -o name"
+startup_command = "k9s --context {}"
+```
+
+**另一种 tmuxinator 项目列表。** 用您自己的命令替换内置来源，例如直接读取项目文件：
+
+```toml
+[[source]]
+name = "tmuxinator"
+mux = "tmux"
+list_command = "ls ~/.config/tmuxinator | sed 's/\\.yml$//'"
+connect_command = "tmuxinator start --no-attach --name {} {}"
+```
+
+**项目文件夹。** 为 `~/code` 中的每个目录创建一个会话，无需等 zoxide 记住它们。输出 JSON 为每个会话指定其目录。会话会在该目录中启动，预览也会显示它：
+
+```toml
+[[source]]
+name = "projects"
+list_command = "find ~/code -mindepth 1 -maxdepth 1 -type d | jq -R '{name: (split(\"/\") | last), path: .}' | jq -s ."
+startup_command = "nvim"
+```
+
+**Neovim 会话。** 为每个用 `:mksession ~/.local/share/nvim/session/<name>.vim` 保存的文件创建一个会话，打开时恢复它：
+
+```toml
+[[source]]
+name = "nvim"
+list_command = "ls ~/.local/share/nvim/session | sed 's/\\.vim$//'"
+startup_command = "nvim -S ~/.local/share/nvim/session/{}.vim"
+```
+
+**每个来源一个 fzf 绑定。** 只用一个来源重新加载列表：
+
+```sh
+--bind 'ctrl-s:change-prompt(󰒋  )+reload(sesh list --source devbox --icons)'
+```
+
+欢迎提交拉取请求，在这里分享您的配方。
 
 ## gum + tmux
 
@@ -1118,7 +1255,7 @@ sort_order = [
 ]
 ```
 
-默认顺序是 `running`、`config`、`tmuxinator`，然后是 `zoxide`。
+默认顺序是 `running`、`config`、[自定义来源](#自定义来源)（tmuxinator 在前），然后是 `zoxide`。`sort_order` 只决定已列出来源的顺序；要更改列出哪些来源，请使用 [`default_sources`](#自定义来源)。
 
 `running` 是 sesh 当前驱动的[多路复用器](#多路复用器)中此刻存在的所有会话，无论是 tmux、herdr、herdr-app 还是 rex。它取代了 `tmux` 来源名称；`tmux` 在 `sort_order`、`--icons-exclude` 中以及作为 `--tmux`（现为 `--running`、`-t`）仍然可用，但已弃用。同样，`--panes` 列出的窗格属于 `pane` 来源，`tmux-pane` 是它已弃用的别名。`sesh list --json` 和 `{source}` 格式占位符仍然报告旧名称（`tmux` 和 `tmux-pane`），因此现有集成可以继续工作。
 
@@ -1165,10 +1302,10 @@ group_separator = true
 > [!WARNING]
 > 此功能为实验性功能，可能无法按预期工作。
 
-Sesh 可以缓存会话列表以加快重复调用。缓存是可选的，默认禁用。启用后，sesh 会将较慢的数据源（zoxide 和 tmuxinator）的结果存储在 `$XDG_CACHE_HOME/sesh/sessions.v2.gob`（默认为 `~/.cache/sesh/sessions.v2.gob`），并使用 TTL 为 5 秒的 stale-while-revalidate 策略：
+Sesh 可以缓存会话列表以加快重复调用。缓存是可选的，默认禁用。启用后，sesh 会将较慢的数据源（zoxide 和[自定义来源](#自定义来源)）的结果存储在 `$XDG_CACHE_HOME/sesh/sessions.v2.gob`（默认为 `~/.cache/sesh/sessions.v2.gob`），并使用 TTL 为 5 秒的 stale-while-revalidate 策略：
 
-- **冷启动**：缓存不存在，获取 zoxide 和 tmuxinator 并写入缓存
-- **新鲜命中**（5 秒内）：使用缓存的 zoxide 和 tmuxinator 结果
+- **冷启动**：缓存不存在，获取 zoxide 和自定义来源并写入缓存
+- **新鲜命中**（5 秒内）：使用缓存的 zoxide 和自定义来源结果
 - **过期命中**（5 秒后）：使用缓存的结果，并在后台刷新缓存
 
 缓存也会在 `sesh connect` 和 `sesh mkdir` 之后自动刷新。
@@ -1179,9 +1316,9 @@ cache = true
 
 tmux 会话从不缓存。列出它们只是一次通过本地套接字的调用，只需几毫秒，因此每次列表都显示实时会话，缓存不会保存过时或为空的 tmux 会话列表。来自 `[[session]]` 块的会话以及 `--panes` 的窗格同样实时列出。数据源顺序、黑名单、`--hide-attached`、`--hide-duplicates` 和格式化的行为与未启用缓存时相同。
 
-其他对 zoxide 或 tmuxinator 的更改，包括通过 `sesh picker` 连接时添加的 zoxide 条目，会在下一次过期命中刷新后出现。运行 `sesh cache refresh` 可立即重新获取这两个数据源并重写缓存；缓存禁用时它不执行任何操作。无需为 `session-created` 和 `session-closed` 设置 tmux 钩子。
+其他对 zoxide 或自定义来源的更改，包括通过 `sesh picker` 连接时添加的 zoxide 条目，会在下一次过期命中刷新后出现。运行 `sesh cache refresh` 可立即重新获取它们并重写缓存；缓存禁用时它不执行任何操作。无需为 `session-created` 和 `session-closed` 设置 tmux 钩子。
 
-如需在单次运行中跳过缓存，请向 `sesh list` 或 `sesh picker` 传入 `--no-cache`。它会实时获取 zoxide 和 tmuxinator 并将其写回缓存，因此下一次使用缓存的启动也是最新的。缓存禁用时它不执行任何操作。
+如需在单次运行中跳过缓存，请向 `sesh list` 或 `sesh picker` 传入 `--no-cache`。它会实时获取 zoxide 和自定义来源并将其写回缓存，因此下一次使用缓存的启动也是最新的。缓存禁用时它不执行任何操作。
 
 ```sh
 sesh list --no-cache
@@ -1232,7 +1369,7 @@ window_name_format = "#{?#{pane_title},#{pane_title},#{window_name}}"
 
 #### 自定义图标
 
-当 `show_icons = true` 时，每一行都会显示一个表示会话来源的图标 —— tmux、config、zoxide、tmuxinator。它表示会话是在哪里找到的，而不是它是什么，因此 `[[session]]` 和 `[[wildcard]]` 块可以指定自己的图标。它可以是任意字符串：nerd font 字形或 emoji。
+当 `show_icons = true` 时，每一行都会显示一个表示会话来源的图标 —— tmux、config、zoxide、tmuxinator 或自定义来源。它表示会话是在哪里找到的，而不是它是什么，因此 `[[session]]` 和 `[[wildcard]]` 块可以指定自己的图标。它可以是任意字符串：nerd font 字形或 emoji。
 
 ```toml
 [[session]]
@@ -1288,6 +1425,7 @@ icon = "⬆️ "   # 注意末尾的空格
 | `zoxide` | zoxide 目录 | `` | `cyan` |
 | `tmuxinator` | tmuxinator 项目 | `` | `yellow` |
 | `pane` | `sesh list --panes` 条目 | `` | `green` |
+| `<name>` | 同名 [`[[source]]`](#自定义来源) 的行 | `` | `white` |
 
 正在运行的会话使用 sesh 当前驱动的[多路复用器](#多路复用器)对应的图标，因此在 Rex 上应修改 `rex`，而不是 `tmux`。如果您在多个多路复用器之间切换，请分别设置：
 
@@ -1371,7 +1509,7 @@ filter: #
 
 <kbd>y</kbd> 或 <kbd>enter</kbd> 确认，<kbd>n</kbd>、<kbd>q</kbd> 或 <kbd>esc</kbd> 取消，<kbd>←</kbd>/<kbd>→</kbd> 或 <kbd>tab</kbd> 在按钮之间移动。对话框打开期间输入的任何内容都不会进入筛选框，因此无论确认与否，列表都保持原样。
 
-只有 tmux 和 zoxide 行可以被移除 —— `[[session]]` 块或 tmuxinator 配置描述的是可能存在的会话，移除它们需要编辑文件，因此 <kbd>ctrl+x</kbd> 会给出提示且不执行任何操作。只有在命令真正成功后该行才会消失；如果后端拒绝执行，会报告错误并保留该行。
+只有 tmux 和 zoxide 行可以被移除 —— `[[session]]` 块或 tmuxinator 项目这类自定义来源行描述的是可能存在的会话，移除它们需要编辑文件，因此 <kbd>ctrl+x</kbd> 会给出提示且不执行任何操作。只有在命令真正成功后该行才会消失；如果后端拒绝执行，会报告错误并保留该行。
 
 允许终止您当前附加的会话：tmux 会将您的客户端移到另一个会话，如果这是最后一个会话则退出。选择器也会随之关闭，因为它就运行在那里。
 

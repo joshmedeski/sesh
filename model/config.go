@@ -101,6 +101,16 @@ type (
 		Frecency                FrecencyConfig        `toml:"frecency"`
 		TUI                     TUIConfig             `toml:"tui"`
 		Icons                   map[string]SourceIcon `toml:"icons"`
+		SourceConfigs           []SourceConfig        `toml:"source"`
+		DefaultSources          []string              `toml:"default_sources"`
+	}
+
+	SourceConfig struct {
+		Name           string `toml:"name"`
+		ListCommand    string `toml:"list_command"`
+		ConnectCommand string `toml:"connect_command"`
+		StartupCommand string `toml:"startup_command"`
+		Mux            string `toml:"mux"`
 	}
 
 	RexConfig struct {

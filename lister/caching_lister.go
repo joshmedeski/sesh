@@ -12,12 +12,9 @@ import (
 
 const softTTL = 5 * time.Second
 
-// cachedSources are the sources whose results the cache keeps: the ones that
-// start a slow process. Every other source is fetched live on every list:
-// tmux sessions and panes because one call over a local socket takes
-// milliseconds and a cached copy can show an out-of-date or empty list, and
-// config sessions because they are read from the loaded configuration.
-var cachedSources = []string{"tmuxinator", "zoxide"}
+func (cl *CachingLister) cachedSources() []string {
+	return append(cl.inner.CustomSources(), "zoxide")
+}
 
 // CachingLister wraps a SourceLister with stale-while-revalidate caching of the
 // slow sources. It implements Lister: List serves the slow sources from the
@@ -42,7 +39,7 @@ func NewCachingLister(inner SourceLister, c cache.Cache) *CachingLister {
 func (cl *CachingLister) List(opts ListOptions) (model.SeshSessions, error) {
 	// A list that shows no cached source has nothing to read from the cache,
 	// and its result must not depend on whether the slow sources work.
-	if !requestsCachedSource(opts) {
+	if !cl.requestsCachedSource(opts) {
 		if cl.skipRead {
 			cl.RefreshCache()
 		}
@@ -64,7 +61,7 @@ func (cl *CachingLister) List(opts ListOptions) (model.SeshSessions, error) {
 			slog.Debug("cache: hit (stale, revalidating)", "age", age)
 			cl.RefreshCache()
 		}
-		return cl.inner.ListWith(opts, splitBySource(cached.Sessions))
+		return cl.inner.ListWith(opts, splitBySource(cached.Sessions, cl.cachedSources()))
 	}
 
 	// Cold start -- fetch synchronously
@@ -74,9 +71,10 @@ func (cl *CachingLister) List(opts ListOptions) (model.SeshSessions, error) {
 
 // listLive fetches the cached sources, writes them to the cache and lists with them.
 func (cl *CachingLister) listLive(opts ListOptions) (model.SeshSessions, error) {
+	cachedSources := cl.cachedSources()
 	fetched, err := cl.inner.ListSources(cachedSources)
 	if err != nil {
-		if requestsEveryCachedSource(opts) {
+		if cl.requestsEveryCachedSource(opts) {
 			return model.SeshSessions{}, err
 		}
 		// The failing source may not be one this list shows. The uncached list
@@ -86,7 +84,7 @@ func (cl *CachingLister) listLive(opts ListOptions) (model.SeshSessions, error) 
 		slog.Debug("cache: fetching the cached sources failed, listing uncached", "error", err)
 		return cl.inner.ListWith(opts, nil)
 	}
-	if writeErr := cl.cache.Write(flatten(fetched)); writeErr != nil {
+	if writeErr := cl.cache.Write(flatten(fetched, cachedSources)); writeErr != nil {
 		slog.Warn("cache: write failed", "error", writeErr)
 	}
 	return cl.inner.ListWith(opts, fetched)
@@ -98,23 +96,24 @@ func (cl *CachingLister) SkipRead() {
 }
 
 // requestsCachedSource reports whether opts ask for any cached source.
-func requestsCachedSource(opts ListOptions) bool {
-	return slices.ContainsFunc(srcs(opts), func(src string) bool {
+func (cl *CachingLister) requestsCachedSource(opts ListOptions) bool {
+	cachedSources := cl.cachedSources()
+	return slices.ContainsFunc(cl.inner.RequestedSources(opts), func(src string) bool {
 		return slices.Contains(cachedSources, src)
 	})
 }
 
 // requestsEveryCachedSource reports whether opts ask for all of the cached sources.
-func requestsEveryCachedSource(opts ListOptions) bool {
-	requested := srcs(opts)
-	return !slices.ContainsFunc(cachedSources, func(src string) bool {
+func (cl *CachingLister) requestsEveryCachedSource(opts ListOptions) bool {
+	requested := cl.inner.RequestedSources(opts)
+	return !slices.ContainsFunc(cl.cachedSources(), func(src string) bool {
 		return !slices.Contains(requested, src)
 	})
 }
 
 // flatten joins the results of the cached sources into the one list the cache
 // stores, in cachedSources order.
-func flatten(fetched SourceResults) model.SeshSessions {
+func flatten(fetched SourceResults, cachedSources []string) model.SeshSessions {
 	flat := model.SeshSessions{
 		OrderedIndex: make([]string, 0),
 		Directory:    make(model.SeshSessionMap),
@@ -131,7 +130,7 @@ func flatten(fetched SourceResults) model.SeshSessions {
 // splitBySource is the inverse of flatten. Every cached source gets a result,
 // empty when the cache holds no row for it, so that an empty source counts as
 // fetched. Rows of any other source are dropped.
-func splitBySource(stored model.SeshSessions) SourceResults {
+func splitBySource(stored model.SeshSessions, cachedSources []string) SourceResults {
 	results := make(SourceResults, len(cachedSources))
 	for _, src := range cachedSources {
 		results[src] = model.SeshSessions{
@@ -157,12 +156,13 @@ func splitBySource(stored model.SeshSessions) SourceResults {
 
 // revalidate fetches the cached sources and writes them to the cache.
 func (cl *CachingLister) revalidate() {
+	cachedSources := cl.cachedSources()
 	fetched, err := cl.inner.ListSources(cachedSources)
 	if err != nil {
 		slog.Warn("cache: background revalidation fetch failed", "error", err)
 		return
 	}
-	if err := cl.cache.Write(flatten(fetched)); err != nil {
+	if err := cl.cache.Write(flatten(fetched, cachedSources)); err != nil {
 		slog.Warn("cache: background revalidation write failed", "error", err)
 	}
 }
@@ -221,6 +221,16 @@ func (cl *CachingLister) FindZoxideSession(name string) (model.SeshSession, bool
 	return cl.inner.FindZoxideSession(name)
 }
 
-func (cl *CachingLister) FindTmuxinatorConfig(name string) (model.SeshSession, bool) {
-	return cl.inner.FindTmuxinatorConfig(name)
+// FindSourceSession looks the name up in the cached snapshot, or asks the
+// inner lister when there is no readable cache.
+func (cl *CachingLister) FindSourceSession(name string) (model.SeshSession, bool) {
+	if cl.skipRead {
+		return cl.inner.FindSourceSession(name)
+	}
+	cached, err := cl.cache.Read()
+	if err != nil {
+		return cl.inner.FindSourceSession(name)
+	}
+	sources := cl.inner.CustomSources()
+	return findSourceSession(splitBySource(cached.Sessions, sources), sources, name)
 }

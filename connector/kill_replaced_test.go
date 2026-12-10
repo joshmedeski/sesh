@@ -14,21 +14,21 @@ func TestKillReplaced(t *testing.T) {
 	t.Run("kills the session that was left", func(t *testing.T) {
 		mTmux := tmux.NewMockTmux(t)
 		mTmux.EXPECT().KillSession("Code").Return("", nil)
-		c := NewConnector(model.Config{}, nil, nil, nil, nil, nil, mTmux, nil, nil, nil).(*RealConnector)
+		c := NewConnector(model.Config{}, nil, nil, nil, nil, nil, mTmux, nil, nil, nil, nil).(*RealConnector)
 
 		require.NoError(t, c.killReplaced("Code", "new-project"))
 	})
 
 	t.Run("keeps the session when switching to itself", func(t *testing.T) {
 		mTmux := tmux.NewMockTmux(t)
-		c := NewConnector(model.Config{}, nil, nil, nil, nil, nil, mTmux, nil, nil, nil).(*RealConnector)
+		c := NewConnector(model.Config{}, nil, nil, nil, nil, nil, mTmux, nil, nil, nil, nil).(*RealConnector)
 
 		require.NoError(t, c.killReplaced("sesh", "sesh"))
 	})
 
 	t.Run("does nothing without a session to kill", func(t *testing.T) {
 		mTmux := tmux.NewMockTmux(t)
-		c := NewConnector(model.Config{}, nil, nil, nil, nil, nil, mTmux, nil, nil, nil).(*RealConnector)
+		c := NewConnector(model.Config{}, nil, nil, nil, nil, nil, mTmux, nil, nil, nil, nil).(*RealConnector)
 
 		require.NoError(t, c.killReplaced("", "sesh"))
 	})
@@ -36,7 +36,7 @@ func TestKillReplaced(t *testing.T) {
 	t.Run("reports a failed kill", func(t *testing.T) {
 		mTmux := tmux.NewMockTmux(t)
 		mTmux.EXPECT().KillSession("Code").Return("", assert.AnError)
-		c := NewConnector(model.Config{}, nil, nil, nil, nil, nil, mTmux, nil, nil, nil).(*RealConnector)
+		c := NewConnector(model.Config{}, nil, nil, nil, nil, nil, mTmux, nil, nil, nil, nil).(*RealConnector)
 
 		err := c.killReplaced("Code", "new-project")
 
@@ -47,7 +47,7 @@ func TestKillReplaced(t *testing.T) {
 	t.Run("errors on a mux that can't kill sessions", func(t *testing.T) {
 		m := mux.NewMockMux(t)
 		m.EXPECT().Name().Return("herdr")
-		c := NewConnector(model.Config{}, nil, nil, nil, nil, nil, m, nil, nil, nil).(*RealConnector)
+		c := NewConnector(model.Config{}, nil, nil, nil, nil, nil, m, nil, nil, nil, nil).(*RealConnector)
 
 		require.ErrorContains(t, c.killReplaced("Code", "new-project"), "herdr")
 	})

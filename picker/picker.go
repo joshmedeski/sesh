@@ -296,7 +296,7 @@ func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, erro
 		killFunc = p.killSession
 	}
 
-	glyphs, err := icon.SourceGlyphs(p.config.Icons)
+	glyphs, err := icon.SourceGlyphs(p.config.Icons, p.config.SourceConfigs)
 	if err != nil {
 		return "", err
 	}
