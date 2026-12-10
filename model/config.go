@@ -209,6 +209,7 @@ type (
 		// the source glyph, since its consumers trim a known-width one; `sesh
 		// list --json` reports this as Icon instead.
 		Icon string `toml:"icon"`
+		Build string `toml:"build"`
 		DefaultSessionConfig
 	}
 

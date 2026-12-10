@@ -399,6 +399,10 @@
             "type": "string",
             "description": "Icon shown for this session in the picker instead of its source glyph. Any string: a nerd font glyph or an emoji. Picker-only; `sesh list` keeps the source glyph."
           },
+          "build": {
+            "type": "string",
+            "description": "Shell command `sesh build` runs in this session's directory instead of detecting one"
+          },
           "startup_command": {
             "type": "string",
             "description": "Shell command to run when this session is created (overrides default)"

@@ -880,6 +880,31 @@ set -g detach-on-destroy off  # 关闭会话时不要退出 tmux
 bind -N "last-session (via sesh) " L run-shell "sesh last"
 ```
 
+### 构建
+
+`sesh build` 构建当前会话的项目。它在会话的目录中运行，并使用第一个匹配项：
+
+1. `sesh.toml` 中为该会话设置的 `build`
+2. `./.b`，一个可执行的构建脚本
+3. 存在 `justfile` 时运行 `just build`
+4. 存在 `Makefile` 时运行 `make build`
+5. 存在 `package.json` 时运行 `<包管理器> run build`：根据锁文件选择 `bun`、`pnpm` 或 `yarn`，否则使用 `npm`
+
+```toml
+[[session]]
+name = "sesh"
+path = "~/c/sesh"
+build = "go build -o ~/go/bin/sesh"
+```
+
+在您的 `tmux.conf` 中绑定它，例如在分屏、弹出窗口或新窗口中：
+
+```sh
+bind -N "build (via sesh)" b split-window -v -l 10 "sesh build; read"
+bind -N "build (via sesh)" b display-popup -w 80% -h 80% "sesh build"
+bind -N "build (via sesh)" b new-window -n build "sesh build && exit; read"
+```
+
 ### 用 GitHub issue 标题丰富会话名称
 
 `sesh` 可以重命名会话，使其包含分支对应的 GitHub issue 标题，例如
@@ -1601,6 +1626,8 @@ preview_command = "bat --color=always ~/c/dotfiles/.config/tmux/tmux.conf"
 ```
 
 会话还可以设置 `icon` 来替换它在选择器中的来源图标 —— 请参阅 [自定义图标](#自定义图标)。
+
+会话还可以设置 `build` 来覆盖 `sesh build` 检测到的命令 —— 请参阅 [构建](#构建)。
 
 ### 会话别名
 

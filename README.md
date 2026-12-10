@@ -883,6 +883,31 @@ Add the following to your `tmux.conf` to overwrite the default `last-session` co
 bind -N "last-session (via sesh) " L run-shell "sesh last"
 ```
 
+### Build
+
+`sesh build` builds the project of the current session. It runs in the session's directory and uses the first match:
+
+1. `build` set on the session in `sesh.toml`
+2. `./.b`, an executable build script
+3. `just build` when there's a `justfile`
+4. `make build` when there's a `Makefile`
+5. `<package manager> run build` when there's a `package.json`: `bun`, `pnpm` or `yarn` by lockfile, `npm` otherwise
+
+```toml
+[[session]]
+name = "sesh"
+path = "~/c/sesh"
+build = "go build -o ~/go/bin/sesh"
+```
+
+Bind it in your `tmux.conf`, for example in a split, a popup or a new window:
+
+```sh
+bind -N "build (via sesh)" b split-window -v -l 10 "sesh build; read"
+bind -N "build (via sesh)" b display-popup -w 80% -h 80% "sesh build"
+bind -N "build (via sesh)" b new-window -n build "sesh build && exit; read"
+```
+
 ### Enrich session names with the GitHub issue title
 
 `sesh` can rename a session to include its branch's GitHub issue title, e.g.
@@ -1629,6 +1654,8 @@ preview_command = "bat --color=always ~/c/dotfiles/.config/tmux/tmux.conf"
 ```
 
 A session can also set `icon` to replace the source glyph it gets in the picker — see [Custom icons](#custom-icons).
+
+A session can also set `build` to override the command `sesh build` detects — see [Build](#build).
 
 ### Session Aliases
 
