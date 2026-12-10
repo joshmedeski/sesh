@@ -6,6 +6,7 @@ import (
 	"github.com/joshmedeski/sesh/v2/lister"
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/picker"
+	"github.com/joshmedeski/sesh/v2/update"
 )
 
 func NewPickerCommand(base *BaseDeps) *cobra.Command {
@@ -94,6 +95,9 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 				query, _ := cmd.Flags().GetString("query")
 				pickerOpts.Query = &query
 			}
+
+			version := cmd.Root().Version
+			pickerOpts.UpdateNotice = func() string { return update.Notice(version) }
 
 			chosen, err := deps.Picker.Pick(fetchFunc, pickerOpts)
 			if err != nil {

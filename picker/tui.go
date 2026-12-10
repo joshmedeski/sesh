@@ -101,6 +101,8 @@ type aliasAutoConnectMsg struct {
 	alias string
 }
 
+type updateNoticeMsg string
+
 type numberJumpMsg struct {
 	seq    int
 	number string
@@ -185,6 +187,8 @@ type Options struct {
 	// NumberJump opens a numbered row when its digit is typed alone, after
 	// AliasAutoConnectDelay.
 	NumberJump bool
+	// UpdateNotice reports a newer sesh release, or "" for none.
+	UpdateNotice func() string
 }
 
 type Model struct {
@@ -242,6 +246,9 @@ type Model struct {
 	killFunc   KillFunc
 	confirm    *confirmState
 	status     string
+
+	updateNoticeFunc func() string
+	updateNotice     string
 
 	previewFunc     PreviewFunc
 	previewOn       bool
@@ -517,13 +524,22 @@ func New(fetchFunc FetchFunc, opts Options) Model {
 		numbered:                opts.Numbered,
 		numberJump:              opts.NumberJump,
 		marked:                  map[string]bool{},
+		updateNoticeFunc:        opts.UpdateNotice,
 	}
 	m.focusCmd = m.filterInput.Focus()
 	return m
 }
 
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(m.focusCmd, m.fetchSessions())
+	return tea.Batch(m.focusCmd, m.fetchSessions(), m.checkUpdate())
+}
+
+func (m Model) checkUpdate() tea.Cmd {
+	if m.updateNoticeFunc == nil {
+		return nil
+	}
+	notice := m.updateNoticeFunc
+	return func() tea.Msg { return updateNoticeMsg(notice()) }
 }
 
 func (m Model) fetchSessions() tea.Cmd {
@@ -630,6 +646,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.previewName = msg.name
 		m.previewContent = msg.content
 		m.previewErr = msg.err
+		return m, nil
+
+	case updateNoticeMsg:
+		m.updateNotice = string(msg)
 		return m, nil
 
 	case sessionsLoadedMsg:
@@ -1135,7 +1155,7 @@ const fallbackVisibleCount = 5
 // so it gets every row the terminal has apart from the filter row and the blank
 // line under it.
 func (m Model) visibleCount() int {
-	available := m.height - headerLines
+	available := m.height - m.headerHeight()
 	if available < 1 {
 		return fallbackVisibleCount
 	}
@@ -1226,9 +1246,16 @@ func (m Model) View() tea.View {
 	b.WriteString("\n")
 	// The status shares the blank line under the filter, so showing one never
 	// moves the list.
+	notice := m.noticeLines()
+	under := make([]string, max(len(notice), 1))
 	if m.status != "" {
-		b.WriteString(lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(3)).Render("  " + m.status))
+		under[0] = lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(3)).Render("  " + m.status)
+	} else {
+		for i, line := range notice {
+			under[i] = lipgloss.NewStyle().Faint(true).Render(ansi.Truncate(noticeIndent+line, m.contentWidth(), "…"))
+		}
 	}
+	b.WriteString(strings.Join(under, "\n"))
 	b.WriteString("\n")
 
 	visible := m.visibleCount()
@@ -1377,6 +1404,19 @@ func indexGutter(i int, style lipgloss.Style) string {
 // preview pane skips so its first line sits level with the first session row.
 const headerLines = 2
 
+const noticeIndent = "    "
+
+func (m Model) noticeLines() []string {
+	if m.updateNotice == "" {
+		return nil
+	}
+	return strings.Split(m.updateNotice, "\n")
+}
+
+func (m Model) headerHeight() int {
+	return headerLines + max(len(m.noticeLines())-1, 0)
+}
+
 // previewView renders the preview pane: a left divider, then the content of the
 // highlighted session clipped to the pane.
 func (m Model) previewView(cols, rows int) string {
@@ -1404,9 +1444,9 @@ func (m Model) previewView(cols, rows int) string {
 		Border(border, false, false, false, drawn).
 		BorderForeground(lipgloss.ANSIColor(8)).
 		PaddingLeft(previewPadding).
-		PaddingTop(headerLines).
+		PaddingTop(m.headerHeight()).
 		Width(cols).
-		Height(headerLines + rows).
+		Height(m.headerHeight() + rows).
 		Render(body)
 }
 

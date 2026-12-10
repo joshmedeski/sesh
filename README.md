@@ -258,6 +258,10 @@ programs.sesh = {
 
 **Note:** Do you want this on another package manager? [Create an issue](https://github.com/joshmedeski/sesh/issues/new) and let me know!
 
+### Upgrade notifications
+
+When a newer release is out, `sesh picker` shows it on the line under the filter and `sesh --version` prints it to stderr, along with how to upgrade (`brew upgrade sesh`, `go install`, or a link to the release). Sesh asks GitHub at most once a day and caches the answer at `$XDG_CACHE_HOME/sesh/latest-release.v1.json`. Nix installs never show it, since Nix manages the upgrade. Set `SESH_NO_UPDATE_NOTIFIER=1` to turn it off.
+
 ## Shell Completion
 
 Sesh supports shell completion (tab completion) for Bash, Zsh, Fish, and PowerShell. This helps you discover commands, flags, and arguments by pressing the Tab key.

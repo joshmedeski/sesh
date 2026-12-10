@@ -2377,3 +2377,28 @@ func TestNumberJump_OffFiltersInstead(t *testing.T) {
 	assert.False(t, ok)
 	assert.Nil(t, cmd)
 }
+
+func TestUpdateNotice_ShownUnderFilterUntilStatusTakesOver(t *testing.T) {
+	opts := testOptions()
+	opts.UpdateNotice = func() string { return "sesh update: v2.35.0 → v2.36.0\nbrew upgrade sesh" }
+	m := New(testFetchFunc(testSessions()), opts)
+	result, _ := m.Update(sessionsLoadedMsg{sessions: testSessions()})
+	result, _ = result.(Model).Update(tea.WindowSizeMsg{Width: 80, Height: 10})
+	result, _ = result.(Model).Update(m.checkUpdate()())
+	m = result.(Model)
+
+	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
+	assert.Equal(t, "    sesh update: v2.35.0 → v2.36.0", strings.TrimRight(lines[1], " "))
+	assert.Equal(t, "    brew upgrade sesh", strings.TrimRight(lines[2], " "))
+	assert.Len(t, lines, 10, "the notice takes a list row rather than growing the frame")
+
+	m.status = "couldn't remove"
+	lines = strings.Split(ansi.Strip(m.View().Content), "\n")
+	assert.Contains(t, lines[1], "couldn't remove")
+	assert.Empty(t, strings.TrimSpace(lines[2]))
+	assert.Len(t, lines, 10)
+}
+
+func TestUpdateNotice_NoCheckWithoutFunc(t *testing.T) {
+	assert.Nil(t, New(testFetchFunc(testSessions()), testOptions()).checkUpdate())
+}
