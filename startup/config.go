@@ -20,7 +20,7 @@ func configStrategy(s *RealStartup, session model.SeshSession) (string, error) {
 }
 
 func sourceStrategy(_ *RealStartup, session model.SeshSession) (string, error) {
-	if session.Src == "config" {
+	if session.Src == model.SrcConfig {
 		return "", nil
 	}
 	return session.StartupCommand, nil

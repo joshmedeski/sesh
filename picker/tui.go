@@ -21,11 +21,11 @@ import (
 
 type sessionItem struct {
 	session    model.SeshSession
-	name       string // raw session name (no icons/ANSI)
-	searchName string // normalized name used for fuzzy matching
-	src        string // source type (tmux, config, zoxide, tmuxinator)
-	icon       string // custom icon from config, "" to use the source glyph
-	title      string // worktree issue title shown after the name, "" for none
+	name       string    // raw session name (no icons/ANSI)
+	searchName string    // normalized name used for fuzzy matching
+	src        model.Src // source type (tmux, config, zoxide, tmuxinator)
+	icon       string    // custom icon from config, "" to use the source glyph
+	title      string    // worktree issue title shown after the name, "" for none
 	number     int
 }
 
@@ -286,7 +286,7 @@ type Model struct {
 // space makes up the difference for that one icon without shifting any other
 // row.
 func (m Model) iconCell(item sessionItem) string {
-	return m.glyphs.Cell(item.icon, item.src, m.iconWidth)
+	return m.glyphs.Cell(item.icon, string(item.src), m.iconWidth)
 }
 
 func padding(n int) string {
@@ -853,9 +853,9 @@ func (m *Model) aliasMatch(raw string) (sessionItem, bool) {
 // configItem builds the row for a [[session]] that isn't in the loaded list.
 // Only its name is known, so the icon is resolved from the name alone.
 func (m *Model) configItem(name string) sessionItem {
-	item := sessionItem{name: name, searchName: name, src: "config"}
+	item := sessionItem{name: name, searchName: name, src: model.SrcConfig}
 	if m.iconFunc != nil {
-		item.icon = m.iconFunc(model.SeshSession{Src: "config", Name: name})
+		item.icon = m.iconFunc(model.SeshSession{Src: model.SrcConfig, Name: name})
 	}
 	return item
 }

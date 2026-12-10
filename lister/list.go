@@ -36,11 +36,11 @@ type strategyResult struct {
 	err      error
 }
 
-var srcStrategies = map[string]srcStrategy{
-	"running": listMux,
-	"config":  listConfig,
-	"zoxide":  listZoxide,
-	"pane":    listPanes,
+var srcStrategies = map[model.Src]srcStrategy{
+	model.SrcRunning: listMux,
+	model.SrcConfig:  listConfig,
+	model.SrcZoxide:  listZoxide,
+	model.SrcPane:    listPanes,
 }
 
 // ListSources runs the strategies of the named sources concurrently. A name
@@ -109,7 +109,7 @@ func (l *RealLister) ListWith(opts ListOptions, fetched SourceResults) (model.Se
 	// session.
 	var windowNames map[string][]string
 	var windowsWg sync.WaitGroup
-	if l.config.TUI.ShowWindows && slices.Contains(srcsOrderedIndex, "running") {
+	if l.config.TUI.ShowWindows && slices.Contains(srcsOrderedIndex, string(model.SrcRunning)) {
 		windowsWg.Add(1)
 		go func() {
 			defer windowsWg.Done()
@@ -144,7 +144,7 @@ func (l *RealLister) ListWith(opts ListOptions, fetched SourceResults) (model.Se
 		}
 	}
 
-	scores := zoxideScores(resultsMap["zoxide"])
+	scores := zoxideScores(resultsMap[string(model.SrcZoxide)])
 	for group, sources := range srcGroups {
 		for _, key := range groupOrder(sources, resultsMap, fullDirectory, scores) {
 			session := fullDirectory[key]
@@ -173,10 +173,10 @@ func (l *RealLister) ListWith(opts ListOptions, fetched SourceResults) (model.Se
 		if attached, ok := GetAttachedMuxSession(l); ok {
 			fullOrderedIndex = slices.DeleteFunc(fullOrderedIndex, func(index string) bool {
 				s := fullDirectory[index]
-				if s.Src == "running" {
+				if s.Src == model.SrcRunning {
 					return s.Name == attached.Name
 				}
-				return opts.HideDuplicates && s.Src == "zoxide" && s.Path == attached.Path
+				return opts.HideDuplicates && s.Src == model.SrcZoxide && s.Path == attached.Path
 			})
 		}
 	}

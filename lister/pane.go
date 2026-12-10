@@ -63,7 +63,7 @@ func listPanes(l *RealLister) (model.SeshSessions, error) {
 		key := tmuxPaneKey(entry.pane.WindowName, entry.pane.PaneID)
 		orderedIndex = append(orderedIndex, key)
 		directory[key] = model.SeshSession{
-			Src:  "pane",
+			Src:  model.SrcPane,
 			Name: name,
 			Path: entry.pane.PanePath,
 		}

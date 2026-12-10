@@ -197,6 +197,6 @@ func TestResolve_SourcesComeBeforeConfigAndZoxide(t *testing.T) {
 	assert.Equal(t, model.Connection{Found: true, Session: session, New: true}, connection)
 }
 
-func sourceConnection(src, name string) model.Connection {
+func sourceConnection(src model.Src, name string) model.Connection {
 	return model.Connection{Found: true, New: true, Session: model.SeshSession{Src: src, Name: name}}
 }

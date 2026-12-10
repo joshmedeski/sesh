@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func mkSess(src, name, path string) model.SeshSession {
+func mkSess(src model.Src, name, path string) model.SeshSession {
 	return model.SeshSession{Src: src, Name: name, Path: path}
 }
 
@@ -127,7 +127,7 @@ func TestApplyDedup(t *testing.T) {
 				} else {
 					got = append(got, s.Path)
 				}
-				gotSrcs = append(gotSrcs, s.Src)
+				gotSrcs = append(gotSrcs, string(s.Src))
 			}
 			assert.Equal(t, tc.expected, got)
 			if tc.expectedSrcs != nil {

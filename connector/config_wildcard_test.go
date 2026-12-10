@@ -55,7 +55,7 @@ func TestConfigWildcardStrategy(t *testing.T) {
 		assert.True(t, connection.AddToZoxide)
 		assert.Equal(t, "myapp", connection.Session.Name)
 		assert.Equal(t, "/Users/test/projects/myapp", connection.Session.Path)
-		assert.Equal(t, "config_wildcard", connection.Session.Src)
+		assert.Equal(t, model.SrcConfigWildcard, connection.Session.Src)
 		assert.Equal(t, []string{"code", "server"}, connection.Session.WindowNames)
 	})
 

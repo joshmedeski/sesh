@@ -360,6 +360,6 @@ func TestCachingLister_FindSourceSessionWithoutACacheListsLive(t *testing.T) {
 	session, ok := cl.FindSourceSession("work")
 
 	require.True(t, ok)
-	assert.Equal(t, "tmuxinator", session.Src)
+	assert.Equal(t, model.Src("tmuxinator"), session.Src)
 	assert.EqualValues(t, 1, f.tmuxinator.calls.Load())
 }

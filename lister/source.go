@@ -63,7 +63,7 @@ func listNothing(*RealLister) (model.SeshSessions, error) {
 }
 
 func (l *RealLister) strategy(name string) (srcStrategy, bool) {
-	if s, ok := srcStrategies[name]; ok {
+	if s, ok := srcStrategies[model.Src(name)]; ok {
 		return s, true
 	}
 	for _, src := range l.sources.Enabled {
@@ -78,7 +78,7 @@ func (l *RealLister) strategy(name string) (srcStrategy, bool) {
 }
 
 func (l *RealLister) isEnabled(name string) bool {
-	if _, core := srcStrategies[name]; core {
+	if _, core := srcStrategies[model.Src(name)]; core {
 		return true
 	}
 	return slices.Contains(l.sources.names(), name)
@@ -140,7 +140,7 @@ func (l *RealLister) parseSourceOutput(source, out string) model.SeshSessions {
 			}
 		}
 		sessions.OrderedIndex = append(sessions.OrderedIndex, key)
-		sessions.Directory[key] = model.SeshSession{Src: source, Name: row.name, Path: path}
+		sessions.Directory[key] = model.SeshSession{Src: model.Src(source), Name: row.name, Path: path}
 	}
 	return sessions
 }

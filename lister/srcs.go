@@ -96,7 +96,7 @@ func (l *RealLister) RequestedSources(opts ListOptions) []string {
 	}
 	if !opts.Running && !opts.Config && !opts.Zoxide && !opts.Panes && len(opts.Sources) == 0 {
 		if len(l.config.DefaultSources) == 0 {
-			return slices.Concat([]string{"running", "config"}, l.sources.names(), []string{"zoxide"})
+			return slices.Concat([]string{string(model.SrcRunning), string(model.SrcConfig)}, l.sources.names(), []string{string(model.SrcZoxide)})
 		}
 		for _, src := range l.config.DefaultSources {
 			if l.isEnabled(model.CanonicalSource(src)) {
@@ -106,19 +106,19 @@ func (l *RealLister) RequestedSources(opts ListOptions) []string {
 		return srcs
 	}
 	if opts.Running {
-		add("running")
+		add(string(model.SrcRunning))
 	}
 	if opts.Config {
-		add("config")
+		add(string(model.SrcConfig))
 	}
 	for _, src := range opts.Sources {
 		add(src)
 	}
 	if opts.Zoxide {
-		add("zoxide")
+		add(string(model.SrcZoxide))
 	}
 	if opts.Panes {
-		add("pane")
+		add(string(model.SrcPane))
 	}
 	return srcs
 }

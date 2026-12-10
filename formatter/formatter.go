@@ -71,9 +71,9 @@ func renderColors(format string, noColor bool) (string, error) {
 	return strings.ReplaceAll(result, "{/fg}", "\033[39m"), nil
 }
 
-func sourceIconExcluded(excluded []string, source string) bool {
+func sourceIconExcluded(excluded []string, source model.Src) bool {
 	for _, candidate := range excluded {
-		if strings.EqualFold(model.CanonicalSource(strings.TrimSpace(candidate)), source) {
+		if strings.EqualFold(model.CanonicalSource(strings.TrimSpace(candidate)), string(source)) {
 			return true
 		}
 	}
@@ -116,7 +116,7 @@ func (f *RealFormatter) Format(sessions model.SeshSessions, opts Options) (model
 
 		if opts.Template != nil {
 			activeWindowName := ""
-			if session.Src == "running" {
+			if session.Src == model.SrcRunning {
 				activeWindowName = opts.ActiveWindowNames[session.Name]
 			}
 
@@ -128,7 +128,7 @@ func (f *RealFormatter) Format(sessions model.SeshSessions, opts Options) (model
 			displayName = strings.NewReplacer(
 				"{name}", displayName,
 				"{session}", session.Name,
-				"{source}", model.LegacySource(session.Src),
+				"{source}", string(model.LegacySource(session.Src)),
 				"{path}", session.Path,
 				"{active_window_name}", activeWindowName,
 				"{active_window_name_prefix}", activeWindowNamePrefix,

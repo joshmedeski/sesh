@@ -47,7 +47,7 @@ func TestListPanes(t *testing.T) {
 		assert.Equal(t, 3, len(sessions.OrderedIndex))
 		assert.Equal(t, "pane:editor/%0", sessions.OrderedIndex[0])
 		assert.Equal(t, "editor/vim", sessions.Directory["pane:editor/%0"].Name)
-		assert.Equal(t, "pane", sessions.Directory["pane:editor/%0"].Src)
+		assert.Equal(t, model.SrcPane, sessions.Directory["pane:editor/%0"].Src)
 		assert.Equal(t, "pane:editor/%1", sessions.OrderedIndex[1])
 		assert.Equal(t, "editor/zsh", sessions.Directory["pane:editor/%1"].Name)
 		assert.Equal(t, "pane:tests/%2", sessions.OrderedIndex[2])

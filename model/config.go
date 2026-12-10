@@ -328,12 +328,13 @@ type (
 	}
 )
 
-func LegacySource(src string) string {
+func LegacySource(src Src) Src {
 	switch src {
-	case "running":
+	case SrcRunning:
 		return "tmux"
-	case "pane":
+	case SrcPane:
 		return "tmux-pane"
+	case SrcConfig, SrcZoxide, SrcDir, SrcConfigWildcard, SrcURL:
 	}
 	return src
 }
@@ -341,9 +342,9 @@ func LegacySource(src string) string {
 func CanonicalSource(src string) string {
 	switch strings.ToLower(src) {
 	case "tmux":
-		return "running"
+		return string(SrcRunning)
 	case "tmux-pane":
-		return "pane"
+		return string(SrcPane)
 	}
 	return src
 }

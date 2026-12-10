@@ -262,7 +262,7 @@ func sources(sessions model.SeshSessions) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, key := range sessions.OrderedIndex {
-		src := sessions.Directory[key].Src
+		src := string(sessions.Directory[key].Src)
 		if !seen[src] {
 			seen[src] = true
 			out = append(out, src)

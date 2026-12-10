@@ -32,7 +32,7 @@ func (c *RealConnector) ensureSession(name string) (model.SeshSession, error) {
 	if !connection.Found {
 		return model.SeshSession{}, fmt.Errorf("no session found for '%s'", name)
 	}
-	if connection.Session.Src == "pane" {
+	if connection.Session.Src == model.SrcPane {
 		return model.SeshSession{}, fmt.Errorf("'%s' is a pane, not a session", name)
 	}
 	if connection.AddToZoxide {

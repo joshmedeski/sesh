@@ -210,7 +210,7 @@ func TestHideAttachedBeforeHideDuplicates(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, 1, len(result.OrderedIndex))
 	kept := result.Directory[result.OrderedIndex[0]]
-	assert.Equal(t, "config", kept.Src)
+	assert.Equal(t, model.SrcConfig, kept.Src)
 	assert.Equal(t, "project", kept.Name)
 }
 

@@ -40,13 +40,13 @@ func (c *RealConnector) Resolve(name string) (model.Connection, error) {
 
 // TODO: send to logging (local txt file?)
 func (c *RealConnector) Connect(name string, opts model.ConnectOpts) (string, error) {
-	connectStrategy := map[string]func(c *RealConnector, connection model.Connection, opts model.ConnectOpts) (string, error){
-		"pane":            connectToPane,
-		"running":         connectToMux,
-		"config":          connectToMux,
-		"config_wildcard": connectToMux,
-		"dir":             connectToMux,
-		"zoxide":          connectToMux,
+	connectStrategy := map[model.Src]func(c *RealConnector, connection model.Connection, opts model.ConnectOpts) (string, error){
+		model.SrcPane:           connectToPane,
+		model.SrcRunning:        connectToMux,
+		model.SrcConfig:         connectToMux,
+		model.SrcConfigWildcard: connectToMux,
+		model.SrcDir:            connectToMux,
+		model.SrcZoxide:         connectToMux,
 	}
 
 	connection, err := c.Resolve(name)

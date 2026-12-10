@@ -27,7 +27,7 @@ func listZoxide(l *RealLister) (model.SeshSessions, error) {
 		key := fmt.Sprintf("zoxide:%s", name)
 		orderedIndex[i] = key
 		directory[key] = model.SeshSession{
-			Src:   "zoxide",
+			Src:   model.SrcZoxide,
 			Name:  name,
 			Path:  r.Path,
 			Score: r.Score,
@@ -45,7 +45,7 @@ func (l *RealLister) FindZoxideSession(path string) (model.SeshSession, bool) {
 		return model.SeshSession{}, false
 	}
 	return model.SeshSession{
-		Src:   "zoxide",
+		Src:   model.SrcZoxide,
 		Name:  result.Path,
 		Path:  result.Path,
 		Score: result.Score,

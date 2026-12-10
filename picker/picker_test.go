@@ -1140,7 +1140,7 @@ func TestApplyFilter_ExactAliasIsTheOnlyResult(t *testing.T) {
 	assert.Equal(t, "my-project", m.filtered[0].item.name)
 	assert.Empty(t, m.filtered[0].matchedIndexes,
 		"the alias matched the session, not characters within its name")
-	assert.Equal(t, "running", m.filtered[0].item.src,
+	assert.Equal(t, model.SrcRunning, m.filtered[0].item.src,
 		"the listed session is reused so its source and windows come along")
 }
 
@@ -1163,7 +1163,7 @@ func TestApplyFilter_AliasTargetMissingFromList(t *testing.T) {
 	require.Len(t, m.filtered, 1,
 		"an alias always names a [[session]], so it stays selectable when unlisted")
 	assert.Equal(t, "wallpaper", m.filtered[0].item.name)
-	assert.Equal(t, "config", m.filtered[0].item.src)
+	assert.Equal(t, model.SrcConfig, m.filtered[0].item.src)
 }
 
 func TestApplyFilter_PartialAliasFallsBackToFuzzy(t *testing.T) {
@@ -1410,7 +1410,7 @@ func TestApplyFilter_AliasModeIncludesUnlistedAliases(t *testing.T) {
 	assert.Equal(t, []string{"dotfiles", "archive", "wallpaper"}, filteredNames(m),
 		"unlisted aliases trail the listed ones, sorted so the order never shifts")
 	for _, item := range m.filtered[1:] {
-		assert.Equal(t, "config", item.item.src)
+		assert.Equal(t, model.SrcConfig, item.item.src)
 	}
 }
 

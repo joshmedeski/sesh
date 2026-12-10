@@ -25,7 +25,7 @@ type (
 	SeshPaneMap    map[string]PaneConfig
 
 	SeshSession struct {
-		Src  string // The source of the session (running, config, zoxide, tmuxinator)
+		Src  Src    // The source of the session (running, config, zoxide, tmuxinator)
 		Name string // The display name
 		Path string // The absolute directory path
 

@@ -184,7 +184,7 @@ func TestFindSourceSession_FirstMatchInConfigOrder(t *testing.T) {
 
 	session, ok = l.FindSourceSession("b")
 	require.True(t, ok)
-	assert.Equal(t, "second", session.Src)
+	assert.Equal(t, model.Src("second"), session.Src)
 
 	_, ok = l.FindSourceSession("missing")
 	assert.False(t, ok)

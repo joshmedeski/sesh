@@ -21,9 +21,9 @@ func sourceStrategy(c *RealConnector, name string) (model.Connection, error) {
 	}, nil
 }
 
-func (c *RealConnector) source(name string) (model.SourceConfig, bool) {
+func (c *RealConnector) source(name model.Src) (model.SourceConfig, bool) {
 	for _, src := range c.sources {
-		if src.Name == name {
+		if src.Name == string(name) {
 			return src, true
 		}
 	}

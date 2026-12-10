@@ -6,15 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-)
 
-// zoxideSrc is the source name the frecency backend lists sessions under, and
-// runningSrc the one live sessions are listed under. They are the only two sources
-// ctrl+x owns: a config entry and a tmuxinator config describe a session that
-// might exist, and deleting either means editing a file.
-const (
-	zoxideSrc  = "zoxide"
-	runningSrc = "running"
+	"github.com/joshmedeski/sesh/v2/model"
 )
 
 // RemoveFunc drops a path from the frecency backend. Nil means removal is
@@ -79,12 +72,13 @@ func (m Model) startRemove() (tea.Model, tea.Cmd) {
 
 // actionFor maps a row's source to what ctrl+x does to it, reporting false when
 // the source has no action or the backend behind it wasn't wired up.
-func (m Model) actionFor(src string) (confirmAction, bool) {
+func (m Model) actionFor(src model.Src) (confirmAction, bool) {
 	switch src {
-	case zoxideSrc:
+	case model.SrcZoxide:
 		return actionRemove, m.removeFunc != nil
-	case runningSrc:
+	case model.SrcRunning:
 		return actionKill, m.killFunc != nil
+	case model.SrcPane, model.SrcConfig, model.SrcDir, model.SrcConfigWildcard, model.SrcURL:
 	}
 	return actionRemove, false
 }
@@ -148,12 +142,12 @@ func (m Model) removeEntry(target confirmState) tea.Cmd {
 // tmux session can share a name, and only the one the action ran against is
 // gone.
 func (m *Model) dropItem(action confirmAction, name, path string) {
-	src, matchPath := zoxideSrc, true
+	src, matchPath := model.SrcZoxide, true
 	if action == actionKill {
 		// A tmux session is identified by its name alone; its path is the
 		// working directory it was created in, which says nothing about which
 		// session was killed.
-		src, matchPath = runningSrc, false
+		src, matchPath = model.SrcRunning, false
 	}
 	for i, item := range m.allItems {
 		if item.src != src || item.name != name {

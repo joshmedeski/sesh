@@ -52,7 +52,7 @@ func newKillableModel(err error) (Model, *[]string) {
 }
 
 // cursorOnSrc moves the cursor to the first row from the given source.
-func cursorOnSrc(t *testing.T, m Model, src string) Model {
+func cursorOnSrc(t *testing.T, m Model, src model.Src) Model {
 	t.Helper()
 	for i, item := range m.filtered {
 		if item.item.src == src {
@@ -68,7 +68,7 @@ func cursorOnSrc(t *testing.T, m Model, src string) Model {
 func cursorOnZoxide(t *testing.T, m Model) Model {
 	t.Helper()
 	for i, item := range m.filtered {
-		if item.item.src == zoxideSrc {
+		if item.item.src == model.SrcZoxide {
 			m.cursor = i
 			return m
 		}
@@ -95,8 +95,8 @@ func TestCtrlX_OpensDialogOnZoxideRow(t *testing.T) {
 }
 
 func TestCtrlX_InertOnRowsNeitherBackendOwns(t *testing.T) {
-	for _, src := range []string{"config", "tmuxinator"} {
-		t.Run(src, func(t *testing.T) {
+	for _, src := range []model.Src{model.SrcConfig, "tmuxinator"} {
+		t.Run(string(src), func(t *testing.T) {
 			m, _ := newKillableModel(nil)
 			m = cursorOnSrc(t, m, src)
 
@@ -110,7 +110,7 @@ func TestCtrlX_InertOnRowsNeitherBackendOwns(t *testing.T) {
 
 func TestCtrlX_OpensTheKillDialogOnATmuxRow(t *testing.T) {
 	m, _ := newKillableModel(nil)
-	m = cursorOnSrc(t, m, runningSrc)
+	m = cursorOnSrc(t, m, model.SrcRunning)
 
 	m = press(m, ctrlX)
 
@@ -122,7 +122,7 @@ func TestCtrlX_OpensTheKillDialogOnATmuxRow(t *testing.T) {
 
 func TestCtrlX_InertOnATmuxRowWithoutAKillFunc(t *testing.T) {
 	m, _ := newRemovableModel(nil)
-	m = cursorOnSrc(t, m, runningSrc)
+	m = cursorOnSrc(t, m, model.SrcRunning)
 
 	m = press(m, ctrlX)
 
@@ -132,7 +132,7 @@ func TestCtrlX_InertOnATmuxRowWithoutAKillFunc(t *testing.T) {
 
 func TestConfirm_YesKillsTheSession(t *testing.T) {
 	m, killed := newKillableModel(nil)
-	m = cursorOnSrc(t, m, runningSrc)
+	m = cursorOnSrc(t, m, model.SrcRunning)
 	m = press(m, ctrlX)
 
 	result, cmd := m.Update(tea.KeyPressMsg{Code: 'y'})
@@ -150,7 +150,7 @@ func TestConfirm_YesKillsTheSession(t *testing.T) {
 
 func TestKill_FailureKeepsTheRow(t *testing.T) {
 	m, _ := newKillableModel(errors.New("session not found"))
-	m = cursorOnSrc(t, m, runningSrc)
+	m = cursorOnSrc(t, m, model.SrcRunning)
 	m = press(m, ctrlX)
 
 	result, cmd := m.Update(tea.KeyPressMsg{Code: 'y'})
@@ -165,8 +165,8 @@ func TestKill_DropsTheTmuxRowNotItsNamesake(t *testing.T) {
 	sessions := model.SeshSessions{
 		OrderedIndex: []string{"t", "z"},
 		Directory: model.SeshSessionMap{
-			"t": {Name: "app", Src: runningSrc, Path: "/live/app"},
-			"z": {Name: "app", Src: zoxideSrc, Path: "/stale/app"},
+			"t": {Name: "app", Src: model.SrcRunning, Path: "/live/app"},
+			"z": {Name: "app", Src: model.SrcZoxide, Path: "/stale/app"},
 		},
 	}
 	opts := testOptionsWith(func(o *Options) {
@@ -174,19 +174,19 @@ func TestKill_DropsTheTmuxRowNotItsNamesake(t *testing.T) {
 		o.Kill = func(string) error { return nil }
 	})
 	result, _ := New(testFetchFunc(sessions), opts).Update(sessionsLoadedMsg{sessions: sessions})
-	m := cursorOnSrc(t, result.(Model), runningSrc)
+	m := cursorOnSrc(t, result.(Model), model.SrcRunning)
 
 	m = press(m, ctrlX)
 	confirmed, cmd := m.Update(tea.KeyPressMsg{Code: 'y'})
 	m = press(confirmed.(Model), cmd())
 
 	require.Len(t, m.allItems, 1)
-	assert.Equal(t, zoxideSrc, m.allItems[0].src, "the zoxide entry must survive the session it was named after")
+	assert.Equal(t, model.SrcZoxide, m.allItems[0].src, "the zoxide entry must survive the session it was named after")
 }
 
 func TestKill_DropsTheRowWhoseCwdMovedSinceItWasListed(t *testing.T) {
 	m, _ := newKillableModel(nil)
-	m = cursorOnSrc(t, m, runningSrc)
+	m = cursorOnSrc(t, m, model.SrcRunning)
 	m = press(m, ctrlX)
 
 	// A kill targets the name, so the row goes even though the path the
@@ -199,7 +199,7 @@ func TestKill_DropsTheRowWhoseCwdMovedSinceItWasListed(t *testing.T) {
 func TestConfirmView_AsksAboutKillingOnATmuxRow(t *testing.T) {
 	m, _ := newKillableModel(nil)
 	m = press(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	m = cursorOnSrc(t, m, runningSrc)
+	m = cursorOnSrc(t, m, model.SrcRunning)
 	m = press(m, ctrlX)
 
 	out := ansi.Strip(m.View().Content)
@@ -382,7 +382,7 @@ func TestRemoval_PullsTheCursorBackFromTheLastRow(t *testing.T) {
 		OrderedIndex: []string{"s1", "s2"},
 		Directory: model.SeshSessionMap{
 			"s1": {Name: "one", Src: "running", Path: "/one"},
-			"s2": {Name: "~/two", Src: zoxideSrc, Path: "/two"},
+			"s2": {Name: "~/two", Src: model.SrcZoxide, Path: "/two"},
 		},
 	}
 	opts := testOptionsWith(func(o *Options) {
@@ -458,7 +458,7 @@ func TestRemoval_DropsTheZoxideRowNotItsNamesake(t *testing.T) {
 		OrderedIndex: []string{"t", "z"},
 		Directory: model.SeshSessionMap{
 			"t": {Name: "app", Src: "running", Path: "/live/app"},
-			"z": {Name: "app", Src: zoxideSrc, Path: "/stale/app"},
+			"z": {Name: "app", Src: model.SrcZoxide, Path: "/stale/app"},
 		},
 	}
 	opts := testOptionsWith(func(o *Options) {
@@ -472,7 +472,7 @@ func TestRemoval_DropsTheZoxideRowNotItsNamesake(t *testing.T) {
 	m = press(confirmed.(Model), cmd())
 
 	require.Len(t, m.allItems, 1)
-	assert.Equal(t, "running", m.allItems[0].src, "the live session must survive its zoxide namesake")
+	assert.Equal(t, model.SrcRunning, m.allItems[0].src, "the live session must survive its zoxide namesake")
 }
 
 func TestRealPicker_RemoveEntry(t *testing.T) {

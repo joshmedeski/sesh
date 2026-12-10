@@ -32,7 +32,7 @@ func dirStrategy(c *RealConnector, name string) (model.Connection, error) {
 		Session: model.SeshSession{
 			// TODO: what is the best name for this? "dir" isn't technically a source
 			// it's not used in any list command
-			Src:  "dir",
+			Src:  model.SrcDir,
 			Name: nameFromPath,
 			Path: absPath,
 		},

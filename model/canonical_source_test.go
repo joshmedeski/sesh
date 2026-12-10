@@ -17,8 +17,8 @@ func TestCanonicalSource(t *testing.T) {
 }
 
 func TestLegacySourceRoundTrips(t *testing.T) {
-	for _, src := range []string{"running", "pane", "zoxide"} {
-		if got := CanonicalSource(LegacySource(src)); got != src {
+	for _, src := range []Src{SrcRunning, SrcPane, SrcZoxide} {
+		if got := CanonicalSource(string(LegacySource(src))); got != string(src) {
 			t.Errorf("round trip of %q = %q", src, got)
 		}
 	}

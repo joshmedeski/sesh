@@ -42,7 +42,7 @@ func configWildcardStrategy(c *RealConnector, name string) (model.Connection, er
 		New:         true,
 		AddToZoxide: true,
 		Session: model.SeshSession{
-			Src:                   "config_wildcard",
+			Src:                   model.SrcConfigWildcard,
 			Name:                  nameFromPath,
 			Path:                  absPath,
 			WindowNames:           wc.Windows,

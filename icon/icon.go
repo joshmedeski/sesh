@@ -34,14 +34,14 @@ type Glyph struct {
 type Glyphs map[string]Glyph
 
 var defaultGlyphs = Glyphs{
-	"tmux":       {Icon: "", ColorCode: ansi.Blue},
-	"herdr":      {Icon: "󰳆", ColorCode: ansi.Blue},
-	"herdr-app":  {Icon: "󰳆", ColorCode: ansi.Blue},
-	"rex":        {Icon: "󰘳", ColorCode: ansi.Magenta},
-	"config":     {Icon: "", ColorCode: ansi.BrightBlack},
-	"zoxide":     {Icon: "", ColorCode: ansi.Cyan},
-	"tmuxinator": {Icon: "", ColorCode: ansi.Yellow},
-	"pane":       {Icon: "", ColorCode: ansi.Green},
+	"tmux":                  {Icon: "", ColorCode: ansi.Blue},
+	"herdr":                 {Icon: "󰳆", ColorCode: ansi.Blue},
+	"herdr-app":             {Icon: "󰳆", ColorCode: ansi.Blue},
+	"rex":                   {Icon: "󰘳", ColorCode: ansi.Magenta},
+	string(model.SrcConfig): {Icon: "", ColorCode: ansi.BrightBlack},
+	string(model.SrcZoxide): {Icon: "", ColorCode: ansi.Cyan},
+	"tmuxinator":            {Icon: "", ColorCode: ansi.Yellow},
+	string(model.SrcPane):   {Icon: "", ColorCode: ansi.Green},
 }
 
 var defaultSourceGlyph = Glyph{Icon: "", ColorCode: ansi.White}
@@ -98,12 +98,12 @@ func (glyphs Glyphs) ForMux(mux string) Glyphs {
 	for src, glyph := range glyphs {
 		out[src] = glyph
 	}
-	out["running"] = g
+	out[string(model.SrcRunning)] = g
 	return out
 }
 
 func (i *RealIcon) glyph(s model.SeshSession) (Glyph, bool) {
-	g, ok := i.glyphs[s.Src]
+	g, ok := i.glyphs[string(s.Src)]
 	return g, ok
 }
 

@@ -51,7 +51,7 @@ func (l *RealLister) Format(sessions model.SeshSessions, opts ListOptions) (mode
 
 func hasMuxSessions(sessions model.SeshSessions) bool {
 	for _, key := range sessions.OrderedIndex {
-		if sessions.Directory[key].Src == "running" {
+		if sessions.Directory[key].Src == model.SrcRunning {
 			return true
 		}
 	}
@@ -99,13 +99,14 @@ func (l *RealLister) resolve(sessions model.SeshSessions) model.SeshSessions {
 		wildcard, _ := l.FindConfigWildcard(session.Path)
 		session.Wildcard = wildcard.Pattern
 		switch session.Src {
-		case "running":
+		case model.SrcRunning:
 			session.TmuxWindows = liveWindows[session.Name]
 			if config, ok := configByName[session.Name]; ok {
 				session.Alias, session.AliasAutoConnect = config.Alias, config.AliasAutoConnect
 			}
-		case "config", "zoxide":
+		case model.SrcConfig, model.SrcZoxide:
 			session = l.applyFallbacks(session, wildcard)
+		case model.SrcPane, model.SrcDir, model.SrcConfigWildcard, model.SrcURL:
 		}
 		directory[key] = session
 	}

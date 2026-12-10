@@ -29,7 +29,7 @@ func aliasesByName(config model.Config) map[string]string {
 // is copied over.
 func muxToSesh(session *model.MuxSession, aliases map[string]string) model.SeshSession {
 	return model.SeshSession{
-		Src:          "running",
+		Src:          model.SrcRunning,
 		Name:         session.Name,
 		Alias:        aliases[session.Name],
 		Path:         session.Path,
@@ -92,7 +92,7 @@ func attachWindowNames(sessions model.SeshSessions, windowNames map[string][]str
 	}
 	for _, key := range sessions.OrderedIndex {
 		session, ok := sessions.Directory[key]
-		if !ok || session.Src != "running" {
+		if !ok || session.Src != model.SrcRunning {
 			continue
 		}
 		if names, ok := windowNames[session.Name]; ok {

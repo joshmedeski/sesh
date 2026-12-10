@@ -12,27 +12,27 @@ const (
 )
 
 type dedupRule struct {
-	against []string
+	against []model.Src
 	key     dedupKey
 }
 
 // Per-source rules: each source declares which other sources cause it to be
 // dropped on a given key, and which key is used for the comparison.
 // Sources without a rule (running, pane) are always kept.
-var dedupRules = map[string]dedupRule{
-	"config": {against: []string{"running"}, key: keyName},
-	"zoxide": {against: []string{"running", "config"}, key: keyPath},
+var dedupRules = map[model.Src]dedupRule{
+	model.SrcConfig: {against: []model.Src{model.SrcRunning}, key: keyName},
+	model.SrcZoxide: {against: []model.Src{model.SrcRunning, model.SrcConfig}, key: keyPath},
 }
 
-var customSourceRule = dedupRule{against: []string{"running"}, key: keyName}
+var customSourceRule = dedupRule{against: []model.Src{model.SrcRunning}, key: keyName}
 
 const customSourceTier = 1
 
-func ruleOf(src string) (dedupRule, bool) {
+func ruleOf(src model.Src) (dedupRule, bool) {
 	if rule, ok := dedupRules[src]; ok {
 		return rule, true
 	}
-	if model.IsCoreSource(src) {
+	if model.IsCoreSource(string(src)) {
 		return dedupRule{}, false
 	}
 	return customSourceRule, true
@@ -42,14 +42,14 @@ func ruleOf(src string) (dedupRule, bool) {
 // only to tier 0 sources, tier 2 may lose to tier 0 or 1. applyDedup walks
 // tiers in order and only checks against values from KEPT earlier-tier
 // sessions, so a dropped session never causes another session to be dropped.
-var sourceTier = map[string]int{
-	"running": 0,
-	"pane":    0,
-	"config":  1,
-	"zoxide":  2,
+var sourceTier = map[model.Src]int{
+	model.SrcRunning: 0,
+	model.SrcPane:    0,
+	model.SrcConfig:  1,
+	model.SrcZoxide:  2,
 }
 
-func tierOf(src string) int {
+func tierOf(src model.Src) int {
 	if t, ok := sourceTier[src]; ok {
 		return t
 	}
@@ -67,7 +67,7 @@ var maxDedupTier = func() int {
 }()
 
 type srcKey struct {
-	src string
+	src model.Src
 	key dedupKey
 }
 

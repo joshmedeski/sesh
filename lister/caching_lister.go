@@ -13,7 +13,7 @@ import (
 const softTTL = 5 * time.Second
 
 func (cl *CachingLister) cachedSources() []string {
-	return append(cl.inner.CustomSources(), "zoxide")
+	return append(cl.inner.CustomSources(), string(model.SrcZoxide))
 }
 
 // CachingLister wraps a SourceLister with stale-while-revalidate caching of the
@@ -143,13 +143,13 @@ func splitBySource(stored model.SeshSessions, cachedSources []string) SourceResu
 		if !ok {
 			continue
 		}
-		result, cachedSource := results[session.Src]
+		result, cachedSource := results[string(session.Src)]
 		if !cachedSource {
 			continue
 		}
 		result.OrderedIndex = append(result.OrderedIndex, key)
 		result.Directory[key] = session
-		results[session.Src] = result
+		results[string(session.Src)] = result
 	}
 	return results
 }

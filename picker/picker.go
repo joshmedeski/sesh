@@ -425,7 +425,7 @@ func (p *RealPicker) PickURLs(urls []string, preview PreviewFunc) ([]string, err
 	sessions := model.SeshSessions{Directory: make(map[string]model.SeshSession, len(urls))}
 	for _, url := range urls {
 		sessions.OrderedIndex = append(sessions.OrderedIndex, url)
-		sessions.Directory[url] = model.SeshSession{Src: "url", Name: url}
+		sessions.Directory[url] = model.SeshSession{Src: model.SrcURL, Name: url}
 	}
 	fetch := func() (model.SeshSessions, error) { return sessions, nil }
 

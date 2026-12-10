@@ -27,7 +27,7 @@ func listConfig(l *RealLister) (model.SeshSessions, error) {
 			}
 
 			directory[key] = model.SeshSession{
-				Src:                   "config",
+				Src:                   model.SrcConfig,
 				Name:                  session.Name,
 				Path:                  path,
 				StartupCommand:        session.StartupCommand,

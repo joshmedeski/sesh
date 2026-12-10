@@ -2,7 +2,19 @@ package model
 
 import "slices"
 
-var CoreSources = []string{"running", "pane", "config", "zoxide"}
+type Src string
+
+const (
+	SrcRunning        Src = "running"
+	SrcPane           Src = "pane"
+	SrcConfig         Src = "config"
+	SrcZoxide         Src = "zoxide"
+	SrcDir            Src = "dir"
+	SrcConfigWildcard Src = "config_wildcard"
+	SrcURL            Src = "url"
+)
+
+var CoreSources = []Src{SrcRunning, SrcPane, SrcConfig, SrcZoxide}
 
 var BuiltinSources = []SourceConfig{{
 	Name:           "tmuxinator",
@@ -12,7 +24,7 @@ var BuiltinSources = []SourceConfig{{
 }}
 
 func IsCoreSource(name string) bool {
-	return slices.Contains(CoreSources, CanonicalSource(name))
+	return slices.Contains(CoreSources, Src(CanonicalSource(name)))
 }
 
 // Sources returns the built-in sources followed by the configured ones in
