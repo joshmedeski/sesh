@@ -665,7 +665,7 @@ color = "cyan"
 
 **列出。** `list_command` 通过您的 `$SHELL` 运行。输出的每个非空行都是一个会话名称。如果输出是一个 JSON 对象数组，则每个对象是一行：`name` 必填，`path` 可选（会展开 `~`），其他键会被忽略。重复列出的名称保留第一个。命令失败、未安装或运行超过 5 秒时，该来源不列出任何内容并记录一条警告；它永远不会导致 `sesh list` 失败。
 
-**连接。** 设置了 `connect_command` 时，sesh 会运行它，然后切换到该会话，使用 `-b` / `--background` 时则留在原处。该命令必须创建一个会话，并且不能附加到它。如果它输出的最后一行是一个正在运行的会话名称，sesh 会切换到该会话，因此命令可以自行决定会话名称（例如为 Rex 主机行创建 `home@{}`）。否则会话名称必须恰好为 `{}`；如果两者都不存在，`sesh connect` 会失败。没有 `connect_command` 时，sesh 会在该行的 `path`（没有时为您的主目录）中创建会话并在其中运行 `startup_command`，适用于任何多路复用器。如果同名会话已在运行，sesh 会切换过去。来源会话优先于同名的 `[[session]]` 块或目录；当两个来源列出同一名称时，配置顺序中靠前的来源优先。
+**连接。** 设置了 `connect_command` 时，sesh 会运行它，然后切换到该会话，使用 `-b` / `--background` 时则留在原处。该命令必须创建一个会话，并且不能附加到它。如果它输出的最后一行是一个正在运行的会话名称，sesh 会切换到该会话，因此命令可以自行决定会话名称（参见下方的 Rex 主机配方）。否则会话名称必须恰好为 `{}`；如果两者都不存在，`sesh connect` 会失败。没有 `connect_command` 时，sesh 会在该行的 `path`（没有时为您的主目录）中创建会话并在其中运行 `startup_command`，适用于任何多路复用器。如果同名会话已在运行，sesh 会切换过去。来源会话优先于同名的 `[[session]]` 块或目录；当两个来源列出同一名称时，配置顺序中靠前的来源优先。
 
 **选择来源。** `sesh list` 和 `sesh picker` 上的 `--source <name>` 只显示该来源，可以重复使用，也可以与 `-t`、`-c` 和 `-z` 组合。不带来源参数时，列表显示 `running`、`config`、内置来源、按配置顺序排列的每个 `[[source]]`，然后是 `zoxide`。设置 `default_sources` 可以更改这个列表；未包含在其中的来源仍可通过 `--source` 列出，`sesh connect` 也仍能找到它：
 
@@ -721,6 +721,41 @@ list_command = "awk '$1 == \"Host\" && $2 !~ /[*?]/ {print $2}' ~/.ssh/config"
 startup_command = "ssh {}"
 ```
 
+**Tailscale 机器。** 为您 tailnet 中每台在线的机器创建一个会话，打开时建立 SSH 连接：
+
+```toml
+[[source]]
+name = "tailscale"
+list_command = "tailscale status --json | jq -r '(.Peer // {})[] | select(.Online) | .DNSName | split(\".\")[0]'"
+startup_command = "ssh {}"
+```
+
+**Rex 主机。** 为 `rex hosts` 中的每台机器显示一行。选择一行会在该机器上新建一个会话（与 Rex 自带的 New Session 相同）并切换过去。Rex 会为会话分配一个随机标签，因此两次选择同一主机会打开第二个会话。命令输出的最后一行 `<label>@<host>` 就是 sesh 要切换到的会话，而 `all_hosts = true` 让 sesh 能看到它。该命令在 `sh` 下运行，因此无论您的 `$SHELL` 是什么都能工作：
+
+```toml
+[rex]
+all_hosts = true
+
+[[source]]
+name = "rex-hosts"
+mux = "rex"
+list_command = "rex hosts --json | jq -r '.hosts[].host.label'"
+connect_command = '''env SESH_REX_HOST={} sh -c '
+  id=$(rex -S "$SESH_REX_HOST" new) || exit 1
+  label=$(rex -S "$SESH_REX_HOST" session inspect "$id" --json | jq -er .label) || exit 1
+  printf "%s@%s\n" "$label" "$SESH_REX_HOST"
+' '''
+```
+
+**Kubernetes 上下文。** 为每个 kubeconfig 上下文创建一个会话，并在其中打开 [k9s](https://k9scli.io)：
+
+```toml
+[[source]]
+name = "k8s"
+list_command = "kubectl config get-contexts -o name"
+startup_command = "k9s --context {}"
+```
+
 **另一种 tmuxinator 项目列表。** 用您自己的命令替换内置来源，例如直接读取项目文件：
 
 ```toml
@@ -731,13 +766,22 @@ list_command = "ls ~/.config/tmuxinator | sed 's/\\.yml$//'"
 connect_command = "tmuxinator start --no-attach --name {} {}"
 ```
 
-**带路径的会话。** 输出 JSON 为每个会话指定一个目录。会话会在该目录中启动，预览也会显示它：
+**项目文件夹。** 为 `~/code` 中的每个目录创建一个会话，无需等 zoxide 记住它们。输出 JSON 为每个会话指定其目录。会话会在该目录中启动，预览也会显示它：
 
 ```toml
 [[source]]
-name = "packages"
-list_command = "find ~/c/monorepo/packages -mindepth 1 -maxdepth 1 -type d | jq -R '{name: (split(\"/\") | last), path: .}' | jq -s ."
+name = "projects"
+list_command = "find ~/code -mindepth 1 -maxdepth 1 -type d | jq -R '{name: (split(\"/\") | last), path: .}' | jq -s ."
 startup_command = "nvim"
+```
+
+**Neovim 会话。** 为每个用 `:mksession ~/.local/share/nvim/session/<name>.vim` 保存的文件创建一个会话，打开时恢复它：
+
+```toml
+[[source]]
+name = "nvim"
+list_command = "ls ~/.local/share/nvim/session | sed 's/\\.vim$//'"
+startup_command = "nvim -S ~/.local/share/nvim/session/{}.vim"
 ```
 
 **每个来源一个 fzf 绑定。** 只用一个来源重新加载列表：

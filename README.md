@@ -668,7 +668,7 @@ color = "cyan"
 
 **Listing.** `list_command` runs through your `$SHELL`. Each non-empty line of its output is a session name. If the output is a JSON array of objects instead, each object is a row: `name` is required, `path` is optional (`~` is expanded) and other keys are ignored. A name listed twice keeps the first. A command that fails, isn't installed, or takes longer than 5 seconds lists nothing and logs a warning; it never fails `sesh list`.
 
-**Connecting.** With `connect_command`, sesh runs it and then switches to the session, or stays put with `-b` / `--background`. The command must create a session and must not attach to it. If the last line it prints names a running session, sesh switches to that one, so a command can pick its own session name (for example a Rex host row that creates `home@{}`). Otherwise the session must be named exactly `{}`; if neither exists afterwards, `sesh connect` fails. Without `connect_command`, sesh creates the session in the row's `path` (your home directory when there is none) and runs `startup_command` in it, on any multiplexer. If a session with that name is already running, sesh switches to it. A source session wins over a `[[session]]` block or a directory with the same name, and when two sources list the same name the first one in config order wins.
+**Connecting.** With `connect_command`, sesh runs it and then switches to the session, or stays put with `-b` / `--background`. The command must create a session and must not attach to it. If the last line it prints names a running session, sesh switches to that one, so a command can pick its own session name (see the Rex hosts recipe below). Otherwise the session must be named exactly `{}`; if neither exists afterwards, `sesh connect` fails. Without `connect_command`, sesh creates the session in the row's `path` (your home directory when there is none) and runs `startup_command` in it, on any multiplexer. If a session with that name is already running, sesh switches to it. A source session wins over a `[[session]]` block or a directory with the same name, and when two sources list the same name the first one in config order wins.
 
 **Picking sources.** `--source <name>` on `sesh list` and `sesh picker` shows only that source, and can be repeated or combined with `-t`, `-c` and `-z`. Without a source flag, the list shows `running`, `config`, the built-in sources, every `[[source]]` in config order, then `zoxide`. Set `default_sources` to change that list; a source left out of it is still listed by `--source` and still found by `sesh connect`:
 
@@ -724,6 +724,41 @@ list_command = "awk '$1 == \"Host\" && $2 !~ /[*?]/ {print $2}' ~/.ssh/config"
 startup_command = "ssh {}"
 ```
 
+**Tailscale machines.** One session per machine online in your tailnet, which opens with an SSH connection:
+
+```toml
+[[source]]
+name = "tailscale"
+list_command = "tailscale status --json | jq -r '(.Peer // {})[] | select(.Online) | .DNSName | split(\".\")[0]'"
+startup_command = "ssh {}"
+```
+
+**Rex hosts.** One row per machine in `rex hosts`. Picking one starts a new session on that machine, like Rex's own New Session, and switches to it. Rex gives the session a random label, so picking a host twice opens a second session. The last line the command prints, `<label>@<host>`, is the session sesh switches to, and `all_hosts = true` lets sesh see it. The command runs under `sh`, so it works whatever your `$SHELL` is:
+
+```toml
+[rex]
+all_hosts = true
+
+[[source]]
+name = "rex-hosts"
+mux = "rex"
+list_command = "rex hosts --json | jq -r '.hosts[].host.label'"
+connect_command = '''env SESH_REX_HOST={} sh -c '
+  id=$(rex -S "$SESH_REX_HOST" new) || exit 1
+  label=$(rex -S "$SESH_REX_HOST" session inspect "$id" --json | jq -er .label) || exit 1
+  printf "%s@%s\n" "$label" "$SESH_REX_HOST"
+' '''
+```
+
+**Kubernetes contexts.** One session per kubeconfig context, which opens [k9s](https://k9scli.io) on it:
+
+```toml
+[[source]]
+name = "k8s"
+list_command = "kubectl config get-contexts -o name"
+startup_command = "k9s --context {}"
+```
+
 **A different tmuxinator project list.** Replace the built-in with your own command, for example to read the project files directly:
 
 ```toml
@@ -734,13 +769,22 @@ list_command = "ls ~/.config/tmuxinator | sed 's/\\.yml$//'"
 connect_command = "tmuxinator start --no-attach --name {} {}"
 ```
 
-**Sessions with paths.** Print JSON to give each session a directory. Sessions start there, and the preview shows it:
+**A project folder.** One session per directory in `~/code`, listed before zoxide has learned them. Printing JSON gives each session its directory. Sessions start there, and the preview shows it:
 
 ```toml
 [[source]]
-name = "packages"
-list_command = "find ~/c/monorepo/packages -mindepth 1 -maxdepth 1 -type d | jq -R '{name: (split(\"/\") | last), path: .}' | jq -s ."
+name = "projects"
+list_command = "find ~/code -mindepth 1 -maxdepth 1 -type d | jq -R '{name: (split(\"/\") | last), path: .}' | jq -s ."
 startup_command = "nvim"
+```
+
+**Neovim sessions.** One session per file saved with `:mksession ~/.local/share/nvim/session/<name>.vim`, which reopens it:
+
+```toml
+[[source]]
+name = "nvim"
+list_command = "ls ~/.local/share/nvim/session | sed 's/\\.vim$//'"
+startup_command = "nvim -S ~/.local/share/nvim/session/{}.vim"
 ```
 
 **An fzf binding per source.** Reload the list with one source:
