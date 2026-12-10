@@ -46,8 +46,6 @@ func buildCommand(config model.Config, o oswrap.Os, session model.SeshSession) (
 		return err == nil
 	}
 	switch {
-	case exists(".b"):
-		return "./.b", true
 	case exists("justfile"):
 		return "just build", true
 	case exists("Makefile"):

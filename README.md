@@ -888,10 +888,9 @@ bind -N "last-session (via sesh) " L run-shell "sesh last"
 `sesh build` builds the project of the current session. It runs in the session's directory and uses the first match:
 
 1. `build` set on the session in `sesh.toml`
-2. `./.b`, an executable build script
-3. `just build` when there's a `justfile`
-4. `make build` when there's a `Makefile`
-5. `<package manager> run build` when there's a `package.json`: `bun`, `pnpm` or `yarn` by lockfile, `npm` otherwise
+2. `just build` when there's a `justfile`
+3. `make build` when there's a `Makefile`
+4. `<package manager> run build` when there's a `package.json`: `bun`, `pnpm` or `yarn` by lockfile, `npm` otherwise
 
 ```toml
 [[session]]

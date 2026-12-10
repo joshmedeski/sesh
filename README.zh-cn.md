@@ -885,10 +885,9 @@ bind -N "last-session (via sesh) " L run-shell "sesh last"
 `sesh build` 构建当前会话的项目。它在会话的目录中运行，并使用第一个匹配项：
 
 1. `sesh.toml` 中为该会话设置的 `build`
-2. `./.b`，一个可执行的构建脚本
-3. 存在 `justfile` 时运行 `just build`
-4. 存在 `Makefile` 时运行 `make build`
-5. 存在 `package.json` 时运行 `<包管理器> run build`：根据锁文件选择 `bun`、`pnpm` 或 `yarn`，否则使用 `npm`
+2. 存在 `justfile` 时运行 `just build`
+3. 存在 `Makefile` 时运行 `make build`
+4. 存在 `package.json` 时运行 `<包管理器> run build`：根据锁文件选择 `bun`、`pnpm` 或 `yarn`，否则使用 `npm`
 
 ```toml
 [[session]]

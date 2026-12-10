@@ -21,7 +21,6 @@ func TestBuildCommand(t *testing.T) {
 		found  bool
 	}{
 		{name: "nothing to build", found: false},
-		{name: "build script", files: []string{".b", "justfile"}, want: "./.b", found: true},
 		{name: "justfile", files: []string{"justfile", "Makefile"}, want: "just build", found: true},
 		{name: "makefile", files: []string{"Makefile", "package.json"}, want: "make build", found: true},
 		{name: "npm by default", files: []string{"package.json"}, want: "npm run build", found: true},
