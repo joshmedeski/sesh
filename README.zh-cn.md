@@ -887,7 +887,9 @@ bind -N "last-session (via sesh) " L run-shell "sesh last"
 1. `sesh.toml` 中该会话 `run` 表里的脚本
 2. 存在 `justfile` 时运行 `just <script>`
 3. 存在 `Makefile` 时运行 `make <script>`
-4. 存在 `package.json` 时运行 `<包管理器> run <script>`：根据锁文件选择 `bun`、`pnpm` 或 `yarn`，否则使用 `npm`
+4. 存在 `package.json` 时运行 `<包管理器> run <script>`：根据当前文件夹或上级文件夹中最近的锁文件选择（因此 monorepo 中的包会使用工作区的包管理器）`bun`、`pnpm`、`yarn` 或 `npm`，没有锁文件时使用 `npm`
+
+额外的参数会传给脚本。以 `-` 开头的参数前要加 `--`，这样 sesh 不会把它们当作自己的标志：`sesh run dev -- --port 3000` 会运行 `pnpm run dev -- --port 3000`。
 
 ```toml
 [[session]]

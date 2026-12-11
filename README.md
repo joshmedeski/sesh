@@ -890,7 +890,9 @@ bind -N "last-session (via sesh) " L run-shell "sesh last"
 1. the script in the session's `run` table in `sesh.toml`
 2. `just <script>` when there's a `justfile`
 3. `make <script>` when there's a `Makefile`
-4. `<package manager> run <script>` when there's a `package.json`: `bun`, `pnpm` or `yarn` by lockfile, `npm` otherwise
+4. `<package manager> run <script>` when there's a `package.json`, picked by the nearest lockfile in this folder or a parent (so a package in a monorepo uses the workspace's): `bun`, `pnpm`, `yarn` or `npm`, and `npm` when there's none
+
+Extra arguments are passed to the script. Put `--` before any that start with `-`, so sesh doesn't read them as its own flags: `sesh run dev -- --port 3000` runs `pnpm run dev -- --port 3000`.
 
 ```toml
 [[session]]
