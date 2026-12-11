@@ -883,6 +883,32 @@ Add the following to your `tmux.conf` to overwrite the default `last-session` co
 bind -N "last-session (via sesh) " L run-shell "sesh last"
 ```
 
+### Run project scripts
+
+`sesh run <script>` runs a project script, such as `build` or `dev`, in the current session's directory. It uses the first match:
+
+1. the script in the session's `run` table in `sesh.toml`
+2. `just <script>` when there's a `justfile`
+3. `make <script>` when there's a `Makefile`
+4. `<package manager> run <script>` when there's a `package.json`, picked by the nearest lockfile in this folder or a parent (so a package in a monorepo uses the workspace's): `bun`, `pnpm`, `yarn` or `npm`, and `npm` when there's none
+
+Extra arguments are passed to the script. Put `--` before any that start with `-`, so sesh doesn't read them as its own flags: `sesh run dev -- --port 3000` runs `pnpm run dev -- --port 3000`.
+
+```toml
+[[session]]
+name = "sesh"
+path = "~/c/sesh"
+run = { build = "go build -o ~/go/bin/sesh", dev = "air" }
+```
+
+Bind it in your `tmux.conf`, for example in a split, a popup or a new window:
+
+```sh
+bind -N "build (via sesh)" b split-window -v -l 10 "sesh run build; read"
+bind -N "build (via sesh)" b display-popup -w 80% -h 80% "sesh run build"
+bind -N "dev server (via sesh)" D new-window -n dev "sesh run dev"
+```
+
 ### Enrich session names with the GitHub issue title
 
 `sesh` can rename a session to include its branch's GitHub issue title, e.g.
@@ -1629,6 +1655,8 @@ preview_command = "bat --color=always ~/c/dotfiles/.config/tmux/tmux.conf"
 ```
 
 A session can also set `icon` to replace the source glyph it gets in the picker — see [Custom icons](#custom-icons).
+
+A session can also set `run` to override the scripts `sesh run` detects — see [Run project scripts](#run-project-scripts).
 
 ### Session Aliases
 

@@ -208,7 +208,8 @@ type (
 		// any string — a nerd font glyph or an emoji. `sesh list --icons` keeps
 		// the source glyph, since its consumers trim a known-width one; `sesh
 		// list --json` reports this as Icon instead.
-		Icon string `toml:"icon"`
+		Icon string            `toml:"icon"`
+		Run  map[string]string `toml:"run"`
 		DefaultSessionConfig
 	}
 

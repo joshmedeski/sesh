@@ -38,6 +38,7 @@ type Shell interface {
 	// ShellCmdContext is ShellCmd that stops the command when ctx is done and
 	// reports the command's stderr in its error.
 	ShellCmdContext(ctx context.Context, cmd string, replacements map[string]string) (string, error)
+	ShellRun(dir string, cmd string) error
 }
 
 type RealShell struct {
@@ -173,6 +174,19 @@ func userShell() string {
 // quote, reopen the quote.
 func Quote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+func (c *RealShell) ShellRun(dir string, cmd string) error {
+	foundCmd, err := c.exec.LookPath(userShell())
+	if err != nil {
+		return err
+	}
+	command := exec.Command(foundCmd, "-c", cmd)
+	command.Dir = dir
+	command.Stdin = os.Stdin
+	command.Stdout = os.Stdout
+	command.Stderr = os.Stderr
+	return command.Run()
 }
 
 func (c *RealShell) ShellCmd(cmd string, replacements map[string]string) (string, error) {
