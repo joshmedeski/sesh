@@ -331,6 +331,7 @@ func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, erro
 		GroupSeparator:          p.config.TUI.GroupSeparator,
 		Remove:                  removeFunc,
 		Kill:                    killFunc,
+		MuxName:                 muxName,
 		UpdateNotice:            opts.UpdateNotice,
 	})
 	prog := tea.NewProgram(m)
