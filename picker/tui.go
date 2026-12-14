@@ -174,9 +174,12 @@ type Options struct {
 	// contiguous ranges.
 	GroupSeparator bool
 	// Remove drops an entry from the frecency backend, and Kill ends a live
-	// tmux session. Nil leaves ctrl+x inert on the rows it would have owned.
+	// session. Nil leaves ctrl+x inert on the rows it would have owned.
 	Remove RemoveFunc
 	Kill   KillFunc
+	// MuxName names the active multiplexer in confirmation and status copy.
+	// Empty falls back to generic session wording.
+	MuxName string
 	// PreviewFormat rewraps a fetched preview to the width of the pane it is
 	// drawn in. Nil shows previews as fetched.
 	PreviewFormat func(content string, width int) string
@@ -239,11 +242,12 @@ type Model struct {
 	aliasSeq int
 
 	// removeFunc drops an entry from the frecency backend and killFunc ends a
-	// live tmux session; confirm is the dialog guarding both — non-nil only
-	// while it is open, so its presence is the mode. status is a one-line
-	// message under the filter input, cleared by the next keypress.
+	// live session; confirm is the dialog guarding both — non-nil only while
+	// it is open, so its presence is the mode. status is a one-line message
+	// under the filter input, cleared by the next keypress.
 	removeFunc RemoveFunc
 	killFunc   KillFunc
+	muxName    string
 	confirm    *confirmState
 	status     string
 
@@ -513,6 +517,7 @@ func New(fetchFunc FetchFunc, opts Options) Model {
 		disableAliasAutoConnect: opts.DisableAliasAutoConnect,
 		removeFunc:              opts.Remove,
 		killFunc:                opts.Kill,
+		muxName:                 opts.MuxName,
 		previewFunc:             opts.PreviewFunc,
 		previewOn:               opts.Preview,
 		previewWidthPct:         previewWidth(opts.PreviewWidth),

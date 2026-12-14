@@ -103,9 +103,25 @@ func TestCtrlX_InertOnRowsNeitherBackendOwns(t *testing.T) {
 			m = press(m, ctrlX)
 
 			assert.Nil(t, m.confirm, "ctrl+x should not open the dialog on a %s row", src)
-			assert.Contains(t, m.status, "Only tmux sessions and zoxide entries")
+			assert.Contains(t, m.status, "Only running sessions and zoxide entries")
 		})
 	}
+}
+
+func TestCtrlX_UnremovableStatusNamesTheActiveMux(t *testing.T) {
+	sessions := testSessions()
+	opts := testOptionsWith(func(o *Options) {
+		o.Remove = func(string) error { return nil }
+		o.Kill = func(string) error { return nil }
+		o.MuxName = "rex"
+	})
+	result, _ := New(testFetchFunc(sessions), opts).Update(sessionsLoadedMsg{sessions: sessions})
+	m := cursorOnSrc(t, result.(Model), "config")
+
+	m = press(m, ctrlX)
+
+	assert.Nil(t, m.confirm)
+	assert.Equal(t, "Only rex sessions and zoxide entries can be removed", m.status)
 }
 
 func TestCtrlX_OpensTheKillDialogOnATmuxRow(t *testing.T) {
@@ -127,7 +143,7 @@ func TestCtrlX_InertOnATmuxRowWithoutAKillFunc(t *testing.T) {
 	m = press(m, ctrlX)
 
 	assert.Nil(t, m.confirm)
-	assert.Contains(t, m.status, "Only tmux sessions and zoxide entries")
+	assert.Contains(t, m.status, "Only running sessions and zoxide entries")
 }
 
 func TestConfirm_YesKillsTheSession(t *testing.T) {
@@ -204,9 +220,25 @@ func TestConfirmView_AsksAboutKillingOnATmuxRow(t *testing.T) {
 
 	out := ansi.Strip(m.View().Content)
 
-	assert.Contains(t, out, "Do you want to kill this tmux session?")
+	assert.Contains(t, out, "Do you want to kill this session?")
 	assert.NotContains(t, out, "/home/user/my-project", "a kill targets the name, so the path is noise")
 	assert.Nil(t, m.View().Cursor)
+}
+
+func TestConfirmView_KillPromptNamesTheActiveMux(t *testing.T) {
+	sessions := testSessions()
+	opts := testOptionsWith(func(o *Options) {
+		o.Kill = func(string) error { return nil }
+		o.MuxName = "rex"
+	})
+	result, _ := New(testFetchFunc(sessions), opts).Update(sessionsLoadedMsg{sessions: sessions})
+	m := press(result.(Model), tea.WindowSizeMsg{Width: 80, Height: 24})
+	m = cursorOnSrc(t, m, runningSrc)
+	m = press(m, ctrlX)
+
+	out := ansi.Strip(m.View().Content)
+
+	assert.Contains(t, out, "Do you want to kill this rex session?")
 }
 
 func TestCtrlX_InertWhileLoading(t *testing.T) {
