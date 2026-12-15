@@ -123,15 +123,20 @@ func (p *RealPicker) removeEntry(path string) error {
 	return nil
 }
 
-// killSession ends a live tmux session. The cache does not hold tmux sessions,
-// so there is nothing to refresh behind it.
+// killSession ends a live mux session, and refreshes the cache behind it when
+// the cache holds mux sessions.
 func (p *RealPicker) killSession(name string) error {
 	killer, ok := p.mux.(mux.SessionKiller)
 	if !ok {
 		return fmt.Errorf("killing sessions is not supported on %s", p.mux.Name())
 	}
-	_, err := killer.KillSession(name)
-	return err
+	if _, err := killer.KillSession(name); err != nil {
+		return err
+	}
+	if p.refreshCache != nil && p.config.CacheMultiplexer {
+		p.refreshCache()
+	}
+	return nil
 }
 
 // buildAliases collects the aliases defined on [[session]] blocks, keyed by

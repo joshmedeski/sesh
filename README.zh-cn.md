@@ -1061,12 +1061,13 @@ all_hosts = true
 local home = os.getenv("HOME")
 local sesh = home .. "/go/bin/sesh"
 local rex_dir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
+local path = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir
 
 local function run_sesh(ctx, args)
   local r = rex.exec({ sesh, unpack(args) }, {
     env = {
       HOME = home,
-      PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir,
+      PATH = path,
       REX_BLOCK = ctx.block_id or "rex",
       SESH_REX_CLIENT = ctx.client_id or "",
     },
@@ -1084,7 +1085,10 @@ local function popup(ctx, args, bounds)
     focus = true,
     layout = rex.layout.block({
       flavor = "com.superlogical.terminal.shell",
-      options = { command = { "env", "SESH_REX_CLIENT=" .. (ctx.client_id or ""), sesh, unpack(args) } },
+      options = {
+        command = { "/usr/bin/env", "PATH=" .. path, "SESH_REX_CLIENT=" .. (ctx.client_id or ""), sesh, unpack(args) },
+        shell = "none",
+      },
     }),
   })
   if ok == nil then
@@ -1132,6 +1136,7 @@ rex.bind("cmd+o", "sesh_url")
 - `sesh_url` 会在一个较窄的弹窗中列出弹窗后面那个窗格中的链接。它会先运行 `sesh url --list` 检查，因此没有链接的窗格会显示“No URLs in this pane”提示，而不是闪一下空弹窗。在两处 `url` 调用中都加上 `"--history", "2000"` 即可同时搜索回滚历史。
 - `sesh_last` 和链接检查通过 `rex.exec` 运行，其环境变量几乎为空：`PATH` 必须包含 `rex` 可执行文件所在的目录（即 Rex Server 应用中的 `rex_dir`），`REX_BLOCK` 则告诉 sesh 它代表哪个窗格运行。
 - `bounds` 为 `{ x, y, 宽度, 高度 }`，取值是相对窗口的比例。
+- `shell = "none"` 会直接启动 sesh。默认情况下，Rex 会通过你的登录 shell 运行弹窗命令以加载其环境变量；如果 shell 启动较慢（例如 fish），选择器出现前可能会多等半秒甚至更久。不经过 shell 时，弹窗会使用与 `run_sesh` 相同的 `PATH`。
 - `SESH_REX_CLIENT` 告诉 sesh 是哪个 Rex 应用按下了快捷键，因此开启 `all_hosts` 后，即使多个应用显示同一个会话，切换也会发生在该应用中。
 - 切换会话需要开启 **Remote Control（远程控制）**（见上文）。
 
@@ -1331,7 +1336,7 @@ Sesh 可以缓存会话列表以加快重复调用。缓存是可选的，默认
 cache = true
 ```
 
-tmux 会话从不缓存。列出它们只是一次通过本地套接字的调用，只需几毫秒，因此每次列表都显示实时会话，缓存不会保存过时或为空的 tmux 会话列表。来自 `[[session]]` 块的会话以及 `--panes` 的窗格同样实时列出。数据源顺序、黑名单、`--hide-attached`、`--hide-duplicates` 和格式化的行为与未启用缓存时相同。
+默认情况下，tmux 会话从不缓存。列出它们只是一次通过本地套接字的调用，只需几毫秒，因此每次列表都显示实时会话，缓存不会保存过时或为空的 tmux 会话列表。来自 `[[session]]` 块的会话以及 `--panes` 的窗格同样实时列出。数据源顺序、黑名单、`--hide-attached`、`--hide-duplicates` 和格式化的行为与未启用缓存时相同。
 
 其他对 zoxide 或自定义来源的更改，包括通过 `sesh picker` 连接时添加的 zoxide 条目，会在下一次过期命中刷新后出现。运行 `sesh cache refresh` 可立即重新获取它们并重写缓存；缓存禁用时它不执行任何操作。无需为 `session-created` 和 `session-closed` 设置 tmux 钩子。
 
@@ -1343,6 +1348,43 @@ sesh picker --no-cache
 ```
 
 fzf 选择器中的终止绑定（如上例中的 `ctrl-d`）无需 `sesh cache refresh`：下一次 `sesh list` 会实时读取 tmux 会话。
+
+#### 缓存多路复用器会话
+
+设置 `cache_multiplexer = true` 可同时缓存多路复用器的会话（tmux 或 rex，取决于 sesh 当前驱动的是哪一个），这样列表或选择器打开时完全不需要询问多路复用器。它仅在 `cache = true` 时生效，默认关闭。
+
+```toml
+cache = true
+cache_multiplexer = true
+```
+
+此时缓存为每个多路复用器使用单独的文件，即 `sessions.v2.tmux.gob` 或 `sessions.v2.rex.gob`，与 `sessions.v2.gob` 位于同一目录。会话保持实时列表给出的顺序：最近连接的在前，当前会话标记为已连接，供 `--hide-attached` 使用。`--no-cache` 仍会实时列出它们并写回缓存。在 `sesh picker` 中终止会话会刷新缓存；窗口名称（`show_windows`）仍然实时读取。
+
+每当会话被创建、关闭、重命名或切换时，运行 `sesh cache refresh` 以保持缓存最新。它会重新读取会话并重写缓存，并发运行会被串行化，因此一连串事件结束后磁盘上是最新的状态。没有钩子时，缓存仍会在下一次过期命中刷新时跟上。
+
+tmux，在 `tmux.conf` 中：
+
+```tmux
+set-hook -g session-created 'run-shell -b "sesh cache refresh"'
+set-hook -g session-closed 'run-shell -b "sesh cache refresh"'
+set-hook -g session-renamed 'run-shell -b "sesh cache refresh"'
+set-hook -g client-session-changed 'run-shell -b "sesh cache refresh"'
+```
+
+rex，在一个用 `rex do sesh-cache.lua --all` 运行的脚本中（`rex.on` 只能在 `rex do` 脚本中使用，不能在 `init.lua` 中使用）。切换会话会在切换到的会话上触发 `client_connected`：
+
+```lua
+-- sesh-cache.lua
+local function refresh()
+  rex.exec.start({ "sesh", "cache", "refresh" }, { detach = true, env = { REX_BLOCK = "rex", TMUX = false } })
+end
+
+for _, event in ipairs({ "session_created", "session_destroyed", "session_label_changed", "client_connected" }) do
+  rex.on(event, refresh)
+end
+```
+
+`REX_BLOCK` 让 `multiplexer = "auto"` 在刷新时选择 rex；如果你的配置设置了 `multiplexer = "rex"`，可以去掉它。如果 rex 运行命令时的 `PATH` 中没有 `sesh`，请使用 `sesh` 的完整路径。
 
 ### 选择器 TUI
 

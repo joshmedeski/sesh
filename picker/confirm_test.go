@@ -548,11 +548,21 @@ func TestRealPicker_KillSession(t *testing.T) {
 		assert.Zero(t, refreshed)
 	})
 
+	t.Run("refreshes the cache after a kill when it holds mux sessions", func(t *testing.T) {
+		mockTmux := new(tmux.MockTmux)
+		mockTmux.EXPECT().KillSession("my-project").Return("", nil)
+		refreshed := 0
+		p := &RealPicker{mux: mockTmux, config: model.Config{CacheMultiplexer: true}, refreshCache: func() { refreshed++ }}
+
+		assert.NoError(t, p.killSession("my-project"))
+		assert.Equal(t, 1, refreshed)
+	})
+
 	t.Run("leaves the cache alone when the kill failed", func(t *testing.T) {
 		mockTmux := new(tmux.MockTmux)
 		mockTmux.EXPECT().KillSession("my-project").Return("", errors.New("session not found"))
 		refreshed := 0
-		p := &RealPicker{mux: mockTmux, refreshCache: func() { refreshed++ }}
+		p := &RealPicker{mux: mockTmux, config: model.Config{CacheMultiplexer: true}, refreshCache: func() { refreshed++ }}
 
 		assert.Error(t, p.killSession("my-project"))
 		assert.Zero(t, refreshed)

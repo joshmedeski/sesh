@@ -196,10 +196,8 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 	li := lister.NewLister(config, b.Home, t, b.Zoxide, b.Shell, sources, fm, fr, issueCache)
 
 	var usedLister lister.Lister = li
-	var cachedLi *lister.CachingLister
-	if config.Cache {
-		fc := cache.NewFileCache()
-		cachedLi = lister.NewCachingLister(li, fc)
+	cachedLi := newCachingLister(config, t.Name(), li)
+	if cachedLi != nil {
 		usedLister = cachedLi
 	}
 
@@ -263,6 +261,19 @@ func buildDeps(cmd *cobra.Command, base *BaseDeps) (*Deps, error) {
 		return nil, err
 	}
 	return deps, nil
+}
+
+// newCachingLister returns nil when the cache is disabled.
+func newCachingLister(config model.Config, muxName string, li lister.SourceLister) *lister.CachingLister {
+	if !config.Cache {
+		return nil
+	}
+	if !config.CacheMultiplexer {
+		return lister.NewCachingLister(li, cache.NewFileCache())
+	}
+	cl := lister.NewCachingLister(li, cache.NewMuxFileCache(muxName))
+	cl.CacheMux()
+	return cl
 }
 
 func paneReader(m mux.Mux, fallback mux.PaneReader) mux.PaneReader {

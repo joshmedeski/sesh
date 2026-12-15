@@ -1072,12 +1072,13 @@ To open `sesh picker` (with your aliases, previews, and icons) and `sesh url` in
 local home = os.getenv("HOME")
 local sesh = home .. "/go/bin/sesh"
 local rex_dir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
+local path = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir
 
 local function run_sesh(ctx, args)
   local r = rex.exec({ sesh, unpack(args) }, {
     env = {
       HOME = home,
-      PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir,
+      PATH = path,
       REX_BLOCK = ctx.block_id or "rex",
       SESH_REX_CLIENT = ctx.client_id or "",
     },
@@ -1095,7 +1096,10 @@ local function popup(ctx, args, bounds)
     focus = true,
     layout = rex.layout.block({
       flavor = "com.superlogical.terminal.shell",
-      options = { command = { "env", "SESH_REX_CLIENT=" .. (ctx.client_id or ""), sesh, unpack(args) } },
+      options = {
+        command = { "/usr/bin/env", "PATH=" .. path, "SESH_REX_CLIENT=" .. (ctx.client_id or ""), sesh, unpack(args) },
+        shell = "none",
+      },
     }),
   })
   if ok == nil then
@@ -1143,6 +1147,7 @@ rex.bind("cmd+o", "sesh_url")
 - `sesh_url` lists the links in the pane behind the popup, in a narrower popup. It checks `sesh url --list` first, so a pane with no links shows a "No URLs in this pane" toast instead of flashing an empty popup. Add `"--history", "2000"` to both `url` calls to search scrollback too.
 - `sesh_last` and the URL check run through `rex.exec`, which starts with a bare environment: `PATH` has to include the folder holding the `rex` binary (`rex_dir`, inside the Rex Server app), and `REX_BLOCK` tells sesh which pane it is acting for.
 - `bounds` is `{ x, y, width, height }` as fractions of the window.
+- `shell = "none"` starts sesh directly. By default Rex runs a popup's command through your login shell to load its environment, which can add half a second or more before the picker appears with a slow-starting shell such as fish. Without the shell, the popup gets the same `PATH` as `run_sesh`.
 - `SESH_REX_CLIENT` tells sesh which Rex app pressed the key, so with `all_hosts` on, the switch lands in that app even when several apps show the same session.
 - Switching sessions needs **Remote Control** turned on (see above).
 
@@ -1354,7 +1359,7 @@ The cache is also refreshed automatically after `sesh connect` and `sesh mkdir`.
 cache = true
 ```
 
-tmux sessions are never cached. Listing them is a single call over a local socket and takes milliseconds, so every list shows the live sessions, and the cache cannot hold an out-of-date or empty tmux session list. Sessions from `[[session]]` blocks and the panes of `--panes` are listed live too. Source order, the blacklist, `--hide-attached`, `--hide-duplicates` and formatting work as they do without the cache.
+By default, tmux sessions are never cached. Listing them is a single call over a local socket and takes milliseconds, so every list shows the live sessions, and the cache cannot hold an out-of-date or empty tmux session list. Sessions from `[[session]]` blocks and the panes of `--panes` are listed live too. Source order, the blacklist, `--hide-attached`, `--hide-duplicates` and formatting work as they do without the cache.
 
 Other changes to zoxide or a custom source, including the zoxide entry a connect from `sesh picker` adds, show up after the next stale-hit refresh. Run `sesh cache refresh` to refetch them and rewrite the cache right away; it does nothing when the cache is disabled. tmux hooks on `session-created` and `session-closed` are not needed.
 
@@ -1366,6 +1371,43 @@ sesh picker --no-cache
 ```
 
 A kill binding in an fzf picker (like `ctrl-d` in the example above) needs no `sesh cache refresh`: the next `sesh list` reads the tmux sessions live.
+
+#### Caching multiplexer sessions
+
+Set `cache_multiplexer = true` to cache the multiplexer's sessions too (tmux or rex, whichever sesh is driving), so a list or picker open doesn't ask the multiplexer at all. It only has an effect when `cache = true`, and it is off by default.
+
+```toml
+cache = true
+cache_multiplexer = true
+```
+
+The cache then lives in its own file per multiplexer, `sessions.v2.tmux.gob` or `sessions.v2.rex.gob`, next to `sessions.v2.gob`. The sessions keep the order a live list gives them: last attached first, with the current session marked attached for `--hide-attached`. `--no-cache` still lists them live and writes them back. Killing a session from `sesh picker` refreshes the cache; window names (`show_windows`) are still read live.
+
+Keep the cache fresh by running `sesh cache refresh` whenever a session is created, closed, renamed or switched to. It re-reads the sessions and rewrites the cache, and concurrent runs are serialized, so a burst of events ends with the latest state on disk. Without hooks, the cache still catches up on the next stale-hit refresh.
+
+tmux, in `tmux.conf`:
+
+```tmux
+set-hook -g session-created 'run-shell -b "sesh cache refresh"'
+set-hook -g session-closed 'run-shell -b "sesh cache refresh"'
+set-hook -g session-renamed 'run-shell -b "sesh cache refresh"'
+set-hook -g client-session-changed 'run-shell -b "sesh cache refresh"'
+```
+
+rex, in a script run with `rex do sesh-cache.lua --all` (`rex.on` only works in `rex do` scripts, not in `init.lua`). Switching sessions fires `client_connected` on the session switched to:
+
+```lua
+-- sesh-cache.lua
+local function refresh()
+  rex.exec.start({ "sesh", "cache", "refresh" }, { detach = true, env = { REX_BLOCK = "rex", TMUX = false } })
+end
+
+for _, event in ipairs({ "session_created", "session_destroyed", "session_label_changed", "client_connected" }) do
+  rex.on(event, refresh)
+end
+```
+
+`REX_BLOCK` makes `multiplexer = "auto"` pick rex for the refresh; drop it if your config sets `multiplexer = "rex"`. Use the full path to `sesh` if it isn't on the `PATH` rex runs commands with.
 
 ### Picker TUI
 

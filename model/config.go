@@ -76,6 +76,7 @@ func (f Forge) Normalize() (Forge, error) {
 type (
 	Config struct {
 		Cache                   bool                  `toml:"cache"`
+		CacheMultiplexer        bool                  `toml:"cache_multiplexer"`
 		StrictMode              bool                  `toml:"strict_mode"`
 		ImportPaths             []string              `toml:"import"`
 		DefaultSessionConfig    DefaultSessionConfig  `toml:"default_session"`
