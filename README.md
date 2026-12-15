@@ -885,29 +885,42 @@ bind -N "last-session (via sesh) " L run-shell "sesh last"
 
 ### Run project scripts
 
-`sesh run <script>` runs a project script, such as `build` or `dev`, in the current session's directory. It uses the first match:
+`sesh scripts` finds the project scripts in the current session's directory and runs them there. It looks in these sources, in order:
 
-1. the script in the session's `run` table in `sesh.toml`
-2. `just <script>` when there's a `justfile`
-3. `make <script>` when there's a `Makefile`
-4. `<package manager> run <script>` when there's a `package.json`, picked by the nearest lockfile in this folder or a parent (so a package in a monorepo uses the workspace's): `bun`, `pnpm`, `yarn` or `npm`, and `npm` when there's none
+1. the session's `scripts` table in `sesh.toml`
+2. recipes in a `justfile` (run with `just`, skipping private recipes)
+3. targets in a `Makefile` (run with `make`)
+4. scripts in `package.json`, run with the package manager of the nearest lockfile in this folder or a parent (so a package in a monorepo uses the workspace's): `bun`, `pnpm`, `yarn` or `npm`, and `npm` when there's none
 
-Extra arguments are passed to the script. Put `--` before any that start with `-`, so sesh doesn't read them as its own flags: `sesh run dev -- --port 3000` runs `pnpm run dev -- --port 3000`.
+When two sources have a script with the same name, the first source in this order wins, so a script in the session's `scripts` table replaces a detected one.
+
+```sh
+sesh scripts list          # script names, one per line
+sesh scripts list --json   # name, source, command and description of each
+sesh scripts picker        # pick one and run it (--window to run it in a new window)
+sesh scripts run build     # run one by name
+```
+
+Extra arguments are passed to the script. Put `--` before any that start with `-`, so sesh doesn't read them as its own flags: `sesh scripts run dev -- --port 3000` runs `pnpm run dev -- --port 3000`.
+
+A script runs in the pane or popup it was started from. To give one its own window, configure it to run through `sesh window connect`, which works on every multiplexer:
 
 ```toml
 [[session]]
 name = "sesh"
 path = "~/c/sesh"
-run = { build = "go build -o ~/go/bin/sesh", dev = "air" }
+scripts = { build = "go build -o ~/go/bin/sesh", dev = "sesh window connect dev -c air" }
 ```
 
-Bind it in your `tmux.conf`, for example in a split, a popup or a new window:
+Bind it in your `tmux.conf`, for example in a popup, a split or a new window:
 
 ```sh
-bind -N "build (via sesh)" b split-window -v -l 10 "sesh run build; read"
-bind -N "build (via sesh)" b display-popup -w 80% -h 80% "sesh run build"
-bind -N "dev server (via sesh)" D new-window -n dev "sesh run dev"
+bind -N "scripts (via sesh)" R display-popup -EE -w 60% -h 60% "sesh scripts picker"
+bind -N "build (via sesh)" b split-window -v -l 10 "sesh scripts run build; read"
+bind -N "dev server (via sesh)" D new-window -n dev "sesh scripts run dev"
 ```
+
+`-EE` keeps the popup open when the script fails, so you can read the error.
 
 ### Enrich session names with the GitHub issue title
 
@@ -1656,7 +1669,7 @@ preview_command = "bat --color=always ~/c/dotfiles/.config/tmux/tmux.conf"
 
 A session can also set `icon` to replace the source glyph it gets in the picker — see [Custom icons](#custom-icons).
 
-A session can also set `run` to override the scripts `sesh run` detects — see [Run project scripts](#run-project-scripts).
+A session can also set `scripts` to override the scripts `sesh scripts` detects — see [Run project scripts](#run-project-scripts).
 
 ### Session Aliases
 

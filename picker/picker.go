@@ -29,6 +29,7 @@ const (
 	defaultPlaceholder         = "Filter sessions..."
 	defaultWorktreePlaceholder = "Filter worktrees..."
 	defaultURLPlaceholder      = "Filter URLs..."
+	defaultScriptPlaceholder   = "Filter scripts..."
 )
 
 type PickerOptions struct {
@@ -63,6 +64,8 @@ type Picker interface {
 	// PickURLs lists urls numbered in order and returns the ones chosen, or nil
 	// when the picker was quit.
 	PickURLs(urls []string, preview PreviewFunc) ([]string, error)
+	// PickScript returns the chosen script's name, or "" when the picker was quit.
+	PickScript(scripts []model.Script) (string, error)
 }
 
 type RealPicker struct {
@@ -459,6 +462,37 @@ func (p *RealPicker) PickURLs(urls []string, preview PreviewFunc) ([]string, err
 		return nil, nil
 	}
 	return pickerModel.ChosenAll(), nil
+}
+
+func (p *RealPicker) PickScript(scripts []model.Script) (string, error) {
+	sessions := model.SeshSessions{Directory: make(map[string]model.SeshSession, len(scripts))}
+	for _, s := range scripts {
+		sessions.OrderedIndex = append(sessions.OrderedIndex, s.Name)
+		sessions.Directory[s.Name] = model.SeshSession{Src: "script", Name: s.Name, WindowNames: []string{s.Source}}
+	}
+	fetch := func() (model.SeshSessions, error) { return sessions, nil }
+
+	m := New(fetch, Options{
+		Prompt:                cmp.Or(p.config.TUI.Prompt, defaultPrompt),
+		Placeholder:           defaultScriptPlaceholder,
+		Pointer:               cmp.Or(p.config.TUI.Pointer, model.DefaultPointer),
+		ShowWindows:           true,
+		Numbered:              true,
+		NumberJump:            true,
+		AliasAutoConnectDelay: numberJumpDelay(""),
+	})
+	result, err := tea.NewProgram(m).Run()
+	if err != nil {
+		return "", fmt.Errorf("picker error: %w", err)
+	}
+	pickerModel, ok := result.(Model)
+	if !ok {
+		return "", errors.New("unexpected model type")
+	}
+	if pickerModel.Quit() {
+		return "", nil
+	}
+	return pickerModel.Chosen(), nil
 }
 
 func markdownStyle() string {

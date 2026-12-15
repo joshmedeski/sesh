@@ -882,29 +882,42 @@ bind -N "last-session (via sesh) " L run-shell "sesh last"
 
 ### 运行项目脚本
 
-`sesh run <script>` 在当前会话的目录中运行项目脚本，例如 `build` 或 `dev`。它使用第一个匹配项：
+`sesh scripts` 会查找当前会话目录中的项目脚本并在其中运行。它按以下顺序查找：
 
-1. `sesh.toml` 中该会话 `run` 表里的脚本
-2. 存在 `justfile` 时运行 `just <script>`
-3. 存在 `Makefile` 时运行 `make <script>`
-4. 存在 `package.json` 时运行 `<包管理器> run <script>`：根据当前文件夹或上级文件夹中最近的锁文件选择（因此 monorepo 中的包会使用工作区的包管理器）`bun`、`pnpm`、`yarn` 或 `npm`，没有锁文件时使用 `npm`
+1. `sesh.toml` 中该会话的 `scripts` 表
+2. `justfile` 中的 recipe（用 `just` 运行，跳过私有 recipe）
+3. `Makefile` 中的目标（用 `make` 运行）
+4. `package.json` 中的脚本，用当前文件夹或上级文件夹中最近的锁文件对应的包管理器运行（因此 monorepo 中的包会使用工作区的包管理器）：`bun`、`pnpm`、`yarn` 或 `npm`，没有锁文件时使用 `npm`
 
-额外的参数会传给脚本。以 `-` 开头的参数前要加 `--`，这样 sesh 不会把它们当作自己的标志：`sesh run dev -- --port 3000` 会运行 `pnpm run dev -- --port 3000`。
+当多个来源有同名脚本时，按上述顺序排在前面的来源优先，因此会话 `scripts` 表中的脚本会替换检测到的同名脚本。
+
+```sh
+sesh scripts list          # 脚本名称，每行一个
+sesh scripts list --json   # 每个脚本的名称、来源、命令和描述
+sesh scripts picker        # 选择一个并运行（--window 在新窗口中运行）
+sesh scripts run build     # 按名称运行
+```
+
+额外的参数会传给脚本。以 `-` 开头的参数前要加 `--`，这样 sesh 不会把它们当作自己的标志：`sesh scripts run dev -- --port 3000` 会运行 `pnpm run dev -- --port 3000`。
+
+脚本在启动它的窗格或弹出窗口中运行。要让某个脚本使用独立窗口，可以配置它通过 `sesh window connect` 运行，这适用于所有多路复用器：
 
 ```toml
 [[session]]
 name = "sesh"
 path = "~/c/sesh"
-run = { build = "go build -o ~/go/bin/sesh", dev = "air" }
+scripts = { build = "go build -o ~/go/bin/sesh", dev = "sesh window connect dev -c air" }
 ```
 
-在您的 `tmux.conf` 中绑定它，例如在分屏、弹出窗口或新窗口中：
+在您的 `tmux.conf` 中绑定它，例如在弹出窗口、分屏或新窗口中：
 
 ```sh
-bind -N "build (via sesh)" b split-window -v -l 10 "sesh run build; read"
-bind -N "build (via sesh)" b display-popup -w 80% -h 80% "sesh run build"
-bind -N "dev server (via sesh)" D new-window -n dev "sesh run dev"
+bind -N "scripts (via sesh)" R display-popup -EE -w 60% -h 60% "sesh scripts picker"
+bind -N "build (via sesh)" b split-window -v -l 10 "sesh scripts run build; read"
+bind -N "dev server (via sesh)" D new-window -n dev "sesh scripts run dev"
 ```
+
+`-EE` 会在脚本失败时保持弹出窗口打开，以便您查看错误。
 
 ### 用 GitHub issue 标题丰富会话名称
 
@@ -1628,7 +1641,7 @@ preview_command = "bat --color=always ~/c/dotfiles/.config/tmux/tmux.conf"
 
 会话还可以设置 `icon` 来替换它在选择器中的来源图标 —— 请参阅 [自定义图标](#自定义图标)。
 
-会话还可以设置 `run` 来覆盖 `sesh run` 检测到的脚本 —— 请参阅 [运行项目脚本](#运行项目脚本)。
+会话还可以设置 `scripts` 来覆盖 `sesh scripts` 检测到的脚本 —— 请参阅 [运行项目脚本](#运行项目脚本)。
 
 ### 会话别名
 
