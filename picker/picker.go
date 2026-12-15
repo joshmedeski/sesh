@@ -64,8 +64,9 @@ type Picker interface {
 	// PickURLs lists urls numbered in order and returns the ones chosen, or nil
 	// when the picker was quit.
 	PickURLs(urls []string, preview PreviewFunc) ([]string, error)
-	// PickScript returns the chosen script's name, or "" when the picker was quit.
-	PickScript(scripts []model.Script) (string, error)
+	// PickScript returns the chosen script, with an empty Name when the picker
+	// was quit.
+	PickScript(scripts []model.Script, keep bool) (ScriptChoice, error)
 }
 
 type RealPicker struct {
@@ -175,7 +176,7 @@ func numberJumpDelay(configured string) time.Duration {
 }
 
 func worktreeResolver(config model.Config, h home.Home, forges forge.Resolver, issues *cache.Namespace[forge.Issue]) WorktreeFunc {
-	if !config.TUI.ShowWorktreeTitles {
+	if !config.Picker.ShowWorktreeTitles {
 		return nil
 	}
 	return lister.WorktreeResolver(config, h, forges, issues)
@@ -235,10 +236,10 @@ func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, erro
 	if opts.ShowIcons != nil {
 		showIcons = *opts.ShowIcons
 	} else {
-		showIcons = p.config.TUI.ShowIcons
+		showIcons = p.config.Picker.ShowIcons
 	}
 
-	showWindows := p.config.TUI.ShowWindows
+	showWindows := p.config.Picker.ShowWindows
 	if opts.ShowWindows != nil {
 		showWindows = *opts.ShowWindows
 	}
@@ -246,22 +247,22 @@ func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, erro
 	prompt := defaultPrompt
 	if opts.Prompt != nil {
 		prompt = *opts.Prompt
-	} else if p.config.TUI.Prompt != "" {
-		prompt = p.config.TUI.Prompt
+	} else if p.config.Picker.Prompt != "" {
+		prompt = p.config.Picker.Prompt
 	}
 
 	placeholder := defaultPlaceholder
 	if opts.Placeholder != nil {
 		placeholder = *opts.Placeholder
-	} else if p.config.TUI.Placeholder != "" {
-		placeholder = p.config.TUI.Placeholder
+	} else if p.config.Picker.Placeholder != "" {
+		placeholder = p.config.Picker.Placeholder
 	}
 
 	pointer := model.DefaultPointer
 	if opts.Pointer != nil {
 		pointer = *opts.Pointer
-	} else if p.config.TUI.Pointer != "" {
-		pointer = p.config.TUI.Pointer
+	} else if p.config.Picker.Pointer != "" {
+		pointer = p.config.Picker.Pointer
 	}
 
 	disableAliasAutoConnect := false
@@ -269,7 +270,7 @@ func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, erro
 		disableAliasAutoConnect = *opts.DisableAliasAutoConnect
 	}
 
-	preview := p.config.TUI.Preview
+	preview := p.config.Picker.Preview
 	if opts.Preview != nil {
 		preview = *opts.Preview
 	}
@@ -311,6 +312,7 @@ func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, erro
 	glyphs = glyphs.ForMux(muxName)
 
 	m := New(fetchFunc, Options{
+		Keys:                    p.config.Picker.Keys,
 		ShowIcons:               showIcons,
 		ShowWindows:             showWindows,
 		SeparatorAware:          p.config.SeparatorAware,
@@ -319,19 +321,19 @@ func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, erro
 		Pointer:                 pointer,
 		Query:                   query,
 		Aliases:                 buildAliases(p.config.SessionConfigs),
-		AliasFilterPrefix:       aliasFilterPrefix(p.config.TUI.AliasFilterPrefix),
-		AliasAutoConnectDelay:   aliasAutoConnectDelay(p.config.TUI.AliasAutoConnectDelay),
+		AliasFilterPrefix:       aliasFilterPrefix(p.config.Picker.AliasFilterPrefix),
+		AliasAutoConnectDelay:   aliasAutoConnectDelay(p.config.Picker.AliasAutoConnectDelay),
 		DisableAliasAutoConnect: disableAliasAutoConnect,
 		Icon:                    lister.IconResolver(p.config, p.home, p.wildcards),
 		Worktree:                worktreeResolver(p.config, p.home, p.forges, p.issues),
 		IconWidth:               iconColWidth(p.config),
 		Glyphs:                  glyphs,
 		Preview:                 preview,
-		PreviewWidth:            previewWidth(p.config.TUI.PreviewWidth),
-		PreviewMinWidth:         previewMinWidth(p.config.TUI.PreviewMinWidth),
-		PreviewBorder:           p.config.TUI.PreviewBorder,
+		PreviewWidth:            previewWidth(p.config.Picker.PreviewWidth),
+		PreviewMinWidth:         previewMinWidth(p.config.Picker.PreviewMinWidth),
+		PreviewBorder:           p.config.Picker.PreviewBorder,
 		PreviewFunc:             previewFunc,
-		GroupSeparator:          p.config.TUI.GroupSeparator,
+		GroupSeparator:          p.config.Picker.GroupSeparator,
 		Remove:                  removeFunc,
 		Kill:                    killFunc,
 		UpdateNotice:            opts.UpdateNotice,
@@ -362,22 +364,22 @@ func (p *RealPicker) PickWorktree(fetchFunc WorktreeFetchFunc, opts WorktreePick
 	prompt := defaultPrompt
 	if opts.Prompt != nil {
 		prompt = *opts.Prompt
-	} else if p.config.TUI.Prompt != "" {
-		prompt = p.config.TUI.Prompt
+	} else if p.config.Picker.Prompt != "" {
+		prompt = p.config.Picker.Prompt
 	}
 
 	placeholder := defaultWorktreePlaceholder
 	if opts.Placeholder != nil {
 		placeholder = *opts.Placeholder
-	} else if p.config.TUI.Placeholder != "" {
-		placeholder = p.config.TUI.Placeholder
+	} else if p.config.Picker.Placeholder != "" {
+		placeholder = p.config.Picker.Placeholder
 	}
 
 	pointer := model.DefaultPointer
 	if opts.Pointer != nil {
 		pointer = *opts.Pointer
-	} else if p.config.TUI.Pointer != "" {
-		pointer = p.config.TUI.Pointer
+	} else if p.config.Picker.Pointer != "" {
+		pointer = p.config.Picker.Pointer
 	}
 
 	// A pre-filled query is per-invocation only: a configured default would
@@ -389,7 +391,7 @@ func (p *RealPicker) PickWorktree(fetchFunc WorktreeFetchFunc, opts WorktreePick
 
 	// show_icons is read as the statement that the font has nerd font glyphs,
 	// which is what decides whether the badges get their half circles.
-	showIcons := p.config.TUI.ShowIcons
+	showIcons := p.config.Picker.ShowIcons
 	if opts.ShowIcons != nil {
 		showIcons = *opts.ShowIcons
 	}
@@ -434,15 +436,16 @@ func (p *RealPicker) PickURLs(urls []string, preview PreviewFunc) ([]string, err
 	}
 	fetch := func() (model.SeshSessions, error) { return sessions, nil }
 
-	prompt := cmp.Or(p.config.TUI.Prompt, defaultPrompt)
+	prompt := cmp.Or(p.config.Picker.Prompt, defaultPrompt)
 	m := New(fetch, Options{
+		Keys:                  p.config.Picker.Keys,
 		Prompt:                prompt,
 		Placeholder:           defaultURLPlaceholder,
-		Pointer:               cmp.Or(p.config.TUI.Pointer, model.DefaultPointer),
+		Pointer:               cmp.Or(p.config.Picker.Pointer, model.DefaultPointer),
 		Preview:               preview != nil,
-		PreviewWidth:          previewWidth(p.config.TUI.PreviewWidth),
-		PreviewMinWidth:       previewMinWidth(p.config.TUI.PreviewMinWidth),
-		PreviewBorder:         p.config.TUI.PreviewBorder,
+		PreviewWidth:          previewWidth(p.config.Picker.PreviewWidth),
+		PreviewMinWidth:       previewMinWidth(p.config.Picker.PreviewMinWidth),
+		PreviewBorder:         p.config.Picker.PreviewBorder,
 		PreviewFunc:           preview,
 		PreviewFormat:         markdownFormatter(markdownStyle()),
 		MultiSelect:           true,
@@ -464,7 +467,15 @@ func (p *RealPicker) PickURLs(urls []string, preview PreviewFunc) ([]string, err
 	return pickerModel.ChosenAll(), nil
 }
 
-func (p *RealPicker) PickScript(scripts []model.Script) (string, error) {
+// ScriptChoice is the script picked and how to run it. Action is
+// model.PickerSplit, model.PickerWindow, or "" for the caller's default.
+type ScriptChoice struct {
+	Name   string
+	Action string
+	Keep   bool
+}
+
+func (p *RealPicker) PickScript(scripts []model.Script, keep bool) (ScriptChoice, error) {
 	sessions := model.SeshSessions{Directory: make(map[string]model.SeshSession, len(scripts))}
 	for _, s := range scripts {
 		sessions.OrderedIndex = append(sessions.OrderedIndex, s.Name)
@@ -473,26 +484,29 @@ func (p *RealPicker) PickScript(scripts []model.Script) (string, error) {
 	fetch := func() (model.SeshSessions, error) { return sessions, nil }
 
 	m := New(fetch, Options{
-		Prompt:                cmp.Or(p.config.TUI.Prompt, defaultPrompt),
+		Keys:                  p.config.Picker.Keys,
+		Prompt:                cmp.Or(p.config.Picker.Prompt, defaultPrompt),
 		Placeholder:           defaultScriptPlaceholder,
-		Pointer:               cmp.Or(p.config.TUI.Pointer, model.DefaultPointer),
+		Pointer:               cmp.Or(p.config.Picker.Pointer, model.DefaultPointer),
 		ShowWindows:           true,
 		Numbered:              true,
 		NumberJump:            true,
 		AliasAutoConnectDelay: numberJumpDelay(""),
+		ScriptActions:         true,
+		Keep:                  keep,
 	})
 	result, err := tea.NewProgram(m).Run()
 	if err != nil {
-		return "", fmt.Errorf("picker error: %w", err)
+		return ScriptChoice{}, fmt.Errorf("picker error: %w", err)
 	}
 	pickerModel, ok := result.(Model)
 	if !ok {
-		return "", errors.New("unexpected model type")
+		return ScriptChoice{}, errors.New("unexpected model type")
 	}
 	if pickerModel.Quit() {
-		return "", nil
+		return ScriptChoice{}, nil
 	}
-	return pickerModel.Chosen(), nil
+	return ScriptChoice{Name: pickerModel.Chosen(), Action: pickerModel.Action(), Keep: pickerModel.Keep()}, nil
 }
 
 func markdownStyle() string {

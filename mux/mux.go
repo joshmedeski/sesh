@@ -82,6 +82,12 @@ type PaneLayout interface {
 	ZoomPane(target string) (string, error)
 }
 
+// Splitter opens a focused pane beside the current one, running opts.Command,
+// which backs `sesh scripts --split`.
+type Splitter interface {
+	SplitPane(opts model.MuxPaneOpts) (string, error)
+}
+
 // PaneReader reads the pane sesh was launched from, which backs `sesh url`.
 type PaneReader interface {
 	CaptureCurrentPane(history int) (string, error)

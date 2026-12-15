@@ -14,7 +14,7 @@ import (
 // for the same machine, whatever the options and the config.
 func TestCachingLister_WarmHitEqualsTheUncachedList(t *testing.T) {
 	blacklist := func(c *model.Config) { c.Blacklist = []string{"^work$", "^~/code$"} }
-	showWindows := func(c *model.Config) { c.TUI.ShowWindows = true }
+	showWindows := func(c *model.Config) { c.Picker.ShowWindows = true }
 
 	cases := []struct {
 		name  string

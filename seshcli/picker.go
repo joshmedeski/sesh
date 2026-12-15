@@ -55,7 +55,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 				showIcons := true
 				pickerOpts.ShowIcons = &showIcons
 			} else {
-				showIcons := deps.Config.TUI.ShowIcons
+				showIcons := deps.Config.Picker.ShowIcons
 				pickerOpts.ShowIcons = &showIcons
 			}
 			if cmd.Flags().Changed("separator-aware") {
@@ -65,8 +65,8 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 			if cmd.Flags().Changed("prompt") {
 				prompt, _ := cmd.Flags().GetString("prompt")
 				pickerOpts.Prompt = &prompt
-			} else if deps.Config.TUI.Prompt != "" {
-				pickerOpts.Prompt = &deps.Config.TUI.Prompt
+			} else if deps.Config.Picker.Prompt != "" {
+				pickerOpts.Prompt = &deps.Config.Picker.Prompt
 			}
 			if cmd.Flags().Changed("no-alias-auto") {
 				disableAliasAutoConnect, _ := cmd.Flags().GetBool("no-alias-auto")
@@ -85,11 +85,11 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 			if cmd.Flags().Changed("placeholder") {
 				placeholder, _ := cmd.Flags().GetString("placeholder")
 				pickerOpts.Placeholder = &placeholder
-			} else if deps.Config.TUI.Placeholder != "" {
-				pickerOpts.Placeholder = &deps.Config.TUI.Placeholder
+			} else if deps.Config.Picker.Placeholder != "" {
+				pickerOpts.Placeholder = &deps.Config.Picker.Placeholder
 			}
-			if deps.Config.TUI.Pointer != "" {
-				pickerOpts.Pointer = &deps.Config.TUI.Pointer
+			if deps.Config.Picker.Pointer != "" {
+				pickerOpts.Pointer = &deps.Config.Picker.Pointer
 			}
 			if cmd.Flags().Changed("query") {
 				query, _ := cmd.Flags().GetString("query")

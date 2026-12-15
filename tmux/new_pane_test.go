@@ -48,3 +48,14 @@ func TestNewPaneInWindow(t *testing.T) {
 		assert.Equal(t, "%7", paneID)
 	})
 }
+
+func TestSplitPane(t *testing.T) {
+	mockShell := shell.NewMockShell(t)
+	tmux := &RealTmux{shell: mockShell, bin: "tmux"}
+	mockShell.EXPECT().Cmd("tmux", "split-window", "-P", "-F", "#{pane_id}", "-c", "/repo/app", "just test").Return("%7\n", nil)
+
+	paneID, err := tmux.SplitPane(model.MuxPaneOpts{TargetWindow: "app", StartDir: "/repo/app", Command: "just test"})
+
+	assert.NoError(t, err)
+	assert.Equal(t, "%7", paneID)
+}

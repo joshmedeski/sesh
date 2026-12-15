@@ -270,7 +270,7 @@ func TestTmuxWindowNames(t *testing.T) {
 		format := "#{?#{pane_title},#{pane_title},#{window_name}}"
 		mockTmux.EXPECT().ListAllWindowNames(format).Return(map[string][]string{"sesh": {"editor"}}, nil)
 		l := &RealLister{
-			config: model.Config{TUI: model.TUIConfig{WindowNameFormat: format}},
+			config: model.Config{Picker: model.PickerConfig{WindowNameFormat: format}},
 			mux:    mockTmux,
 		}
 		assert.Equal(t, map[string][]string{"sesh": {"editor"}}, muxWindowNames(l))

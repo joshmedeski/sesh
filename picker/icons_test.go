@@ -59,7 +59,7 @@ func TestWorktreeResolver_OffByDefault(t *testing.T) {
 	mockF := forge.NewMockForge(t)
 	mockF.EXPECT().WorktreeNumber("7").Return(7, false, nil)
 
-	config.TUI.ShowWorktreeTitles = true
+	config.Picker.ShowWorktreeTitles = true
 	resolve := worktreeResolver(config, h, forgeResolver(mockF), nil)
 	require.NotNil(t, resolve)
 	assert.Equal(t, 7, resolve("/home/user/c/repo/w/7").Number)

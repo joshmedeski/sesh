@@ -204,7 +204,7 @@ func BenchmarkListBlacklist(b *testing.B) {
 func BenchmarkListShowWindows(b *testing.B) {
 	for _, n := range benchSizes {
 		b.Run(fmt.Sprintf("n=%d", n), func(b *testing.B) {
-			l := benchLister(n, func(c *model.Config) { c.TUI.ShowWindows = true })
+			l := benchLister(n, func(c *model.Config) { c.Picker.ShowWindows = true })
 			b.ReportAllocs()
 			for b.Loop() {
 				if _, err := l.List(ListOptions{}); err != nil {

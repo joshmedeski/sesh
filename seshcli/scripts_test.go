@@ -2,8 +2,11 @@ package seshcli
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -11,6 +14,7 @@ import (
 
 	"github.com/joshmedeski/sesh/v2/connector"
 	"github.com/joshmedeski/sesh/v2/model"
+	"github.com/joshmedeski/sesh/v2/mux"
 	"github.com/joshmedeski/sesh/v2/oswrap"
 	"github.com/joshmedeski/sesh/v2/shell"
 )
@@ -169,12 +173,44 @@ func TestRunScriptInWindow(t *testing.T) {
 		New:     true,
 		Session: "proj",
 		Path:    "/proj",
-		Command: "pnpm run 'dev'",
+		Command: holdOutput("pnpm run 'dev'", false),
 	}).Return("proj:2", nil)
-	cmd := newScriptsPickerCommand(nil)
-	require.NoError(t, cmd.Flags().Set("window", "true"))
 
-	err := runScript(cmd, &Deps{Connector: conn}, model.SeshSession{Name: "proj", Path: "/proj"}, model.Script{Name: "dev"}, "pnpm run 'dev'")
+	err := runScript(&Deps{Connector: conn}, model.SeshSession{Name: "proj", Path: "/proj"}, model.Script{Name: "dev"}, "pnpm run 'dev'", model.PickerWindow, false)
+
+	require.NoError(t, err)
+}
+
+type fakeSplitter struct {
+	mux.Mux
+	opts model.MuxPaneOpts
+}
+
+func (f *fakeSplitter) SplitPane(opts model.MuxPaneOpts) (string, error) {
+	f.opts = opts
+	return "%2", nil
+}
+
+func TestRunScriptInSplit(t *testing.T) {
+	splitter := &fakeSplitter{}
+
+	err := runScript(&Deps{Mux: splitter}, model.SeshSession{Name: "proj", Path: "/proj"}, model.Script{Name: "test"}, "just 'test'", model.PickerSplit, true)
+
+	require.NoError(t, err)
+	assert.Equal(t, model.MuxPaneOpts{TargetWindow: "proj", StartDir: "/proj", Command: holdOutput("just 'test'", true)}, splitter.opts)
+}
+
+func TestRunScriptSplitFallsBackToWindow(t *testing.T) {
+	conn := connector.NewMockConnector(t)
+	conn.EXPECT().ConnectWindow(model.WindowConnectOpts{
+		Name:    "test",
+		New:     true,
+		Session: "proj",
+		Path:    "/proj",
+		Command: holdOutput("just 'test'", false),
+	}).Return("proj:2", nil)
+
+	err := runScript(&Deps{Mux: struct{ mux.Mux }{}, Connector: conn}, model.SeshSession{Name: "proj", Path: "/proj"}, model.Script{Name: "test"}, "just 'test'", model.PickerSplit, false)
 
 	require.NoError(t, err)
 }
@@ -183,7 +219,27 @@ func TestRunScriptInPlace(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().ShellRun("/proj", "just 'test'").Return(nil)
 
-	err := runScript(newScriptsRunCommand(nil), &Deps{BaseDeps: BaseDeps{Shell: sh}}, model.SeshSession{Path: "/proj"}, model.Script{Name: "test"}, "just 'test'")
+	err := runScript(&Deps{BaseDeps: BaseDeps{Shell: sh}}, model.SeshSession{Path: "/proj"}, model.Script{Name: "test"}, "just 'test'", "", true)
 
 	require.NoError(t, err)
+}
+
+func TestHoldOutput(t *testing.T) {
+	tests := []struct {
+		command string
+		keep    bool
+		held    bool
+	}{
+		{command: "echo hi", keep: false, held: false},
+		{command: "echo hi", keep: true, held: true},
+		{command: "echo hi; false", keep: false, held: true},
+	}
+	for _, tt := range tests {
+		t.Run(fmt.Sprintf("%s keep=%t", tt.command, tt.keep), func(t *testing.T) {
+			t.Setenv("SHELL", "")
+			out, _ := exec.Command("sh", "-c", holdOutput(tt.command, tt.keep)).Output()
+			assert.Contains(t, string(out), "hi")
+			assert.Equal(t, tt.held, strings.Contains(string(out), "press enter to close"))
+		})
+	}
 }

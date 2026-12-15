@@ -40,6 +40,7 @@ type Herdr struct {
 var (
 	_ mux.Mux           = (*Herdr)(nil)
 	_ mux.SessionKiller = (*Herdr)(nil)
+	_ mux.Splitter      = (*Herdr)(nil)
 )
 
 // NewHerdr builds the backend. bin is the herdr executable used to attach;
@@ -291,6 +292,31 @@ func (h *Herdr) NewWindowInSession(opts model.MuxWindowOpts) (string, error) {
 		}
 	}
 	return result.Tab.ID, nil
+}
+
+// SplitPane types the command into the new pane's shell, like
+// NewWindowInSession.
+func (h *Herdr) SplitPane(opts model.MuxPaneOpts) (string, error) {
+	params := map[string]any{"direction": "right", "focus": true}
+	if opts.TargetPane != "" {
+		params["target_pane_id"] = opts.TargetPane
+	}
+	if opts.StartDir != "" {
+		params["cwd"] = opts.StartDir
+	}
+	var result struct {
+		Pane pane `json:"pane"`
+	}
+	if err := call(h.client, "pane.split", params, &result); err != nil {
+		return "", err
+	}
+	h.invalidate()
+	if opts.Command != "" {
+		if err := h.typeInto(result.Pane.ID, opts.Command); err != nil {
+			return "", err
+		}
+	}
+	return result.Pane.ID, nil
 }
 
 // NextWindowInSession focuses the tab after the workspace's active one,

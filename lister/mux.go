@@ -78,7 +78,7 @@ func listMux(l *RealLister) (model.SeshSessions, error) {
 // single tmux call. Failures are non-fatal: the picker simply renders sessions
 // without their window names.
 func muxWindowNames(l *RealLister) map[string][]string {
-	windowNames, err := l.mux.ListAllWindowNames(l.config.TUI.WindowNameFormat)
+	windowNames, err := l.mux.ListAllWindowNames(l.config.Picker.WindowNameFormat)
 	if err != nil {
 		return nil
 	}

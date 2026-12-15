@@ -1,6 +1,7 @@
 package rex
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -50,6 +51,7 @@ var (
 	_ mux.SessionKiller        = (*Rex)(nil)
 	_ mux.CurrentSessionGetter = (*Rex)(nil)
 	_ mux.PaneReader           = (*Rex)(nil)
+	_ mux.Splitter             = (*Rex)(nil)
 )
 
 func New(os oswrap.Os, shell shell.Shell, allHosts bool) *Rex {
@@ -558,6 +560,23 @@ func (r *Rex) NewWindowInSession(opts model.MuxWindowOpts) (string, error) {
 		}
 	}
 	return fmt.Sprintf("%s:%s", r.qualify(session), created.ID), nil
+}
+
+// SplitPane splits SESH_REX_BLOCK, the block a popup was opened from, else
+// sesh's own block.
+func (r *Rex) SplitPane(opts model.MuxPaneOpts) (string, error) {
+	r, _ = r.at(opts.TargetWindow)
+	args := []string{"split", "--json"}
+	if anchor := cmp.Or(opts.TargetPane, r.os.Getenv("SESH_REX_BLOCK"), r.os.Getenv("REX_BLOCK")); anchor != "" {
+		args = append(args, "-b", anchor)
+	}
+	if opts.StartDir != "" {
+		args = append(args, "-c", opts.StartDir)
+	}
+	if opts.Command != "" {
+		args = append(args, "--", "sh", "-c", opts.Command)
+	}
+	return r.run(args...)
 }
 
 func (r *Rex) NextWindowInSession(target string) (string, error) {

@@ -138,7 +138,7 @@ func TestListWith_StillFetchesWindowNamesLive(t *testing.T) {
 	b.tmux.On("ListSessions").Return([]*model.MuxSession{{Name: "main", Path: "/m"}}, nil)
 	b.tmux.On("ListAllWindowNames", "").Return(map[string][]string{"main": {"editor"}}, nil).Once()
 	config := model.Config{}
-	config.TUI.ShowWindows = true
+	config.Picker.ShowWindows = true
 
 	got, err := b.lister(config).ListWith(
 		ListOptions{Running: true, Zoxide: true},
@@ -168,7 +168,7 @@ func TestListWith_SourceErrorWaitsForWindowNames(t *testing.T) {
 		Return(map[string][]string{"main": {"editor"}}, nil).Once()
 	b.zoxide.On("ListResults").Return(nil, errors.New("zoxide failed"))
 	config := model.Config{}
-	config.TUI.ShowWindows = true
+	config.Picker.ShowWindows = true
 
 	done := make(chan error, 1)
 	go func() {

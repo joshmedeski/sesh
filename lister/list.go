@@ -109,7 +109,7 @@ func (l *RealLister) ListWith(opts ListOptions, fetched SourceResults) (model.Se
 	// session.
 	var windowNames map[string][]string
 	var windowsWg sync.WaitGroup
-	if l.config.TUI.ShowWindows && slices.Contains(srcsOrderedIndex, "running") {
+	if l.config.Picker.ShowWindows && slices.Contains(srcsOrderedIndex, "running") {
 		windowsWg.Add(1)
 		go func() {
 			defer windowsWg.Done()

@@ -338,7 +338,7 @@ func TestBlacklistedFlag(t *testing.T) {
 func TestList_ShowWindows(t *testing.T) {
 	newLister := func(showWindows bool, mockTmux *tmux.MockTmux) Lister {
 		config := model.Config{}
-		config.TUI.ShowWindows = showWindows
+		config.Picker.ShowWindows = showWindows
 		return NewLister(config, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), nil, SourceSet{}, nil, nil, nil)
 	}
 
