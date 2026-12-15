@@ -194,6 +194,7 @@ func TestHideAttachedBeforeHideDuplicates(t *testing.T) {
 	mockTmux.On("ListSessions").Return([]*model.MuxSession{
 		{Name: "project", Path: "/p", Attached: 1},
 	}, nil)
+	mockTmux.On("IsAttached").Return(false)
 	mockHome.On("ExpandPath", "/p").Return("/p", nil)
 
 	config := model.Config{
@@ -224,6 +225,7 @@ func TestHideAttachedHidesMatchingZoxideWhenDeduping(t *testing.T) {
 			mockTmux.On("ListSessions").Return([]*model.MuxSession{
 				{Name: "project", Path: "/p", Attached: 1},
 			}, nil)
+			mockTmux.On("IsAttached").Return(false)
 			mockZoxide.On("ListResults").Return([]*model.ZoxideResult{
 				{Path: "/p", Score: 1},
 				{Path: "/other", Score: 1},

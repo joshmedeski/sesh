@@ -45,6 +45,8 @@ type benchTmux struct {
 	windowNames map[string][]string
 }
 
+func (t *benchTmux) IsAttached() bool { return false }
+
 func (t *benchTmux) ListSessions() ([]*model.MuxSession, error) {
 	return t.sessions, nil
 }
