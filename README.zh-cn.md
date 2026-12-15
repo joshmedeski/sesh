@@ -1061,12 +1061,13 @@ all_hosts = true
 local home = os.getenv("HOME")
 local sesh = home .. "/go/bin/sesh"
 local rex_dir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
+local path = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir
 
 local function run_sesh(ctx, args)
   local r = rex.exec({ sesh, unpack(args) }, {
     env = {
       HOME = home,
-      PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir,
+      PATH = path,
       REX_BLOCK = ctx.block_id or "rex",
       SESH_REX_CLIENT = ctx.client_id or "",
     },
@@ -1084,7 +1085,10 @@ local function popup(ctx, args, bounds)
     focus = true,
     layout = rex.layout.block({
       flavor = "com.superlogical.terminal.shell",
-      options = { command = { "env", "SESH_REX_CLIENT=" .. (ctx.client_id or ""), sesh, unpack(args) } },
+      options = {
+        command = { "/usr/bin/env", "PATH=" .. path, "SESH_REX_CLIENT=" .. (ctx.client_id or ""), sesh, unpack(args) },
+        shell = "none",
+      },
     }),
   })
   if ok == nil then
@@ -1132,6 +1136,7 @@ rex.bind("cmd+o", "sesh_url")
 - `sesh_url` 会在一个较窄的弹窗中列出弹窗后面那个窗格中的链接。它会先运行 `sesh url --list` 检查，因此没有链接的窗格会显示“No URLs in this pane”提示，而不是闪一下空弹窗。在两处 `url` 调用中都加上 `"--history", "2000"` 即可同时搜索回滚历史。
 - `sesh_last` 和链接检查通过 `rex.exec` 运行，其环境变量几乎为空：`PATH` 必须包含 `rex` 可执行文件所在的目录（即 Rex Server 应用中的 `rex_dir`），`REX_BLOCK` 则告诉 sesh 它代表哪个窗格运行。
 - `bounds` 为 `{ x, y, 宽度, 高度 }`，取值是相对窗口的比例。
+- `shell = "none"` 会直接启动 sesh。默认情况下，Rex 会通过你的登录 shell 运行弹窗命令以加载其环境变量；如果 shell 启动较慢（例如 fish），选择器出现前可能会多等半秒甚至更久。不经过 shell 时，弹窗会使用与 `run_sesh` 相同的 `PATH`。
 - `SESH_REX_CLIENT` 告诉 sesh 是哪个 Rex 应用按下了快捷键，因此开启 `all_hosts` 后，即使多个应用显示同一个会话，切换也会发生在该应用中。
 - 切换会话需要开启 **Remote Control（远程控制）**（见上文）。
 

@@ -1072,12 +1072,13 @@ To open `sesh picker` (with your aliases, previews, and icons) and `sesh url` in
 local home = os.getenv("HOME")
 local sesh = home .. "/go/bin/sesh"
 local rex_dir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
+local path = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir
 
 local function run_sesh(ctx, args)
   local r = rex.exec({ sesh, unpack(args) }, {
     env = {
       HOME = home,
-      PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir,
+      PATH = path,
       REX_BLOCK = ctx.block_id or "rex",
       SESH_REX_CLIENT = ctx.client_id or "",
     },
@@ -1095,7 +1096,10 @@ local function popup(ctx, args, bounds)
     focus = true,
     layout = rex.layout.block({
       flavor = "com.superlogical.terminal.shell",
-      options = { command = { "env", "SESH_REX_CLIENT=" .. (ctx.client_id or ""), sesh, unpack(args) } },
+      options = {
+        command = { "/usr/bin/env", "PATH=" .. path, "SESH_REX_CLIENT=" .. (ctx.client_id or ""), sesh, unpack(args) },
+        shell = "none",
+      },
     }),
   })
   if ok == nil then
@@ -1143,6 +1147,7 @@ rex.bind("cmd+o", "sesh_url")
 - `sesh_url` lists the links in the pane behind the popup, in a narrower popup. It checks `sesh url --list` first, so a pane with no links shows a "No URLs in this pane" toast instead of flashing an empty popup. Add `"--history", "2000"` to both `url` calls to search scrollback too.
 - `sesh_last` and the URL check run through `rex.exec`, which starts with a bare environment: `PATH` has to include the folder holding the `rex` binary (`rex_dir`, inside the Rex Server app), and `REX_BLOCK` tells sesh which pane it is acting for.
 - `bounds` is `{ x, y, width, height }` as fractions of the window.
+- `shell = "none"` starts sesh directly. By default Rex runs a popup's command through your login shell to load its environment, which can add half a second or more before the picker appears with a slow-starting shell such as fish. Without the shell, the popup gets the same `PATH` as `run_sesh`.
 - `SESH_REX_CLIENT` tells sesh which Rex app pressed the key, so with `all_hosts` on, the switch lands in that app even when several apps show the same session.
 - Switching sessions needs **Remote Control** turned on (see above).
 
