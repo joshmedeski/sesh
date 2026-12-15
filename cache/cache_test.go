@@ -3,6 +3,7 @@ package cache
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -101,4 +102,40 @@ func TestNewFileCache_FallbackToHomeCache(t *testing.T) {
 
 	c := NewFileCache()
 	assert.Contains(t, c.path, filepath.Join(".cache", "sesh", "sessions.v2.gob"))
+}
+
+func TestNewMuxFileCache_PathNamesTheMux(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", dir)
+
+	assert.Equal(t, filepath.Join(dir, "sesh", "sessions.v2.rex.gob"), NewMuxFileCache("rex").path)
+}
+
+func TestFileCache_LockWaitsForTheHolder(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the cache lock is unix-only")
+	}
+	c := NewFileCacheWithPath(filepath.Join(t.TempDir(), "sesh", "sessions.v2.gob"))
+	unlock, err := c.Lock()
+	require.NoError(t, err)
+
+	acquired := make(chan struct{})
+	go func() {
+		unlockSecond, err := c.Lock()
+		assert.NoError(t, err)
+		close(acquired)
+		unlockSecond()
+	}()
+
+	select {
+	case <-acquired:
+		t.Fatal("a second Lock succeeded while the first was held")
+	case <-time.After(100 * time.Millisecond):
+	}
+	unlock()
+	select {
+	case <-acquired:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Lock did not succeed after the holder unlocked")
+	}
 }

@@ -10,6 +10,11 @@
       "description": "Enable caching for improved performance",
       "default": false
     },
+    "cache_multiplexer": {
+      "type": "boolean",
+      "description": "Also cache the multiplexer's sessions (tmux or rex). Only applies when cache is true. Keep the cache fresh with `sesh cache refresh` from multiplexer hooks",
+      "default": false
+    },
     "strict_mode": {
       "type": "boolean",
       "description": "Disallow unknown fields in the configuration file",

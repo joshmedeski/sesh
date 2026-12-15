@@ -27,6 +27,8 @@ type CachedData struct {
 type Cache interface {
 	Read() (CachedData, error)
 	Write(sessions model.SeshSessions) error
+	// Lock blocks until no other sesh process holds the cache.
+	Lock() (unlock func(), err error)
 }
 
 // FileCache implements Cache using a gob-encoded file under the XDG cache directory.
@@ -40,6 +42,12 @@ type FileCache struct {
 // reading it.
 func NewFileCache() *FileCache {
 	return &FileCache{path: filepath.Join(Dir(), "sessions.v2.gob")}
+}
+
+// NewMuxFileCache creates a FileCache at sessions.v2.<mux>.gob, for a cache
+// that also holds the sessions of that multiplexer.
+func NewMuxFileCache(mux string) *FileCache {
+	return &FileCache{path: filepath.Join(Dir(), "sessions.v2."+mux+".gob")}
 }
 
 // NewFileCacheWithPath creates a FileCache at a specific path (useful for testing).
@@ -66,4 +74,8 @@ func (c *FileCache) Write(sessions model.SeshSessions) error {
 		return fmt.Errorf("cache encode: %w", err)
 	}
 	return writeAtomic(c.path, buf.Bytes())
+}
+
+func (c *FileCache) Lock() (func(), error) {
+	return lockFile(c.path + ".lock")
 }

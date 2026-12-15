@@ -1354,7 +1354,7 @@ The cache is also refreshed automatically after `sesh connect` and `sesh mkdir`.
 cache = true
 ```
 
-tmux sessions are never cached. Listing them is a single call over a local socket and takes milliseconds, so every list shows the live sessions, and the cache cannot hold an out-of-date or empty tmux session list. Sessions from `[[session]]` blocks and the panes of `--panes` are listed live too. Source order, the blacklist, `--hide-attached`, `--hide-duplicates` and formatting work as they do without the cache.
+By default, tmux sessions are never cached. Listing them is a single call over a local socket and takes milliseconds, so every list shows the live sessions, and the cache cannot hold an out-of-date or empty tmux session list. Sessions from `[[session]]` blocks and the panes of `--panes` are listed live too. Source order, the blacklist, `--hide-attached`, `--hide-duplicates` and formatting work as they do without the cache.
 
 Other changes to zoxide or a custom source, including the zoxide entry a connect from `sesh picker` adds, show up after the next stale-hit refresh. Run `sesh cache refresh` to refetch them and rewrite the cache right away; it does nothing when the cache is disabled. tmux hooks on `session-created` and `session-closed` are not needed.
 
@@ -1366,6 +1366,43 @@ sesh picker --no-cache
 ```
 
 A kill binding in an fzf picker (like `ctrl-d` in the example above) needs no `sesh cache refresh`: the next `sesh list` reads the tmux sessions live.
+
+#### Caching multiplexer sessions
+
+Set `cache_multiplexer = true` to cache the multiplexer's sessions too (tmux or rex, whichever sesh is driving), so a list or picker open doesn't ask the multiplexer at all. It only has an effect when `cache = true`, and it is off by default.
+
+```toml
+cache = true
+cache_multiplexer = true
+```
+
+The cache then lives in its own file per multiplexer, `sessions.v2.tmux.gob` or `sessions.v2.rex.gob`, next to `sessions.v2.gob`. The sessions keep the order a live list gives them: last attached first, with the current session marked attached for `--hide-attached`. `--no-cache` still lists them live and writes them back. Killing a session from `sesh picker` refreshes the cache; window names (`show_windows`) are still read live.
+
+Keep the cache fresh by running `sesh cache refresh` whenever a session is created, closed, renamed or switched to. It re-reads the sessions and rewrites the cache, and concurrent runs are serialized, so a burst of events ends with the latest state on disk. Without hooks, the cache still catches up on the next stale-hit refresh.
+
+tmux, in `tmux.conf`:
+
+```tmux
+set-hook -g session-created 'run-shell -b "sesh cache refresh"'
+set-hook -g session-closed 'run-shell -b "sesh cache refresh"'
+set-hook -g session-renamed 'run-shell -b "sesh cache refresh"'
+set-hook -g client-session-changed 'run-shell -b "sesh cache refresh"'
+```
+
+rex, in a script run with `rex do sesh-cache.lua --all` (`rex.on` only works in `rex do` scripts, not in `init.lua`). Switching sessions fires `client_connected` on the session switched to:
+
+```lua
+-- sesh-cache.lua
+local function refresh()
+  rex.exec.start({ "sesh", "cache", "refresh" }, { detach = true, env = { REX_BLOCK = "rex", TMUX = false } })
+end
+
+for _, event in ipairs({ "session_created", "session_destroyed", "session_label_changed", "client_connected" }) do
+  rex.on(event, refresh)
+end
+```
+
+`REX_BLOCK` makes `multiplexer = "auto"` pick rex for the refresh; drop it if your config sets `multiplexer = "rex"`. Use the full path to `sesh` if it isn't on the `PATH` rex runs commands with.
 
 ### Picker TUI
 
