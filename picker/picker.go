@@ -475,12 +475,17 @@ type ScriptChoice struct {
 	Keep   bool
 }
 
-func (p *RealPicker) PickScript(scripts []model.Script, keep bool) (ScriptChoice, error) {
+func scriptSessions(scripts []model.Script) model.SeshSessions {
 	sessions := model.SeshSessions{Directory: make(map[string]model.SeshSession, len(scripts))}
 	for _, s := range scripts {
 		sessions.OrderedIndex = append(sessions.OrderedIndex, s.Name)
-		sessions.Directory[s.Name] = model.SeshSession{Src: "script", Name: s.Name, WindowNames: []string{s.Source}}
+		sessions.Directory[s.Name] = model.SeshSession{Src: "script", Name: s.Name, Worktree: &model.WorktreeInfo{Title: s.Description}}
 	}
+	return sessions
+}
+
+func (p *RealPicker) PickScript(scripts []model.Script, keep bool) (ScriptChoice, error) {
+	sessions := scriptSessions(scripts)
 	fetch := func() (model.SeshSessions, error) { return sessions, nil }
 
 	m := New(fetch, Options{
@@ -488,7 +493,6 @@ func (p *RealPicker) PickScript(scripts []model.Script, keep bool) (ScriptChoice
 		Prompt:                cmp.Or(p.config.Picker.Prompt, defaultPrompt),
 		Placeholder:           defaultScriptPlaceholder,
 		Pointer:               cmp.Or(p.config.Picker.Pointer, model.DefaultPointer),
-		ShowWindows:           true,
 		Numbered:              true,
 		NumberJump:            true,
 		AliasAutoConnectDelay: numberJumpDelay(""),

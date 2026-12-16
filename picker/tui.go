@@ -1324,6 +1324,14 @@ func (m Model) View() tea.View {
 		numberWidth := len(strconv.Itoa(len(m.allItems)))
 		cursorPrefixStyle := lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(2)).Bold(true)
 
+		nameStyle, titleStyle, nameColumn := normalStyle, normalStyle, 0
+		if m.scriptActions {
+			nameStyle, titleStyle = normalStyle.Bold(true), windowStyle
+			for _, item := range m.allItems {
+				nameColumn = max(nameColumn, lipgloss.Width(item.name)+1)
+			}
+		}
+
 		for r := m.offset; r < end; r++ {
 			if m.rows[r].separator {
 				b.WriteString(m.separatorRule())
@@ -1352,12 +1360,15 @@ func (m Model) View() tea.View {
 			}
 			chip := m.aliasChip(item.item.name, item.chipMatchLen)
 			nameMatches, titleMatches := splitMatches(item.matchedIndexes, item.item.name, item.item.title)
-			name := highlightMatches(item.item.name, nameMatches, matchStyle, normalStyle)
-			used := lipgloss.Width(prefix) + lipgloss.Width(tag) + lipgloss.Width(chip) + lipgloss.Width(item.item.name)
+			name := highlightMatches(item.item.name, nameMatches, matchStyle, nameStyle)
+			if item.item.title != "" {
+				name += strings.Repeat(" ", max(nameColumn-lipgloss.Width(item.item.name), 0))
+			}
+			used := lipgloss.Width(prefix) + lipgloss.Width(tag) + lipgloss.Width(chip) + lipgloss.Width(name)
 
 			var title string
 			if budget := m.contentWidth() - used; item.item.title != "" && budget > len(titleGap) {
-				title = ansi.Truncate(titleGap+highlightMatches(item.item.title, titleMatches, matchStyle, normalStyle), budget, "…")
+				title = ansi.Truncate(titleGap+highlightMatches(item.item.title, titleMatches, matchStyle, titleStyle), budget, "…")
 				used += lipgloss.Width(title)
 			}
 
