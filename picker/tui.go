@@ -1441,7 +1441,8 @@ func (m Model) previewView(cols, rows int) string {
 	}
 
 	// The divider and padding live inside Width, so the text gets less room.
-	body = clipLines(body, cols-m.previewChrome(), rows)
+	height := m.headerHeight() + rows
+	body = clipLines(body, cols-m.previewChrome(), height)
 
 	border, drawn := previewBorderStyle(m.previewBorderName)
 
@@ -1449,9 +1450,8 @@ func (m Model) previewView(cols, rows int) string {
 		Border(border, false, false, false, drawn).
 		BorderForeground(lipgloss.ANSIColor(8)).
 		PaddingLeft(previewPadding).
-		PaddingTop(m.headerHeight()).
 		Width(cols).
-		Height(m.headerHeight() + rows).
+		Height(height).
 		Render(body)
 }
 

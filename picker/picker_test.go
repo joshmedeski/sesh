@@ -1841,6 +1841,15 @@ func TestPreview_ViewFitsTerminalWidth(t *testing.T) {
 	}
 }
 
+func TestPreview_StartsOnTheTopRow(t *testing.T) {
+	m, _ := previewModel()
+	result, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+	m = loadPreview(t, result.(Model), cmd)
+
+	first := strings.Split(m.View().Content, "\n")[0]
+	assert.Contains(t, first, "preview of dotfiles")
+}
+
 func TestPreview_LongContentIsClipped(t *testing.T) {
 	m, _ := previewModel(func(o *Options) {
 		o.PreviewFunc = func(string) (string, error) {
