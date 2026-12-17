@@ -140,11 +140,11 @@ type (
 	// sources merged and score-ordered.
 	SortGroup []string
 
-	// FrecencyConfig overrides the commands used to drive the frecency
-	// directory-jumping backend (zoxide by default). Each command may be
-	// swapped for an alternative tool such as fasd, autojump, or memy.
-	// Empty fields fall back to the zoxide defaults, so an absent [frecency]
-	// table leaves behavior byte-identical to prior versions.
+	// FrecencyConfig switches from the built-in frecency store to an external
+	// backend such as zoxide, fasd, autojump, or memy. Setting any command
+	// selects the external backend, and the commands left empty fall back to
+	// the zoxide defaults. An absent or empty [frecency] table uses the
+	// built-in store.
 	FrecencyConfig struct {
 		// ListCommand enumerates all tracked entries. Its output is parsed
 		// one path per line; a leading numeric score is detected and used

@@ -9,7 +9,7 @@ import (
 	"syscall"
 )
 
-func lockFile(path string) (func(), error) {
+func LockFile(path string) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("cache lock mkdir: %w", err)
 	}

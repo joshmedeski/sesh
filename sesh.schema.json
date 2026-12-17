@@ -181,7 +181,7 @@
     },
     "frecency": {
       "type": "object",
-      "description": "Override the frecency directory-jumping backend commands to use an alternative to zoxide (e.g. fasd, autojump, memy). Empty fields fall back to the zoxide defaults.",
+      "description": "Use an external frecency backend (e.g. zoxide, fasd, autojump, memy) instead of the built-in store. Setting any command switches to the external backend, and the commands left empty fall back to the zoxide defaults.",
       "properties": {
         "list_command": {
           "type": "string",

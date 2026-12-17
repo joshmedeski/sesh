@@ -73,9 +73,9 @@ func (c *FileCache) Write(sessions model.SeshSessions) error {
 	if err := gob.NewEncoder(&buf).Encode(cached); err != nil {
 		return fmt.Errorf("cache encode: %w", err)
 	}
-	return writeAtomic(c.path, buf.Bytes())
+	return WriteAtomic(c.path, buf.Bytes())
 }
 
 func (c *FileCache) Lock() (func(), error) {
-	return lockFile(c.path + ".lock")
+	return LockFile(c.path + ".lock")
 }

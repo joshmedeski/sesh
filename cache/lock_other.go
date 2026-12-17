@@ -2,6 +2,6 @@
 
 package cache
 
-func lockFile(string) (func(), error) {
+func LockFile(string) (func(), error) {
 	return func() {}, nil
 }

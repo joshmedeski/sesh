@@ -1,10 +1,10 @@
-.TH SESH 1 "2026-12-15" "sesh" "Smart session manager for the terminal"
+.TH SESH 1 "2026-12-17" "sesh" "Smart session manager for the terminal"
 .SH NAME
 sesh - Smart session manager for the terminal
 .SH SYNOPSIS
 \fBsesh\fP [\fIoptions\&.\&.\&.\fP] [\fIargument\&.\&.\&.\fP]
 .SH DESCRIPTION
-Sesh is a smart terminal session manager that helps you create and manage tmux sessions quickly and easily using zoxide\&.
+Sesh is a smart terminal session manager that helps you create and manage tmux sessions quickly and easily, ranking directories by frecency\&.
 .SH OPTIONS
 .TP
 \fB-C, --config\fP
@@ -129,6 +129,19 @@ Switch the session (rather than attach)\&. This is useful for actions triggered 
 .TP
 \fB-T, --tmuxinator\fP
 deprecated, has no effect
+.RE
+.TP
+\fBfrecency\fP
+.RS 4
+Manage the directories sesh ranks by frecency
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBimport\fP zoxide
+.RS 4
+Import zoxide's directories into the built-in frecency store
+.RE
 .RE
 .TP
 \fBhelp\fP [command]
