@@ -123,6 +123,19 @@ func TestCapturePaneUsesTiledBlockNotFocusedLayer(t *testing.T) {
 	assert.Equal(t, "screen", out)
 }
 
+func TestCapturePaneKeepsOnlyTheScreen(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").
+		Return(`{"sessions":[{"id":"session:c","label":"current","block_id":"block:base","rows":2}]}`, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--format", "vt", "--trim").
+		Return("banner\r\nhist\r\nscreen1\r\nscreen2\n", nil)
+
+	out, err := New(oswrap.NewMockOs(t), sh, false).CapturePane("current:")
+
+	require.NoError(t, err)
+	assert.Equal(t, "screen1\r\nscreen2", out)
+}
+
 func TestCaptureCurrentPaneKeepsScreenPlusHistory(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "whoami", "--json").Return(`{"session_id":"session:c"}`, nil)

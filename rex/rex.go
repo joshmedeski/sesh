@@ -462,10 +462,22 @@ func (r *Rex) CapturePane(targetSession string) (string, error) {
 	}
 	for _, s := range snap.Sessions {
 		if (s.Label == name || s.ID == name) && s.BlockID != "" {
-			return r.run("--autostart=false", "capture", "-s", s.ID, "-b", s.BlockID, "--format", "vt", "--trim")
+			out, err := r.run("--autostart=false", "capture", "-s", s.ID, "-b", s.BlockID, "--format", "vt", "--trim")
+			if err != nil {
+				return "", err
+			}
+			return screenLines(out, s.Rows, 0), nil
 		}
 	}
 	return r.run("--autostart=false", "capture", "-s", name, "--format", "vt", "--trim")
+}
+
+func screenLines(out string, rows, history int) string {
+	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	if keep := rows + history; rows > 0 && len(lines) > keep {
+		lines = lines[len(lines)-keep:]
+	}
+	return strings.Join(lines, "\n")
 }
 
 func (r *Rex) RenameSession(target string, newName string) (string, error) {
@@ -609,11 +621,7 @@ func (r *Rex) CaptureCurrentPane(history int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
-	if keep := s.Rows + history; s.Rows > 0 && len(lines) > keep {
-		lines = lines[len(lines)-keep:]
-	}
-	return strings.Join(lines, "\n"), nil
+	return screenLines(out, s.Rows, history), nil
 }
 
 func (r *Rex) CurrentPanePath() (string, error) {
