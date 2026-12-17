@@ -115,7 +115,7 @@ func TestListClientsKeepsOnlyApps(t *testing.T) {
 func TestCapturePaneUsesTiledBlockNotFocusedLayer(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
-	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--format", "vt", "--trim").Return("screen", nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--format", "vt").Return("screen", nil)
 
 	out, err := New(oswrap.NewMockOs(t), sh, false).CapturePane("current:")
 
@@ -127,13 +127,13 @@ func TestCapturePaneKeepsOnlyTheScreen(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").
 		Return(`{"sessions":[{"id":"session:c","label":"current","block_id":"block:base","rows":2}]}`, nil)
-	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--format", "vt", "--trim").
-		Return("banner\r\nhist\r\nscreen1\r\nscreen2\n", nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--format", "vt").
+		Return("banner\r\nhist\r\nprompt\r\n\r", nil)
 
 	out, err := New(oswrap.NewMockOs(t), sh, false).CapturePane("current:")
 
 	require.NoError(t, err)
-	assert.Equal(t, "screen1\r\nscreen2", out)
+	assert.Equal(t, "prompt\r\n\r", out)
 }
 
 func TestCaptureCurrentPaneKeepsScreenPlusHistory(t *testing.T) {
@@ -141,12 +141,12 @@ func TestCaptureCurrentPaneKeepsScreenPlusHistory(t *testing.T) {
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "whoami", "--json").Return(`{"session_id":"session:c"}`, nil)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").
 		Return(`{"sessions":[{"id":"session:c","label":"current","cwd":"/cur","block_id":"block:base","rows":2}]}`, nil)
-	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--unwrap").Return("old\nolder\nhist\nscreen1\nscreen2\n", nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--unwrap").Return("old\nolder\nhist\nprompt\n", nil)
 
 	out, err := New(oswrap.NewMockOs(t), sh, false).CaptureCurrentPane(1)
 
 	require.NoError(t, err)
-	assert.Equal(t, "hist\nscreen1\nscreen2", out)
+	assert.Equal(t, "hist\nprompt\n", out)
 }
 
 func TestCurrentPanePathOutsideRexFails(t *testing.T) {

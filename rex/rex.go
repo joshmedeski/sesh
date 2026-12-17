@@ -462,7 +462,7 @@ func (r *Rex) CapturePane(targetSession string) (string, error) {
 	}
 	for _, s := range snap.Sessions {
 		if (s.Label == name || s.ID == name) && s.BlockID != "" {
-			out, err := r.run("--autostart=false", "capture", "-s", s.ID, "-b", s.BlockID, "--format", "vt", "--trim")
+			out, err := r.run("--autostart=false", "capture", "-s", s.ID, "-b", s.BlockID, "--format", "vt")
 			if err != nil {
 				return "", err
 			}
@@ -473,7 +473,7 @@ func (r *Rex) CapturePane(targetSession string) (string, error) {
 }
 
 func screenLines(out string, rows, history int) string {
-	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	lines := strings.Split(out, "\n")
 	if keep := rows + history; rows > 0 && len(lines) > keep {
 		lines = lines[len(lines)-keep:]
 	}
