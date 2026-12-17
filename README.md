@@ -1992,9 +1992,10 @@ sesh worktree connect --clipboard   # or: sesh wt c -l
 Like with `--browser`, a URL reference's `org/repo` is matched against your
 `[[worktree]]` entries by `repo`, and `--repo` overrides it.
 
-On Linux, the clipboard is read through Wayland's data-control protocol when available,
-falling back to X11. In a session with neither — a headless server, or tmux over SSH
-with no `DISPLAY` — `--clipboard` fails with an error.
+On Linux, `--clipboard` reads through `wl-paste` (from `wl-clipboard`) under Wayland,
+falling back to `xclip` or `xsel` under X11; install one of them. In a session with no
+clipboard — a headless server, or tmux over SSH with no `DISPLAY` — `--clipboard` fails
+with an error.
 
 #### Opening a worktree's issue or PR in the browser
 

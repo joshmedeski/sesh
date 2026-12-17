@@ -1,10 +1,9 @@
 package clipboard
 
 import (
-	"context"
 	"fmt"
 
-	"golang.design/x/clipboard"
+	"github.com/atotto/clipboard"
 )
 
 // Clipboard provides a cross-platform interface for accessing the system's clipboard.
@@ -23,12 +22,9 @@ func NewClipboard() Clipboard {
 // Read reads the clipboard content and returns it as a string.
 // If no clipboard is available, or it doesn't hold text data, an error is returned.
 func (c *RealClipboard) Read() (string, error) {
-	if err := clipboard.Init(); err != nil {
-		return "", fmt.Errorf("clipboard unavailable: %w", err)
-	}
-	bytes, err := clipboard.Read(context.Background(), clipboard.FmtText)
+	text, err := clipboard.ReadAll()
 	if err != nil {
 		return "", fmt.Errorf("cannot read text from clipboard: %w", err)
 	}
-	return string(bytes), nil
+	return text, nil
 }

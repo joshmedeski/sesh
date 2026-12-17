@@ -1949,8 +1949,9 @@ sesh worktree connect --clipboard   # 或：sesh wt c -l
 与 `--browser` 一样，URL 引用的 `org/repo` 会按 `repo` 与您的 `[[worktree]]` 条目匹配，
 `--repo` 会覆盖它。
 
-在 Linux 上，剪贴板在可用时通过 Wayland 的 data-control 协议读取，否则回退到 X11。
-在两者都不可用的会话中 —— 无头服务器，或没有 `DISPLAY` 的 SSH tmux —— `--clipboard` 会报错。
+在 Linux 上，`--clipboard` 在 Wayland 下通过 `wl-paste`（来自 `wl-clipboard`）读取，
+在 X11 下回退到 `xclip` 或 `xsel`；请安装其中之一。在没有剪贴板的会话中 —— 无头服务器，
+或没有 `DISPLAY` 的 SSH tmux —— `--clipboard` 会报错。
 
 #### 在浏览器中打开 worktree 的 issue 或 PR
 
