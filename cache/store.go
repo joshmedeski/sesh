@@ -23,11 +23,11 @@ func Dir() string {
 	return filepath.Join(dir, "sesh")
 }
 
-// writeAtomic writes data to path via a uniquely named temp file in the same
+// WriteAtomic writes data to path via a uniquely named temp file in the same
 // directory, then renames it into place. The unique name means two concurrent
 // sesh processes writing the same cache resolve to last-rename-wins rather than
 // corrupting a shared temp file.
-func writeAtomic(path string, data []byte) error {
+func WriteAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("cache mkdir: %w", err)
@@ -146,7 +146,7 @@ func (n *Namespace[T]) Save(entries Entries[T]) error {
 	if err != nil {
 		return fmt.Errorf("cache encode %s: %w", n.name, err)
 	}
-	return writeAtomic(n.path, data)
+	return WriteAtomic(n.path, data)
 }
 
 // Fresh reports whether an entry is still within its TTL.

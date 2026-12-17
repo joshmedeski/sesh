@@ -11,7 +11,7 @@ import (
 func TestQuery(t *testing.T) {
 	t.Run("substitutes the query into the default zoxide command", func(t *testing.T) {
 		mockShell := new(shell.MockShell)
-		zoxide := NewZoxide(mockShell, model.FrecencyConfig{})
+		zoxide := NewRealZoxide(mockShell, model.FrecencyConfig{})
 		mockShell.EXPECT().
 			PrepareCmd("zoxide query {}", map[string]string{"{}": "sesh"}).
 			Return([]string{"zoxide", "query", "sesh"}, nil)

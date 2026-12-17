@@ -138,8 +138,6 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 
 	slog.Debug("deps: BuildAll", "config", config)
 
-	// Zoxide is the frecency backend; its commands come from config, so it
-	// is constructed here rather than in the config-free NewBaseDeps.
 	b.Zoxide = zoxide.NewZoxide(b.Shell, config.Frecency)
 
 	t := selectMux(config, b.Os, b.Shell)
@@ -199,6 +197,9 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 	cachedLi := newCachingLister(config, t.Name(), li)
 	if cachedLi != nil {
 		usedLister = cachedLi
+		if _, native := b.Zoxide.(*zoxide.NativeZoxide); native {
+			cachedLi.ListZoxideLive()
+		}
 	}
 
 	s := startup.NewStartup(config, usedLister, t, b.Home, b.Replacer)

@@ -13,7 +13,10 @@ import (
 const softTTL = 5 * time.Second
 
 func (cl *CachingLister) cachedSources() []string {
-	sources := append(cl.inner.CustomSources(), "zoxide")
+	sources := cl.inner.CustomSources()
+	if !cl.liveZoxide {
+		sources = append(sources, "zoxide")
+	}
 	if cl.cacheMux {
 		sources = append(sources, "running")
 	}
@@ -25,11 +28,12 @@ func (cl *CachingLister) cachedSources() []string {
 // cache and lists everything else live, and all other methods delegate to the
 // inner lister.
 type CachingLister struct {
-	inner    SourceLister
-	cache    cache.Cache
-	wg       sync.WaitGroup
-	skipRead bool
-	cacheMux bool
+	inner      SourceLister
+	cache      cache.Cache
+	wg         sync.WaitGroup
+	skipRead   bool
+	cacheMux   bool
+	liveZoxide bool
 }
 
 // NewCachingLister creates a CachingLister that decorates inner with file-based caching.
@@ -113,6 +117,12 @@ func (cl *CachingLister) fetchAndStore() (SourceResults, error) {
 // CacheMux makes the cache also hold the multiplexer's sessions.
 func (cl *CachingLister) CacheMux() {
 	cl.cacheMux = true
+}
+
+// ListZoxideLive leaves zoxide out of the cache, for the built-in frecency
+// store, which is a file read and as fast as the cache itself.
+func (cl *CachingLister) ListZoxideLive() {
+	cl.liveZoxide = true
 }
 
 // SkipRead makes List always fetch live data, still writing it to the cache.
