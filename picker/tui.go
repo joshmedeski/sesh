@@ -1193,6 +1193,24 @@ func previewBorderStyle(name string) (lipgloss.Border, bool) {
 	}
 }
 
+func joinSeparatorsToDivider(content string, separatorLines []int, borderName string) string {
+	border, drawn := previewBorderStyle(borderName)
+	if !drawn || len(separatorLines) == 0 {
+		return content
+	}
+	junction := map[string]string{"│": "┤", "┃": "┨", "║": "╢"}[border.Left]
+	if junction == "" {
+		return content
+	}
+	lines := strings.Split(content, "\n")
+	for _, i := range separatorLines {
+		if i < len(lines) {
+			lines[i] = strings.Replace(lines[i], border.Left, junction, 1)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 // previewChrome is how much of the pane's width goes to the divider and the
 // padding after it, leaving the text that much less room. Without a divider
 // only the padding is charged, so disabling it gives that column to the text.
@@ -1264,6 +1282,7 @@ func (m Model) View() tea.View {
 	b.WriteString("\n")
 
 	visible := m.visibleCount()
+	var separatorLines []int
 
 	if m.loading {
 		loadingStyle := lipgloss.NewStyle().Faint(true)
@@ -1302,6 +1321,7 @@ func (m Model) View() tea.View {
 
 		for r := m.offset; r < end; r++ {
 			if m.rows[r].separator {
+				separatorLines = append(separatorLines, strings.Count(b.String(), "\n"))
 				b.WriteString(m.separatorRule())
 				b.WriteString("\n")
 				continue
@@ -1366,6 +1386,7 @@ func (m Model) View() tea.View {
 			MaxWidth(m.contentWidth()).
 			Render(content)
 		content = lipgloss.JoinHorizontal(lipgloss.Top, list, m.previewView(cols, visible))
+		content = joinSeparatorsToDivider(content, separatorLines, m.previewBorderName)
 	}
 
 	if m.confirm != nil {
