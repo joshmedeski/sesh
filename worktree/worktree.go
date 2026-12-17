@@ -376,7 +376,7 @@ func jjRevset(base string) string {
 func (w *RealWorktree) resolveConfig(repoOverride string) (model.WorktreeConfig, error) {
 	if repoOverride != "" {
 		for _, c := range w.config.WorktreeConfigs {
-			if c.Repo == repoOverride {
+			if strings.EqualFold(c.Repo, repoOverride) {
 				return c, nil
 			}
 		}
