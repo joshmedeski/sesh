@@ -11,7 +11,7 @@ import (
 func TestListResults(t *testing.T) {
 	t.Run("parses zoxide scored output by default", func(t *testing.T) {
 		mockShell := new(shell.MockShell)
-		zoxide := NewZoxide(mockShell, model.FrecencyConfig{})
+		zoxide := NewRealZoxide(mockShell, model.FrecencyConfig{})
 		mockShell.EXPECT().
 			PrepareCmd("zoxide query --list --score", map[string]string{}).
 			Return([]string{"zoxide", "query", "--list", "--score"}, nil)
@@ -61,7 +61,7 @@ func TestListResults(t *testing.T) {
 
 	t.Run("auto-detects score per line for mixed output", func(t *testing.T) {
 		mockShell := new(shell.MockShell)
-		zoxide := NewZoxide(mockShell, model.FrecencyConfig{})
+		zoxide := NewRealZoxide(mockShell, model.FrecencyConfig{})
 		mockShell.EXPECT().
 			PrepareCmd("zoxide query --list --score", map[string]string{}).
 			Return([]string{"zoxide", "query", "--list", "--score"}, nil)
@@ -80,7 +80,7 @@ func TestListResults(t *testing.T) {
 
 	t.Run("keeps trailing whitespace that is part of the path", func(t *testing.T) {
 		mockShell := new(shell.MockShell)
-		zoxide := NewZoxide(mockShell, model.FrecencyConfig{})
+		zoxide := NewRealZoxide(mockShell, model.FrecencyConfig{})
 		mockShell.EXPECT().
 			PrepareCmd("zoxide query --list --score", map[string]string{}).
 			Return([]string{"zoxide", "query", "--list", "--score"}, nil)

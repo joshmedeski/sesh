@@ -55,7 +55,6 @@ nfpms:
     formats: [rpm, deb]
     dependencies:
       - tmux
-      - zoxide
     rpm:
       signature:
         key_file: '{{ index .Env "GPG_KEY_PATH" }}'
@@ -91,7 +90,6 @@ brews:
       man1.install "share/man/man1/sesh.1"
     dependencies:
       - tmux
-      - zoxide
 
 aurs:
   - name: sesh-bin
@@ -101,8 +99,7 @@ aurs:
     license: "MIT"
     git_url: "https://github.com/joshmedeski/sesh"
     depends:
-      - zoxide
-        tmux
+      - tmux
     package: |-
       install -Dm755 $_pkgname "$pkgdir/usr/bin/$_pkgname"
       install -Dm644 share/man/man1/sesh.1 "$pkgdir/usr/share/man/man1/sesh.1"
