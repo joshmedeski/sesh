@@ -109,6 +109,10 @@ func (f *fakeShell) ShellCmdContext(_ context.Context, cmd string, replacements 
 	return f.ShellCmd(cmd, replacements)
 }
 
+func (f *fakeShell) ShellRun(dir string, cmd string) error {
+	return f.err
+}
+
 func statusSummary(t *testing.T, porcelain string) StatusSummary {
 	t.Helper()
 	g := NewGit(&fakeShell{out: porcelain})

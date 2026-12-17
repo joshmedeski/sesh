@@ -1,0 +1,245 @@
+package seshcli
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/joshmedeski/sesh/v2/connector"
+	"github.com/joshmedeski/sesh/v2/model"
+	"github.com/joshmedeski/sesh/v2/mux"
+	"github.com/joshmedeski/sesh/v2/oswrap"
+	"github.com/joshmedeski/sesh/v2/shell"
+)
+
+const justDumpJSON = `{
+  "recipes": {
+    "_helper": {"namepath": "_helper", "private": true},
+    "test": {"namepath": "test", "doc": "Run tests"},
+    "build": {"namepath": "build"}
+  },
+  "modules": {
+    "db": {"recipes": {"migrate": {"namepath": "db::migrate"}}}
+  }
+}`
+
+const makefile = `CC := gcc
+VERSION ?= 1.0
+.PHONY: build lint
+build: deps ## compile
+	$(CC) -o app main.c
+lint fmt:
+%.o: %.c
+	$(CC) -c $<
+$(BIN): build
+release:: build
+build:
+`
+
+const packageJSON = `{"scripts": {"dev": "vite", "build": "vite build"}}`
+
+func writeFiles(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+	for name, content := range files {
+		path := filepath.Join(dir, name)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
+	}
+}
+
+func names(scripts []model.Script) []string {
+	out := make([]string, len(scripts))
+	for i, s := range scripts {
+		out[i] = s.Name + " " + s.Source
+	}
+	return out
+}
+
+func TestListScripts(t *testing.T) {
+	t.Run("nothing to run", func(t *testing.T) {
+		session := model.SeshSession{Name: "proj", Path: t.TempDir()}
+		assert.Empty(t, listScripts(model.Config{}, oswrap.NewOs(), shell.NewMockShell(t), session))
+	})
+
+	t.Run("every source in priority order, the first with a name winning", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFiles(t, dir, map[string]string{
+			"justfile":       "",
+			"Makefile":       makefile,
+			"package.json":   packageJSON,
+			"pnpm-lock.yaml": "",
+		})
+		sh := shell.NewMockShell(t)
+		sh.EXPECT().CmdInDir(dir, "just", "--dump", "--dump-format", "json").Return(justDumpJSON, nil)
+		config := model.Config{SessionConfigs: []model.SessionConfig{
+			{Name: "proj", Scripts: map[string]string{"test": "go test ./...", "dev": "air"}},
+			{Name: "other", Scripts: map[string]string{"build": "nope"}},
+		}}
+
+		got := listScripts(config, oswrap.NewOs(), sh, model.SeshSession{Name: "proj", Path: dir})
+
+		assert.Equal(t, []string{
+			"dev config", "test config",
+			"build just", "db::migrate just",
+			"lint make", "fmt make", "release make",
+		}, names(got))
+		assert.Equal(t, model.Script{Name: "dev", Source: "config", Command: "air"}, got[0])
+		assert.Equal(t, model.Script{Name: "db::migrate", Source: "just", Command: "just 'db::migrate'"}, got[3])
+	})
+
+	t.Run("just docs are kept", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFiles(t, dir, map[string]string{"justfile": ""})
+		sh := shell.NewMockShell(t)
+		sh.EXPECT().CmdInDir(dir, "just", "--dump", "--dump-format", "json").Return(justDumpJSON, nil)
+
+		got := listScripts(model.Config{}, oswrap.NewOs(), sh, model.SeshSession{Path: dir})
+
+		assert.Equal(t, model.Script{Name: "test", Source: "just", Command: "just 'test'", Description: "Run tests"}, got[1])
+	})
+
+	t.Run("a failing just is skipped", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFiles(t, dir, map[string]string{"justfile": "", "package.json": packageJSON})
+		sh := shell.NewMockShell(t)
+		sh.EXPECT().CmdInDir(dir, "just", "--dump", "--dump-format", "json").Return("", errors.New("not installed"))
+
+		got := listScripts(model.Config{}, oswrap.NewOs(), sh, model.SeshSession{Path: dir})
+
+		assert.Equal(t, []string{"build package.json", "dev package.json"}, names(got))
+		assert.Equal(t, model.Script{Name: "build", Source: "package.json", Command: "npm run 'build'", Description: "vite build"}, got[0])
+	})
+}
+
+func TestPackageManager(t *testing.T) {
+	pkg := filepath.Join("packages", "web")
+	tests := []struct {
+		name    string
+		files   []string
+		session string
+		want    string
+	}{
+		{name: "npm by default", want: "npm"},
+		{name: "pnpm", files: []string{"pnpm-lock.yaml"}, want: "pnpm"},
+		{name: "yarn", files: []string{"yarn.lock"}, want: "yarn"},
+		{name: "bun", files: []string{"bun.lockb"}, want: "bun"},
+		{name: "monorepo lockfile in a parent folder", files: []string{"pnpm-lock.yaml"}, session: pkg, want: "pnpm"},
+		{name: "nearest lockfile wins", files: []string{"pnpm-lock.yaml", filepath.Join(pkg, "package-lock.json")}, session: pkg, want: "npm"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			files := map[string]string{filepath.Join(tt.session, "package.json"): packageJSON}
+			for _, f := range tt.files {
+				files[f] = ""
+			}
+			writeFiles(t, dir, files)
+
+			assert.Equal(t, tt.want, packageManager(oswrap.NewOs(), filepath.Join(dir, tt.session)))
+		})
+	}
+}
+
+func TestScriptWithArgs(t *testing.T) {
+	tests := []struct {
+		name   string
+		script model.Script
+		args   []string
+		want   string
+	}{
+		{name: "no args", script: model.Script{Source: "just", Command: "just 'test'"}, want: "just 'test'"},
+		{name: "as-is for just", script: model.Script{Source: "just", Command: "just 'test'"}, args: []string{"./lister/..."}, want: "just 'test' './lister/...'"},
+		{name: "after -- for package managers", script: model.Script{Source: "package.json", Command: "pnpm run 'dev'"}, args: []string{"--port", "3000"}, want: "pnpm run 'dev' -- '--port' '3000'"},
+		{name: "appended to configured script", script: model.Script{Source: "config", Command: "go build ./..."}, args: []string{"-v"}, want: "go build ./... '-v'"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, scriptWithArgs(tt.script, tt.args))
+		})
+	}
+}
+
+func TestRunScriptInWindow(t *testing.T) {
+	conn := connector.NewMockConnector(t)
+	conn.EXPECT().ConnectWindow(model.WindowConnectOpts{
+		Name:    "dev",
+		New:     true,
+		Session: "proj",
+		Path:    "/proj",
+		Command: holdOutput("pnpm run 'dev'", false),
+	}).Return("proj:2", nil)
+
+	err := runScript(&Deps{Connector: conn}, model.SeshSession{Name: "proj", Path: "/proj"}, model.Script{Name: "dev"}, "pnpm run 'dev'", model.PickerWindow, false)
+
+	require.NoError(t, err)
+}
+
+type fakeSplitter struct {
+	mux.Mux
+	opts model.MuxPaneOpts
+}
+
+func (f *fakeSplitter) SplitPane(opts model.MuxPaneOpts) (string, error) {
+	f.opts = opts
+	return "%2", nil
+}
+
+func TestRunScriptInSplit(t *testing.T) {
+	splitter := &fakeSplitter{}
+
+	err := runScript(&Deps{Mux: splitter}, model.SeshSession{Name: "proj", Path: "/proj"}, model.Script{Name: "test"}, "just 'test'", model.PickerSplit, true)
+
+	require.NoError(t, err)
+	assert.Equal(t, model.MuxPaneOpts{TargetWindow: "proj", StartDir: "/proj", Command: holdOutput("just 'test'", true)}, splitter.opts)
+}
+
+func TestRunScriptSplitFallsBackToWindow(t *testing.T) {
+	conn := connector.NewMockConnector(t)
+	conn.EXPECT().ConnectWindow(model.WindowConnectOpts{
+		Name:    "test",
+		New:     true,
+		Session: "proj",
+		Path:    "/proj",
+		Command: holdOutput("just 'test'", false),
+	}).Return("proj:2", nil)
+
+	err := runScript(&Deps{Mux: struct{ mux.Mux }{}, Connector: conn}, model.SeshSession{Name: "proj", Path: "/proj"}, model.Script{Name: "test"}, "just 'test'", model.PickerSplit, false)
+
+	require.NoError(t, err)
+}
+
+func TestRunScriptInPlace(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().ShellRun("/proj", "just 'test'").Return(nil)
+
+	err := runScript(&Deps{BaseDeps: BaseDeps{Shell: sh}}, model.SeshSession{Path: "/proj"}, model.Script{Name: "test"}, "just 'test'", "", true)
+
+	require.NoError(t, err)
+}
+
+func TestHoldOutput(t *testing.T) {
+	tests := []struct {
+		command string
+		keep    bool
+		held    bool
+	}{
+		{command: "echo hi", keep: false, held: false},
+		{command: "echo hi", keep: true, held: true},
+		{command: "echo hi; false", keep: false, held: true},
+	}
+	for _, tt := range tests {
+		t.Run(fmt.Sprintf("%s keep=%t", tt.command, tt.keep), func(t *testing.T) {
+			t.Setenv("SHELL", "")
+			out, _ := exec.Command("sh", "-c", holdOutput(tt.command, tt.keep)).Output()
+			assert.Contains(t, string(out), "hi")
+			assert.Equal(t, tt.held, strings.Contains(string(out), "press enter to close"))
+		})
+	}
+}

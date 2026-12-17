@@ -270,9 +270,40 @@ func TestTmuxWindowNames(t *testing.T) {
 		format := "#{?#{pane_title},#{pane_title},#{window_name}}"
 		mockTmux.EXPECT().ListAllWindowNames(format).Return(map[string][]string{"sesh": {"editor"}}, nil)
 		l := &RealLister{
-			config: model.Config{TUI: model.TUIConfig{WindowNameFormat: format}},
+			config: model.Config{Picker: model.PickerConfig{WindowNameFormat: format}},
 			mux:    mockTmux,
 		}
 		assert.Equal(t, map[string][]string{"sesh": {"editor"}}, muxWindowNames(l))
 	})
+}
+
+func TestGetAttachedMuxSessionPrefersCurrentSession(t *testing.T) {
+	mockTmux := new(tmux.MockTmux)
+	mockTmux.On("ListSessions").Return([]*model.MuxSession{
+		{Name: "viewed-elsewhere", Path: "/a", Attached: 1},
+		{Name: "mine", Path: "/b", Attached: 1},
+	}, nil)
+	mockTmux.On("IsAttached").Return(true)
+	mockTmux.On("GetCurrentSession").Return("mine\n", nil)
+	l := NewLister(model.Config{}, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), nil, SourceSet{}, nil, nil, nil)
+
+	session, ok := l.GetAttachedMuxSession()
+
+	assert.True(t, ok)
+	assert.Equal(t, "mine", session.Name)
+}
+
+func TestGetAttachedMuxSessionOutsideMuxUsesFirstAttached(t *testing.T) {
+	mockTmux := new(tmux.MockTmux)
+	mockTmux.On("ListSessions").Return([]*model.MuxSession{
+		{Name: "detached", Path: "/a"},
+		{Name: "attached", Path: "/b", Attached: 1},
+	}, nil)
+	mockTmux.On("IsAttached").Return(false)
+	l := NewLister(model.Config{}, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), nil, SourceSet{}, nil, nil, nil)
+
+	session, ok := l.GetAttachedMuxSession()
+
+	assert.True(t, ok)
+	assert.Equal(t, "attached", session.Name)
 }

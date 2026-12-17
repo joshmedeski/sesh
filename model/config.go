@@ -8,7 +8,7 @@ import (
 )
 
 // DefaultAliasAutoConnectDelay is the grace period used when
-// [tui] alias_auto_connect_delay is not set.
+// [picker] alias_auto_connect_delay is not set.
 const DefaultAliasAutoConnectDelay = "150ms"
 
 // DefaultNumberJumpDelay is the grace period used when [url]
@@ -16,38 +16,38 @@ const DefaultAliasAutoConnectDelay = "150ms"
 const DefaultNumberJumpDelay = "150ms"
 
 // DefaultAliasFilterPrefix is the sigil that enters alias-filter mode when
-// [tui] alias_filter_prefix is not set.
+// [picker] alias_filter_prefix is not set.
 const DefaultAliasFilterPrefix = "/"
 
-// DefaultPointer marks the highlighted row in the picker when [tui] pointer is
+// DefaultPointer marks the highlighted row in the picker when [picker] pointer is
 // not set.
 const DefaultPointer = "> "
 
 // DefaultWindowNameFormat is the tmux format used for window names when
-// [tui] window_name_format is not set.
+// [picker] window_name_format is not set.
 const DefaultWindowNameFormat = "#{window_name}"
 
 const (
 	// DefaultPreviewWidth is the share of the terminal, in percent, guaranteed
-	// to the picker's preview pane when [tui] preview_width is not set.
+	// to the picker's preview pane when [picker] preview_width is not set.
 	DefaultPreviewWidth = 60
 	// MinPreviewWidth and MaxPreviewWidth bound preview_width. A pane narrower
 	// or wider than these leaves too little room for the other half.
 	MinPreviewWidth = 10
 	MaxPreviewWidth = 90
 	// DefaultPreviewMinWidth is the narrowest terminal, in columns, that still
-	// gets a preview pane when [tui] preview_min_width is not set.
+	// gets a preview pane when [picker] preview_min_width is not set.
 	DefaultPreviewMinWidth = 100
 )
 
-// The dividers [tui] preview_border accepts between the picker's session list
+// The dividers [picker] preview_border accepts between the picker's session list
 // and its preview pane. PreviewBorderNone draws no divider at all.
 const (
 	PreviewBorderNone   = "none"
 	PreviewBorderLine   = "line"
 	PreviewBorderThick  = "thick"
 	PreviewBorderDouble = "double"
-	// DefaultPreviewBorder is the divider used when [tui] preview_border is
+	// DefaultPreviewBorder is the divider used when [picker] preview_border is
 	// not set.
 	DefaultPreviewBorder = PreviewBorderLine
 )
@@ -100,7 +100,8 @@ type (
 		Browser                 BrowserConfig         `toml:"browser"`
 		URL                     URLConfig             `toml:"url"`
 		Frecency                FrecencyConfig        `toml:"frecency"`
-		TUI                     TUIConfig             `toml:"tui"`
+		Picker                  PickerConfig          `toml:"picker"`
+		LegacyTUI               PickerConfig          `toml:"tui"`
 		Icons                   map[string]SourceIcon `toml:"icons"`
 		SourceConfigs           []SourceConfig        `toml:"source"`
 		DefaultSources          []string              `toml:"default_sources"`
@@ -209,7 +210,8 @@ type (
 		// any string — a nerd font glyph or an emoji. `sesh list --icons` keeps
 		// the source glyph, since its consumers trim a known-width one; `sesh
 		// list --json` reports this as Icon instead.
-		Icon string `toml:"icon"`
+		Icon    string            `toml:"icon"`
+		Scripts map[string]string `toml:"scripts"`
 		DefaultSessionConfig
 	}
 
@@ -233,8 +235,7 @@ type (
 		Zoom           bool   `toml:"zoom"`
 	}
 
-	TUIConfig struct {
-		// TODO: keybindings and more
+	PickerConfig struct {
 		ShowIcons   bool `toml:"show_icons"`
 		ShowWindows bool `toml:"show_windows"`
 		// WindowNameFormat is the tmux format rendered for each window when
@@ -275,8 +276,9 @@ type (
 		// else is visible once a merged group interleaves the sources. Opt-in:
 		// with a flat sort_order every source is its own group, and a rule
 		// between each of them is more lines than most lists want.
-		GroupSeparator     bool `toml:"group_separator"`
-		ShowWorktreeTitles bool `toml:"show_worktree_titles"`
+		GroupSeparator     bool                `toml:"group_separator"`
+		ShowWorktreeTitles bool                `toml:"show_worktree_titles"`
+		Keys               map[string][]string `toml:"keys"`
 	}
 
 	WildcardConfig struct {
