@@ -8,7 +8,9 @@ import (
 	stdos "os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -466,10 +468,48 @@ func (r *Rex) CapturePane(targetSession string) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			return screenLines(out, s.Rows, 0), nil
+			return expandCursorForward(screenLines(out, s.Rows, 0)), nil
 		}
 	}
-	return r.run("--autostart=false", "capture", "-s", name, "--format", "vt", "--trim")
+	out, err := r.run("--autostart=false", "capture", "-s", name, "--format", "vt", "--trim")
+	return expandCursorForward(out), err
+}
+
+var csiSGROrCUF = regexp.MustCompile(`\x1b\[([0-9;:]*)([mC])`)
+
+func expandCursorForward(out string) string {
+	var b strings.Builder
+	sgr := ""
+	last := 0
+	for _, m := range csiSGROrCUF.FindAllStringSubmatchIndex(out, -1) {
+		b.WriteString(out[last:m[0]])
+		last = m[1]
+		seq, params := out[m[0]:m[1]], out[m[2]:m[3]]
+		if out[m[4]] == 'm' {
+			b.WriteString(seq)
+			first, rest, _ := strings.Cut(params, ";")
+			switch {
+			case first != "" && first != "0":
+				sgr += seq
+			case rest != "":
+				sgr = seq
+			default:
+				sgr = ""
+			}
+			continue
+		}
+		n, err := strconv.Atoi(params)
+		if err != nil || n < 1 {
+			n = 1
+		}
+		if sgr == "" {
+			b.WriteString(strings.Repeat(" ", n))
+			continue
+		}
+		b.WriteString("\x1b[0m" + strings.Repeat(" ", n) + sgr)
+	}
+	b.WriteString(out[last:])
+	return b.String()
 }
 
 func screenLines(out string, rows, history int) string {

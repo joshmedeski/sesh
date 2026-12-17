@@ -136,6 +136,19 @@ func TestCapturePaneKeepsOnlyTheScreen(t *testing.T) {
 	assert.Equal(t, "prompt\r\n\r", out)
 }
 
+func TestCapturePaneExpandsCursorForwardIntoUnstyledSpaces(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").
+		Return(`{"sessions":[{"id":"session:c","label":"current","block_id":"block:base","rows":2}]}`, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--format", "vt").
+		Return("\x1b[48;5;0m\u2588\x1b[3C\x1b[0m\x1b[1mClaude\x1b[1CCode\x1b[C!\x1b[0m\r\nplain\x1b[2Cgap", nil)
+
+	out, err := New(oswrap.NewMockOs(t), sh, false).CapturePane("current:")
+
+	require.NoError(t, err)
+	assert.Equal(t, "\x1b[48;5;0m\u2588\x1b[0m   \x1b[48;5;0m\x1b[0m\x1b[1mClaude\x1b[0m \x1b[1mCode\x1b[0m \x1b[1m!\x1b[0m\r\nplain  gap", out)
+}
+
 func TestCaptureCurrentPaneKeepsScreenPlusHistory(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "whoami", "--json").Return(`{"session_id":"session:c"}`, nil)
