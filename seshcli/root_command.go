@@ -15,7 +15,7 @@ func NewRootCommand(version string) *cobra.Command {
 		Use:              "sesh",
 		Version:          version,
 		Short:            "Smart session manager for the terminal",
-		Long:             "Sesh is a smart terminal session manager that helps you create and manage tmux sessions quickly and easily using zoxide.",
+		Long:             "Sesh is a smart terminal session manager that helps you create and manage tmux sessions quickly and easily, ranking directories by frecency.",
 		TraverseChildren: true,
 	}
 
@@ -32,6 +32,7 @@ func NewRootCommand(version string) *cobra.Command {
 
 	rootCmd.AddCommand(
 		NewCacheCommand(base),
+		NewFrecencyCommand(base),
 		NewListCommand(base),
 		NewLastCommand(base),
 		NewConnectCommand(base),
@@ -46,6 +47,7 @@ func NewRootCommand(version string) *cobra.Command {
 		NewWorktreeCommand(base),
 		NewURLCommand(base),
 		NewScriptsCommand(base),
+		NewRexCommand(),
 	)
 
 	return rootCmd
