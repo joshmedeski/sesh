@@ -1066,7 +1066,7 @@ func (m *Model) filterSessions(pattern string) []filteredItem {
 		pattern = normalizeSeparators(pattern)
 	}
 
-	matches := rankMatches(fuzzy.FindFromNoSort(pattern, m.allItems))
+	matches := rankMatches(pattern, fuzzy.FindFromNoSort(pattern, m.allItems))
 	filtered := make([]filteredItem, len(matches))
 	for i, match := range matches {
 		item := m.allItems[match.Index]
@@ -1115,21 +1115,53 @@ const maxUnmatchedCharPenalty = 5
 // session-list order. The sort is stable, so equally scored matches keep that
 // order — which is the order the picker shows with an empty query, tmux
 // sessions first.
-func rankMatches(matches fuzzy.Matches) fuzzy.Matches {
+func rankMatches(pattern string, matches fuzzy.Matches) fuzzy.Matches {
 	ranked := make([]struct {
 		match fuzzy.Match
+		run   bool
 		score int
 	}, len(matches))
 	for i, match := range matches {
 		penalty := len(match.MatchedIndexes) - len(match.Str)
 		ranked[i].match = match
 		ranked[i].score = match.Score - penalty + max(penalty, -maxUnmatchedCharPenalty)
+		if start, ok := wordRun(match.Str, pattern); ok {
+			ranked[i].run = true
+			ranked[i].match.MatchedIndexes = runIndexes(match.Str, start, len(pattern))
+		}
 	}
-	sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].score > ranked[j].score })
+	sort.SliceStable(ranked, func(i, j int) bool {
+		if ranked[i].run != ranked[j].run {
+			return ranked[i].run
+		}
+		return ranked[i].score > ranked[j].score
+	})
 	for i, r := range ranked {
 		matches[i] = r.match
 	}
 	return matches
+}
+
+const wordSeparators = "/-_ .\\"
+
+func wordRun(s, pattern string) (int, bool) {
+	for i := range s {
+		if i > 0 && strings.IndexByte(wordSeparators, s[i-1]) < 0 {
+			continue
+		}
+		if i+len(pattern) <= len(s) && strings.EqualFold(s[i:i+len(pattern)], pattern) {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+func runIndexes(s string, start, length int) []int {
+	indexes := make([]int, 0, length)
+	for i := range s[start : start+length] {
+		indexes = append(indexes, start+i)
+	}
+	return indexes
 }
 
 func (m *Model) cursorUp(n int) {

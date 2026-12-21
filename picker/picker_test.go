@@ -658,6 +658,39 @@ func TestApplyFilter_ExactNameStillBeatsALongerPrefixMatch(t *testing.T) {
 		"capping the penalty should not let a long name overtake an exact match")
 }
 
+func TestApplyFilter_WordRunBeatsScatteredMatchesInParentDirs(t *testing.T) {
+	sessions := model.SeshSessions{
+		OrderedIndex: []string{"s1", "s2", "s3", "s4"},
+		Directory: model.SeshSessionMap{
+			"s1": {Name: "~/developer/acme/monorepo/notes", Src: "zoxide"},
+			"s2": {Name: "~/.notes", Src: "zoxide"},
+			"s3": {Name: "~/developer/acme/monorepo/api-tests", Src: "zoxide"},
+			"s4": {Name: "~/developer/acme/monorepo/site-templates", Src: "zoxide"},
+		},
+	}
+	for _, separatorAware := range []bool{false, true} {
+		t.Run(fmt.Sprintf("separatorAware=%v", separatorAware), func(t *testing.T) {
+			m := New(testFetchFunc(sessions), testOptionsWith(func(o *Options) { o.SeparatorAware = separatorAware }))
+			result, _ := m.Update(sessionsLoadedMsg{sessions: sessions})
+			m = result.(Model)
+			m.filterInput.SetValue("notes")
+			m.applyFilter()
+
+			names := make([]string, 0, len(m.filtered))
+			for _, f := range m.filtered {
+				names = append(names, f.item.name)
+			}
+			assert.Equal(t, []string{
+				"~/.notes",
+				"~/developer/acme/monorepo/notes",
+				"~/developer/acme/monorepo/api-tests",
+				"~/developer/acme/monorepo/site-templates",
+			}, names)
+			assert.Equal(t, []int{26, 27, 28, 29, 30}, m.filtered[1].matchedIndexes)
+		})
+	}
+}
+
 // sessionsWithWindows returns sessions carrying window names for display.
 func sessionsWithWindows() model.SeshSessions {
 	dir := model.SeshSessionMap{
