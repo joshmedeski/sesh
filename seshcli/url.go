@@ -22,18 +22,22 @@ var fetchMarkdown = links.Markdown
 
 func NewURLCommand(base *BaseDeps) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "url",
+		Use:   "url [url...]",
 		Short: "Pick URLs from the current pane and open them in the browser",
 		Long: `List every link in the current pane in a picker and open the chosen ones.
 
 Enter opens the highlighted URL; tab marks several to open at once. A bare #1234
 links to an issue in the [[worktree]] repo holding the session or pane, or else the GitHub
-origin of the pane's directory. --history includes that many lines of scrollback.`,
-		Args: cobra.NoArgs,
+origin of the pane's directory. --history includes that many lines of scrollback.
+
+Given URLs as arguments, it opens them without reading the pane or showing the picker.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			deps, err := buildDeps(cmd, base)
 			if err != nil {
 				return err
+			}
+			if len(args) > 0 {
+				return openURLs(deps, args)
 			}
 
 			history := deps.Config.URL.History
@@ -90,7 +94,11 @@ func pickURLs(deps *Deps, urls []string, showPreview bool) error {
 	if err != nil {
 		return err
 	}
-	for _, url := range chosen {
+	return openURLs(deps, chosen)
+}
+
+func openURLs(deps *Deps, urls []string) error {
+	for _, url := range urls {
 		if err := deps.Browser.Open(url); err != nil {
 			return err
 		}
