@@ -986,6 +986,7 @@ set-hook -g session-created 'run-shell -b "sesh rename --enrich"'
 和 PR（标题、状态和正文），其他页面则以 markdown 形式显示。
 sesh 会自行提取页面的主要内容；设置 `preview_command` 或安装
 [defuddle](https://github.com/kepano/defuddle) 即可改用它们。
+`sesh url <url>...` 会直接打开给定的 URL，不读取窗格，也不显示选择器。
 
 除了 `http(s)`、`ftp` 和 `file` URL，它还能识别裸 `www.` 域名、IP 地址、`git@` 远程地址、
 带引号的 `"org/repo"` 字符串、JS/TS `import` 包名，以及 `#1234`——它会链接到
@@ -1138,7 +1139,7 @@ all_hosts = true
 
 ##### Rex 插件
 
-sesh 自带一个 Rex 插件，提供在弹窗中打开 `sesh picker`、用 `sesh last` 跳回上一个会话等 action，并保持缓存最新。用以下命令安装：
+sesh 自带一个 Rex 插件，它的选择器在终端弹窗中打开 sesh TUI，也可以实验性地改为在 Rex 自带的命令面板中打开。它还能用 `sesh last` 跳回上一个会话等，并保持缓存最新。用以下命令安装：
 
 ```sh
 sesh rex install
@@ -1165,14 +1166,21 @@ require("sesh").setup({
 
 | Action | `keys` 名称 | 作用 |
 | --- | --- | --- |
-| `sesh_picker` | `picker` | 在弹窗中打开 `sesh picker`。 |
-| `sesh_worktree_picker` | `worktree_picker` | 为当前窗格所在的仓库打开 `sesh worktree picker`。 |
-| `sesh_url` | `url` | 为当前窗格打开 `sesh url`。窗格中没有链接时显示提示。 |
+| `sesh_picker` | `picker` | 从 `sesh list` 中选择会话并连接。在 `"ui"` 模式下，输入列表中没有的路径时，会相对当前窗格连接到该路径。 |
+| `sesh_worktree_picker` | `worktree_picker` | 从当前窗格所在仓库的 worktree 中选择一个，并运行 `sesh worktree connect`。 |
+| `sesh_url` | `url` | 选择当前窗格中的一个链接并打开。窗格中没有链接时显示提示。 |
 | `sesh_last` | `last` | 运行 `sesh last`。 |
 | `sesh_root` | `root` | 连接到当前窗格 git 根目录对应的会话。 |
-| `sesh_scripts` | `scripts` | 为当前会话打开 `sesh scripts picker`，并分割当前窗格。会话中没有脚本时显示提示。 |
+| `sesh_scripts` | `scripts` | 从当前会话的脚本中选择一个，并用 `sesh scripts run` 运行。会话中没有脚本时显示提示。 |
 
 插件只绑定 `keys` 中列出的快捷键，你可以修改或删除其中任意一个。`cmd+k` 会替换 Rex 自带的 Change Session。这些 action 名称是稳定的，因此也可以在 `init.lua` 的任意位置用 `rex.bind` 绑定它们，或用 `rex do sesh_picker` 运行。
+
+`sesh_picker` 接受可选的 `source` 参数，会传给 `sesh list --source`，因此可以让某个快捷键只显示一个来源：
+
+```lua
+rex.bind("cmd+e", "sesh_picker", { source = "running" })
+rex.bind("cmd+shift+r", "sesh_picker", { source = "zoxide" })
+```
 
 `keys.scripts_run` 把快捷键直接绑定到项目脚本，在当前会话中运行 `sesh scripts run`，不经过选择器。值可以是脚本名，也可以是脚本名加参数的列表。每一项对应一个 `sesh_scripts_run_<name>_<flags>` action，例如 `sesh_scripts_run_build_split`：
 
@@ -1190,20 +1198,30 @@ require("sesh").setup({
 
 未传 `--split`、`--window` 或 `--keep` 时，脚本在哪里运行、运行后是否保持打开，由 `sesh.toml` 中的 [`[scripts]`](#运行项目脚本) 决定。
 
-其他选项及其默认值：
+每个选择器有两种模式。`"terminal"` 是默认值，在由 `bounds` 定位的弹窗中打开 sesh TUI（`sesh picker`、`sesh worktree picker`、`sesh url`、`sesh scripts picker`），带有预览和 TUI 的快捷键。`"ui"` 是实验性的，使用 Rex 的命令面板。顶层的 `mode` 设置所有选择器，选择器自己的 `mode` 会覆盖它：
 
 ```lua
 require("sesh").setup({
-  picker = { bounds = { 0.05, 0.05, 0.9, 0.9 }, args = { "--hide-attached", "--hide-duplicates", "--preview" } },
-  worktree_picker = { bounds = { 0, 0, 1, 1 }, args = {} },
-  url = { bounds = { 0.25, 0.1, 0.5, 0.8 }, args = {} },
-  scripts = { bounds = { 0.2, 0.3, 0.6, 0.4 }, args = {} },
-  cache = true,
+  mode = "ui",
+  worktree_picker = { mode = "terminal" },
+  scripts = { mode = "terminal", bounds = { 0.2, 0.3, 0.6, 0.4 }, args = { "--window" } },
 })
 ```
 
-- `bounds` 以窗口比例 `{ x, y, 宽, 高 }` 指定弹窗位置。`args` 为命令添加参数，并替换上面列出的默认参数。`url.args` 也会用于事先运行的 `sesh url --list` 检查，因此 `{ "--history", "2000" }` 会让两者都搜索回滚记录。
-- `cache` 会保持一个 `rex do` 脚本在后台运行，在会话被创建、关闭、重命名或切换时调用 `sesh cache refresh`（参见[缓存多路复用器会话](#缓存多路复用器会话)）。设为 `false` 可跳过。
+`"ui"` 模式缺少 TUI 的部分功能。命令面板的宽度是固定的且无法调整，因此较长的行（例如 worktree 标题）会被截断，`bounds` 也不起作用。输入别名不会像 [`alias_auto_connect`](#会话别名) 那样自动连接。没有预览，也没有 TUI 的快捷键。使用其他模式名会在加载配置时报错。
+
+`args` 为每种模式运行的命令添加参数，并替换该模式的默认参数：
+
+| 选择器 | `"ui"` 运行 | `"terminal"` 运行 | `bounds` 默认值 |
+| --- | --- | --- | --- |
+| `picker` | `sesh list --json`（默认 `--hide-attached --hide-duplicates`） | `sesh picker`（默认 `--hide-attached --hide-duplicates --preview`） | `{ 0.05, 0.05, 0.9, 0.9 }` |
+| `worktree_picker` | `sesh worktree list --json` | `sesh worktree picker` | `{ 0, 0, 1, 1 }` |
+| `url` | `sesh url --list` | `sesh url` 及事先运行的 `--list` 检查 | `{ 0.25, 0.1, 0.5, 0.8 }` |
+| `scripts` | `sesh scripts run` | `sesh scripts picker` | `{ 0.2, 0.3, 0.6, 0.4 }` |
+
+`bounds` 以窗口比例 `{ x, y, 宽, 高 }` 指定弹窗位置。在 `url.args` 中设置 `{ "--history", "2000" }` 会在两种模式下都搜索回滚记录，在 `scripts.args` 中设置 `{ "--window" }` 会在两种模式下都在新窗口中运行脚本。
+
+- `cache` 默认开启，会保持一个 `rex do` 脚本在后台运行，在会话被创建、关闭、重命名或切换时调用 `sesh cache refresh`（参见[缓存多路复用器会话](#缓存多路复用器会话)）。设为 `false` 可跳过。
 - `bin` 是 sesh 的路径。默认情况下，加载器先使用 `$SESH_BIN`，然后依次查找 `/opt/homebrew/bin`、`/usr/local/bin`、`~/go/bin`、`~/.local/bin`、Nix profile 和 mise shims 中的第一个 `sesh`。Rex 运行命令时不会使用你 shell 的 `PATH`。
 
 加载器也位于本仓库的 `rex/lua/sesh/init.lua`，因此可以用 Rex 插件管理器加载它，而不必运行 `sesh rex install`。对于 [Amber](https://github.com/rawnly/amber)，使用 `{ "joshmedeski/sesh", main = "sesh", opts = { ... } }`。仍然需要安装 sesh 二进制文件。

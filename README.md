@@ -993,6 +993,7 @@ list (off by default). It shows GitHub issues and PRs (title,
 state and body) and other pages as markdown. sesh extracts the main content of
 the page itself; set `preview_command` or install
 [defuddle](https://github.com/kepano/defuddle) to use that instead.
+`sesh url <url>...` opens the given URLs straight away, with no pane or picker.
 
 Besides `http(s)`, `ftp` and `file` URLs it picks up bare `www.` domains, IP
 addresses, `git@` remotes, quoted `"org/repo"` strings, JS/TS `import` package
@@ -1149,7 +1150,7 @@ Remote sessions show up as `<session>@<host>` (for example `api@Mini`). They're 
 
 ##### Rex plugin
 
-Sesh ships a Rex plugin with actions that open `sesh picker` in a popup, jump back with `sesh last`, and more, and it keeps the cache fresh. Install it with:
+Sesh ships a Rex plugin whose pickers open the sesh TUI in a terminal popup, or, experimentally, in Rex's own command palette. It also jumps back with `sesh last`, and more, and keeps the cache fresh. Install it with:
 
 ```sh
 sesh rex install
@@ -1176,14 +1177,21 @@ On every config load the loader runs `sesh rex lua`, which prints the plugin bui
 
 | Action | `keys` name | What it does |
 | --- | --- | --- |
-| `sesh_picker` | `picker` | Opens `sesh picker` in a popup. |
-| `sesh_worktree_picker` | `worktree_picker` | Opens `sesh worktree picker` for the focused pane's repository. |
-| `sesh_url` | `url` | Opens `sesh url` for the focused pane. A pane with no links shows a toast instead. |
+| `sesh_picker` | `picker` | Picks a session from `sesh list` and connects to it. In `"ui"` mode, typing a path that isn't listed connects to it, relative to the focused pane. |
+| `sesh_worktree_picker` | `worktree_picker` | Picks a worktree of the focused pane's repository and runs `sesh worktree connect`. |
+| `sesh_url` | `url` | Picks a link in the focused pane and opens it. A pane with no links shows a toast instead. |
 | `sesh_last` | `last` | Runs `sesh last`. |
 | `sesh_root` | `root` | Connects to the session for the focused pane's git root. |
-| `sesh_scripts` | `scripts` | Opens `sesh scripts picker` for the current session, splitting the focused pane. A session with no scripts shows a toast instead. |
+| `sesh_scripts` | `scripts` | Picks one of the current session's scripts and runs it with `sesh scripts run`. A session with no scripts shows a toast instead. |
 
 The plugin binds only the keys listed in `keys`, so change or delete any of them. `cmd+k` replaces Rex's own Change Session. The action names are stable, so you can also bind them anywhere in `init.lua` with `rex.bind` or run them with `rex do sesh_picker`.
+
+`sesh_picker` takes an optional `source`, passed to `sesh list --source`, so a key can open the picker on one source:
+
+```lua
+rex.bind("cmd+e", "sesh_picker", { source = "running" })
+rex.bind("cmd+shift+r", "sesh_picker", { source = "zoxide" })
+```
 
 `keys.scripts_run` binds a key straight to a project script, running `sesh scripts run` in the current session with no picker. Give it the script name, or a list of the name and flags. Each entry gets a `sesh_scripts_run_<name>_<flags>` action, such as `sesh_scripts_run_build_split`:
 
@@ -1201,20 +1209,30 @@ require("sesh").setup({
 
 Without `--split`, `--window` or `--keep`, where the script runs and whether it stays open comes from [`[scripts]`](#run-project-scripts) in `sesh.toml`.
 
-The other options, with their defaults:
+Each picker opens in one of two modes. `"terminal"`, the default, opens the sesh TUI (`sesh picker`, `sesh worktree picker`, `sesh url`, `sesh scripts picker`) in a popup placed by `bounds`, with previews and the TUI's keys. `"ui"` is experimental and uses Rex's command palette. The top-level `mode` sets every picker, and a picker's own `mode` overrides it:
 
 ```lua
 require("sesh").setup({
-  picker = { bounds = { 0.05, 0.05, 0.9, 0.9 }, args = { "--hide-attached", "--hide-duplicates", "--preview" } },
-  worktree_picker = { bounds = { 0, 0, 1, 1 }, args = {} },
-  url = { bounds = { 0.25, 0.1, 0.5, 0.8 }, args = {} },
-  scripts = { bounds = { 0.2, 0.3, 0.6, 0.4 }, args = {} },
-  cache = true,
+  mode = "ui",
+  worktree_picker = { mode = "terminal" },
+  scripts = { mode = "terminal", bounds = { 0.2, 0.3, 0.6, 0.4 }, args = { "--window" } },
 })
 ```
 
-- `bounds` places the popup as `{ x, y, width, height }` fractions of the window. `args` adds flags to the command and replaces the defaults shown above. `url.args` also applies to the `sesh url --list` check that runs first, so `{ "--history", "2000" }` searches scrollback in both.
-- `cache` keeps a `rex do` script running that calls `sesh cache refresh` whenever a session is created, closed, renamed or switched to (see [Caching multiplexer sessions](#caching-multiplexer-sessions)). Set it to `false` to skip it.
+`"ui"` mode lacks some of the TUI's features. The palette has a fixed width you can't change, so long rows such as worktree titles get cut off and `bounds` does nothing. Typing an alias doesn't connect on its own the way [`alias_auto_connect`](#session-aliases) does. There are no previews, and none of the TUI's keys. Any other mode name is an error when the config loads.
+
+`args` adds flags to the command each mode runs, and replaces that mode's defaults:
+
+| Picker | `"ui"` runs | `"terminal"` runs | `bounds` default |
+| --- | --- | --- | --- |
+| `picker` | `sesh list --json` (default `--hide-attached --hide-duplicates`) | `sesh picker` (default `--hide-attached --hide-duplicates --preview`) | `{ 0.05, 0.05, 0.9, 0.9 }` |
+| `worktree_picker` | `sesh worktree list --json` | `sesh worktree picker` | `{ 0, 0, 1, 1 }` |
+| `url` | `sesh url --list` | `sesh url`, and its `--list` check | `{ 0.25, 0.1, 0.5, 0.8 }` |
+| `scripts` | `sesh scripts run` | `sesh scripts picker` | `{ 0.2, 0.3, 0.6, 0.4 }` |
+
+`bounds` places the popup as `{ x, y, width, height }` fractions of the window. `{ "--history", "2000" }` in `url.args` searches scrollback in both modes, and `{ "--window" }` in `scripts.args` runs the script in a new window in both.
+
+- `cache`, on by default, keeps a `rex do` script running that calls `sesh cache refresh` whenever a session is created, closed, renamed or switched to (see [Caching multiplexer sessions](#caching-multiplexer-sessions)). Set it to `false` to skip it.
 - `bin` is the path to sesh. By default the loader uses `$SESH_BIN`, then the first `sesh` in `/opt/homebrew/bin`, `/usr/local/bin`, `~/go/bin`, `~/.local/bin`, the Nix profiles, and the mise shims. Rex doesn't run commands with your shell's `PATH`.
 
 The loader also lives at `rex/lua/sesh/init.lua` in this repository, so a Rex plugin manager can load it instead of `sesh rex install`. For [Amber](https://github.com/rawnly/amber), use `{ "joshmedeski/sesh", main = "sesh", opts = { ... } }`. The sesh binary still has to be installed.
