@@ -120,6 +120,11 @@ end
 local restore_label =
 	[[s=$1 w=$2 l=$3; shift 3; trap 'rex window rename -s "$s" "$w" "$l" >/dev/null' EXIT HUP TERM; "$@"]]
 
+local function run_action(argv)
+	local name = table.concat(argv, " "):gsub("[^%w_]+", "_"):gsub("^_", ""):gsub("_$", "")
+	return "sesh_scripts_run_" .. name
+end
+
 local function register(opts)
 	rex.action({
 		name = M.actions.picker,
@@ -252,6 +257,20 @@ function M.setup(user)
 		if key and M.actions[name] then
 			rex.bind(key, M.actions[name])
 		end
+	end
+
+	for key, spec in pairs(opts.keys.scripts_run or {}) do
+		local argv = type(spec) == "table" and spec or { spec }
+		local name = run_action(argv)
+		rex.action({
+			name = name,
+			title = "Sesh Run " .. table.concat(argv, " "),
+			category = "Sessions",
+			run = function(ctx)
+				run(ctx, append({ "scripts", "run" }, argv))
+			end,
+		})
+		rex.bind(key, name)
 	end
 
 	if opts.cache then

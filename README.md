@@ -1185,6 +1185,22 @@ On every config load the loader runs `sesh rex lua`, which prints the plugin bui
 
 The plugin binds only the keys listed in `keys`, so change or delete any of them. `cmd+k` replaces Rex's own Change Session. The action names are stable, so you can also bind them anywhere in `init.lua` with `rex.bind` or run them with `rex do sesh_picker`.
 
+`keys.scripts_run` binds a key straight to a project script, running `sesh scripts run` in the current session with no picker. Give it the script name, or a list of the name and flags. Each entry gets a `sesh_scripts_run_<name>_<flags>` action, such as `sesh_scripts_run_build_split`:
+
+```lua
+require("sesh").setup({
+  keys = {
+    scripts_run = {
+      ["cmd+b"] = "build",
+      ["cmd+shift+b"] = { "build", "--split" },
+      ["cmd+d"] = { "dev", "--window", "--keep" },
+    },
+  },
+})
+```
+
+Without `--split`, `--window` or `--keep`, where the script runs and whether it stays open comes from [`[scripts]`](#run-project-scripts) in `sesh.toml`.
+
 The other options, with their defaults:
 
 ```lua
