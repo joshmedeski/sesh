@@ -111,6 +111,43 @@ func TestListScripts(t *testing.T) {
 		assert.Equal(t, []model.Script{{Name: "hud", Source: "config", Command: "hud"}}, got)
 	})
 
+	t.Run("a worktree block's scripts reach its checkout and worktrees, under session scripts", func(t *testing.T) {
+		repo := t.TempDir()
+		config := model.Config{
+			WorktreeConfigs: []model.WorktreeConfig{
+				{Path: "~/other", Scripts: map[string]string{"build": "nope"}},
+				{Path: "~/repo", WorktreeDir: "w", Scripts: map[string]string{"hud": "hud", "dev": "air"}},
+			},
+			SessionConfigs: []model.SessionConfig{{Name: "repo", Scripts: map[string]string{"hud": "hud --page repo"}}},
+		}
+		tests := []struct {
+			name    string
+			session model.SeshSession
+			want    []model.Script
+		}{
+			{"worktree", model.SeshSession{Name: "12", Path: filepath.Join(repo, "w", "12")}, []model.Script{
+				{Name: "dev", Source: "config", Command: "air"},
+				{Name: "hud", Source: "config", Command: "hud"},
+			}},
+			{"checkout, overridden by its session", model.SeshSession{Name: "repo", Path: repo}, []model.Script{
+				{Name: "dev", Source: "config", Command: "air"},
+				{Name: "hud", Source: "config", Command: "hud --page repo"},
+			}},
+			{"elsewhere", model.SeshSession{Name: "x", Path: filepath.Dir(repo)}, nil},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				h := home.NewMockHome(t)
+				h.EXPECT().ExpandPath("~/other").Return(filepath.Join(filepath.Dir(repo), "elsewhere-other"), nil)
+				h.EXPECT().ExpandPath("~/repo").Return(repo, nil)
+
+				got := listScripts(config, oswrap.NewOs(), h, shell.NewMockShell(t), tt.session)
+
+				assert.Equal(t, tt.want, got)
+			})
+		}
+	})
+
 	t.Run("a name match wins over a path match", func(t *testing.T) {
 		dir := t.TempDir()
 		config := model.Config{SessionConfigs: []model.SessionConfig{

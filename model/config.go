@@ -310,17 +310,18 @@ type (
 	// `sesh worktree connect <number>` knows where to add worktrees, how to
 	// name their branches, and what to run on connect.
 	WorktreeConfig struct {
-		Repo           string `toml:"repo"`            // GitHub "org/repo", GitLab "group/project", etc.
-		Forge          Forge  `toml:"forge"`           // git forge type ("github" | "gitlab"; default "github")
-		Host           string `toml:"host"`            // custom hosting domain, e.g. "gitlab.example.com"
-		Path           string `toml:"path"`            // local repo root (supports ~)
-		WorktreeDir    string `toml:"worktree_dir"`    // default ".wk"; relative to Path or absolute
-		BranchTemplate string `toml:"branch_template"` // default "{number}"
-		BaseBranch     string `toml:"base_branch"`     // default "origin/main"
-		Fetch          *bool  `toml:"fetch"`           // default true (nil => true)
-		StartupCommand string `toml:"startup_command"` // runs when connecting to a worktree that already existed
-		CreateCommand  string `toml:"create_command"`  // runs instead, on the connect that creates the worktree
-		Icon           string `toml:"icon"`
+		Repo           string            `toml:"repo"`            // GitHub "org/repo", GitLab "group/project", etc.
+		Forge          Forge             `toml:"forge"`           // git forge type ("github" | "gitlab"; default "github")
+		Host           string            `toml:"host"`            // custom hosting domain, e.g. "gitlab.example.com"
+		Path           string            `toml:"path"`            // local repo root (supports ~)
+		WorktreeDir    string            `toml:"worktree_dir"`    // default ".wk"; relative to Path or absolute
+		BranchTemplate string            `toml:"branch_template"` // default "{number}"
+		BaseBranch     string            `toml:"base_branch"`     // default "origin/main"
+		Fetch          *bool             `toml:"fetch"`           // default true (nil => true)
+		StartupCommand string            `toml:"startup_command"` // runs when connecting to a worktree that already existed
+		CreateCommand  string            `toml:"create_command"`  // runs instead, on the connect that creates the worktree
+		Icon           string            `toml:"icon"`
+		Scripts        map[string]string `toml:"scripts"`
 	}
 
 	URLConfig struct {

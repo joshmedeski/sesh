@@ -208,6 +208,23 @@ func sessionScripts(cmd *cobra.Command, base *BaseDeps) (*Deps, model.SeshSessio
 }
 
 func configuredScripts(config model.Config, h home.Home, session model.SeshSession) map[string]string {
+	scripts := map[string]string{}
+	for _, wt := range config.WorktreeConfigs {
+		if repoPath, err := h.ExpandPath(wt.Path); err == nil && wt.Path != "" && (within(repoPath, session.Path) || within(wt.Root(repoPath), session.Path)) {
+			maps.Copy(scripts, wt.Scripts)
+			break
+		}
+	}
+	maps.Copy(scripts, sessionConfigScripts(config, h, session))
+	return scripts
+}
+
+func within(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+func sessionConfigScripts(config model.Config, h home.Home, session model.SeshSession) map[string]string {
 	if i := slices.IndexFunc(config.SessionConfigs, func(sc model.SessionConfig) bool { return sc.Name == session.Name }); i >= 0 {
 		return config.SessionConfigs[i].Scripts
 	}

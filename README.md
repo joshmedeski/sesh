@@ -950,12 +950,22 @@ bind -N "last-session (via sesh) " L run-shell "sesh last"
 
 `sesh scripts` finds the project scripts in the current session's directory and runs them there. It looks in these sources, in order:
 
-1. the `scripts` table in `sesh.toml` of the `[[session]]` with the session's name (or, failing that, its directory as `path`)
+1. the `scripts` table in `sesh.toml` of the `[[session]]` with the session's name (or, failing that, its directory as `path`), on top of the `scripts` of a `[[worktree]]` block whose repo or worktree directory holds the session, which a session script with the same name replaces
 2. recipes in a `justfile` (run with `just`, skipping private recipes)
 3. targets in a `Makefile` (run with `make`)
 4. scripts in `package.json`, run with the package manager of the nearest lockfile in this folder or a parent (so a package in a monorepo uses the workspace's): `bun`, `pnpm`, `yarn` or `npm`, and `npm` when there's none
 
 When two sources have a script with the same name, the first source in this order wins, so a script in the session's `scripts` table replaces a detected one.
+
+Scripts on a `[[worktree]]` block follow the repo into every worktree, so they don't have to be repeated per session:
+
+```toml
+[[worktree]]
+repo = "joshmedeski/sesh"
+path = "~/c/sesh"
+worktree_dir = "w"
+scripts = { hud = "hud --no-pages --page sesh && exit" }
+```
 
 ```sh
 sesh scripts list            # script names, one per line

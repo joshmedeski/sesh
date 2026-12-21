@@ -947,12 +947,22 @@ bind -N "last-session (via sesh) " L run-shell "sesh last"
 
 `sesh scripts` 会查找当前会话目录中的项目脚本并在其中运行。它按以下顺序查找：
 
-1. `sesh.toml` 中与会话同名（若没有，则以会话目录为 `path`）的 `[[session]]` 的 `scripts` 表
+1. `sesh.toml` 中与会话同名（若没有，则以会话目录为 `path`）的 `[[session]]` 的 `scripts` 表，叠加在包含该会话的仓库或 worktree 目录所属 `[[worktree]]` 块的 `scripts` 之上，同名时以会话脚本为准
 2. `justfile` 中的 recipe（用 `just` 运行，跳过私有 recipe）
 3. `Makefile` 中的目标（用 `make` 运行）
 4. `package.json` 中的脚本，用当前文件夹或上级文件夹中最近的锁文件对应的包管理器运行（因此 monorepo 中的包会使用工作区的包管理器）：`bun`、`pnpm`、`yarn` 或 `npm`，没有锁文件时使用 `npm`
 
 当多个来源有同名脚本时，按上述顺序排在前面的来源优先，因此会话 `scripts` 表中的脚本会替换检测到的同名脚本。
+
+`[[worktree]]` 块上的脚本会跟随仓库进入每个 worktree，因此无需为每个会话重复配置：
+
+```toml
+[[worktree]]
+repo = "joshmedeski/sesh"
+path = "~/c/sesh"
+worktree_dir = "w"
+scripts = { hud = "hud --no-pages --page sesh && exit" }
+```
 
 ```sh
 sesh scripts list            # 脚本名称，每行一个

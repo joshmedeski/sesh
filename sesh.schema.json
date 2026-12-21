@@ -631,6 +631,11 @@
             "type": "string",
             "description": "Shell command to run instead of startup_command on the connect that creates the worktree"
           },
+          "scripts": {
+            "type": "object",
+            "description": "Scripts for `sesh scripts`, keyed by name, available in the repo checkout and every worktree under it. A [[session]] script with the same name replaces it",
+            "additionalProperties": { "type": "string" }
+          },
           "icon": {
             "type": "string",
             "description": "Icon shown for every session under this repo's worktree root, in the picker and `sesh list --json`/`sesh worktree list --json`. Any string: a nerd font glyph or an emoji."
