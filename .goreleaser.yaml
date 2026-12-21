@@ -52,7 +52,7 @@ nfpms:
     maintainer: Josh Medeski <josh.medeski@gmail.com>
     description: Smart terminal session manager
     license: MIT
-    formats: [rpm, deb]
+    formats: [rpm, deb, apk]
     dependencies:
       - tmux
     rpm:
