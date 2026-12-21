@@ -20,7 +20,6 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 				return err
 			}
 			if deps.CachingLister != nil {
-				defer deps.CachingLister.Wait()
 				if noCache, _ := cmd.Flags().GetBool("no-cache"); noCache {
 					deps.CachingLister.SkipRead()
 				}

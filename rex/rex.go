@@ -45,6 +45,7 @@ type Rex struct {
 	allHosts bool
 	server   string
 	hosts    func() []string
+	ids      map[string]string
 }
 
 var (
@@ -54,10 +55,11 @@ var (
 	_ mux.CurrentSessionGetter = (*Rex)(nil)
 	_ mux.PaneReader           = (*Rex)(nil)
 	_ mux.Splitter             = (*Rex)(nil)
+	_ mux.TargetedLister       = (*Rex)(nil)
 )
 
 func New(os oswrap.Os, shell shell.Shell, allHosts bool) *Rex {
-	r := &Rex{os: os, shell: shell, bin: resolveBin(homeDir(), exec.LookPath), allHosts: allHosts}
+	r := &Rex{os: os, shell: shell, bin: resolveBin(homeDir(), exec.LookPath), allHosts: allHosts, ids: map[string]string{}}
 	r.hosts = sync.OnceValue(r.listHosts)
 	return r
 }
@@ -85,10 +87,18 @@ func resolveBin(home string, lookPath func(string) (string, error)) string {
 func (r *Rex) Name() string { return Name }
 
 func (r *Rex) run(args ...string) (string, error) {
-	if r.server != "" {
-		args = append([]string{"-S", r.server}, args...)
+	return r.shell.CmdCapture(r.bin, r.serverArgs(args)...)
+}
+
+func (r *Rex) runOutsidePane(args ...string) (string, error) {
+	return r.shell.CmdCapture("env", append([]string{"-u", "REX_BLOCK", r.bin}, r.serverArgs(args)...)...)
+}
+
+func (r *Rex) serverArgs(args []string) []string {
+	if r.server == "" {
+		return args
 	}
-	return r.shell.CmdCapture(r.bin, args...)
+	return append([]string{"-S", r.server}, args...)
 }
 
 func (r *Rex) on(server string) *Rex {
@@ -219,7 +229,11 @@ type snapshot struct {
 
 func (r *Rex) snapshot() (snapshot, error) {
 	var snap snapshot
-	out, err := r.run("--autostart=false", "do", "-e", snapshotScript, "--json")
+	args := []string{"--autostart=false", "do", "-e", snapshotScript, "--json"}
+	if r.server != "" {
+		args = append([]string{"--timeout", remoteTimeout.String()}, args...)
+	}
+	out, err := r.runOutsidePane(args...)
 	if err != nil {
 		return snap, err
 	}
@@ -234,6 +248,25 @@ func (r *Rex) ListSessions() ([]*model.MuxSession, error) {
 	if err != nil {
 		return nil, err
 	}
+	return toMuxSessions(snaps), nil
+}
+
+func (r *Rex) ListSessionsFor(target string) ([]*model.MuxSession, error) {
+	scoped, _ := r.at(target)
+	snap, err := scoped.snapshot()
+	if err != nil {
+		return nil, err
+	}
+	for i := range snap.Sessions {
+		snap.Sessions[i].Label = scoped.qualify(snap.Sessions[i].Label)
+		if _, seen := r.ids[snap.Sessions[i].Label]; !seen {
+			r.ids[snap.Sessions[i].Label] = snap.Sessions[i].ID
+		}
+	}
+	return toMuxSessions(snap.Sessions), nil
+}
+
+func toMuxSessions(snaps []snapshotSession) []*model.MuxSession {
 	sessions := make([]*model.MuxSession, 0, len(snaps))
 	for _, s := range snaps {
 		sessions = append(sessions, &model.MuxSession{
@@ -258,10 +291,13 @@ func (r *Rex) ListSessions() ([]*model.MuxSession, error) {
 	if len(sessions) > 0 && sessions[0].LastAttached != nil {
 		sessions[0].Attached = 1
 	}
-	return sessions, nil
+	return sessions
 }
 
 func (r *Rex) sessionID(name string) (string, error) {
+	if id, ok := r.ids[r.qualify(name)]; ok {
+		return id, nil
+	}
 	out, err := r.run("--autostart=false", "session", "ls", "--json", "--short=false")
 	if err != nil {
 		return "", err

@@ -53,7 +53,21 @@ func cloneTime(t *time.Time) *time.Time {
 }
 
 func listMux(l *RealLister) (model.SeshSessions, error) {
-	tmuxSessions, err := l.mux.ListSessions()
+	return muxSessionsToSesh(l, l.mux.ListSessions)
+}
+
+func listMuxFor(l *RealLister, target string) (model.SeshSessions, error) {
+	targeted, ok := l.mux.(mux.TargetedLister)
+	if !ok {
+		return listMux(l)
+	}
+	return muxSessionsToSesh(l, func() ([]*model.MuxSession, error) {
+		return targeted.ListSessionsFor(target)
+	})
+}
+
+func muxSessionsToSesh(l *RealLister, list func() ([]*model.MuxSession, error)) (model.SeshSessions, error) {
+	tmuxSessions, err := list()
 	if err != nil {
 		return model.SeshSessions{}, fmt.Errorf("couldn't list tmux sessions: %q", err)
 	}
@@ -104,7 +118,7 @@ func attachWindowNames(sessions model.SeshSessions, windowNames map[string][]str
 }
 
 func (l *RealLister) FindMuxSession(name string) (model.SeshSession, bool) {
-	sessions, err := listMux(l)
+	sessions, err := listMuxFor(l, name)
 	if err != nil {
 		return model.SeshSession{}, false
 	}
@@ -122,7 +136,7 @@ func (l *RealLister) FindMuxSession(name string) (model.SeshSession, bool) {
 // (e.g. "base — issue title"). A base containing "." also matches a session
 // created before dots were allowed, when "." was converted to "_".
 func (l *RealLister) FindMuxSessionByBase(base string) (model.SeshSession, bool) {
-	sessions, err := listMux(l)
+	sessions, err := listMuxFor(l, base)
 	if err != nil {
 		return model.SeshSession{}, false
 	}

@@ -34,6 +34,7 @@ type CachingLister struct {
 	skipRead   bool
 	cacheMux   bool
 	liveZoxide bool
+	detached   func()
 }
 
 // NewCachingLister creates a CachingLister that decorates inner with file-based caching.
@@ -196,9 +197,26 @@ func (cl *CachingLister) revalidate() {
 	}
 }
 
+// RefreshDetached makes RefreshCache call refresh instead of fetching in a
+// goroutine, so a refresh can outlive the process and never delays its exit.
+func (cl *CachingLister) RefreshDetached(refresh func()) {
+	cl.detached = refresh
+}
+
+// Refresh fetches the cached sources and writes them to the cache before it
+// returns.
+func (cl *CachingLister) Refresh() {
+	cl.revalidate()
+}
+
 // RefreshCache fetches the cached sources and writes them to the cache in the
-// background. It never reads the cache. Call Wait before process exit.
+// background. It never reads the cache. Without RefreshDetached, call Wait
+// before process exit.
 func (cl *CachingLister) RefreshCache() {
+	if cl.detached != nil {
+		cl.detached()
+		return
+	}
 	cl.wg.Add(1)
 	go func() {
 		defer cl.wg.Done()

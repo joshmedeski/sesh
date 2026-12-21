@@ -2,6 +2,8 @@ package seshcli
 
 import (
 	"log/slog"
+	"os"
+	"os/exec"
 
 	"github.com/spf13/cobra"
 )
@@ -38,9 +40,27 @@ Does nothing when the cache is disabled.`,
 				slog.Debug("cache refresh: cache is disabled, nothing to do")
 				return nil
 			}
-			deps.CachingLister.RefreshCache()
-			deps.CachingLister.Wait()
+			deps.CachingLister.Refresh()
 			return nil
 		},
 	}
+}
+
+func spawnCacheRefresh(configPath string) {
+	self, err := os.Executable()
+	if err != nil {
+		slog.Warn("cache: background refresh not started", "error", err)
+		return
+	}
+	args := []string{"cache", "refresh"}
+	if configPath != "" {
+		args = append([]string{"--config", configPath}, args...)
+	}
+	cmd := exec.Command(self, args...)
+	detach(cmd)
+	if err := cmd.Start(); err != nil {
+		slog.Warn("cache: background refresh not started", "error", err)
+		return
+	}
+	_ = cmd.Process.Release()
 }
