@@ -1080,94 +1080,62 @@ all_hosts = true
 远程会话显示为 `<会话>@<主机>`（例如 `api@Mini`）。它们与本地会话一起按 Rex 应用最近一次显示的时间排序，因此 `sesh last` 可以在机器之间跳转。连接时 sesh 会请求 Rex 应用显示该远程会话，所以应用也需要已连接到该主机。2 秒内无法连接的主机不会出现在列表中。
 
 > [!NOTE]
-> 每台远程机器也需要配置好 sesh，否则机器之间的切换会失效。在每台主机上安装 sesh，在其 `sesh.toml` 中设置 `all_hosts = true`，把你的其他机器加入它的 `rex hosts`，并把[选择器弹窗与快捷键](#选择器弹窗与快捷键)中的 Rex action 添加到它的 `init.lua`。否则，当前显示的是该机器上的会话时，选择器和 `sesh last` 都无法使用。
+> 每台远程机器也需要配置好 sesh，否则机器之间的切换会失效。在每台主机上安装 sesh，在其 `sesh.toml` 中设置 `all_hosts = true`，把你的其他机器加入它的 `rex hosts`，并在该主机上运行 `sesh rex install`（参见 [Rex 插件](#rex-插件)）。否则，当前显示的是该机器上的会话时，选择器和 `sesh last` 都无法使用。
 
-##### 选择器弹窗与快捷键
+##### Rex 插件
 
-要在 Rex 弹窗中打开 `sesh picker`（支持别名、预览和图标）和 `sesh url`，并用 `sesh last` 跳回上一个会话，请在 Rex 的 `init.lua`（`~/.config/rex/init.lua`）中添加以下 action，然后运行 `rex config reload`：
+sesh 自带一个 Rex 插件，提供在弹窗中打开 `sesh picker`、用 `sesh last` 跳回上一个会话等 action，并保持缓存最新。用以下命令安装：
 
-```lua
-local home = os.getenv("HOME")
-local sesh = home .. "/go/bin/sesh"
-local rex_dir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
-local path = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir
-
-local function run_sesh(ctx, args)
-  local r = rex.exec({ sesh, unpack(args) }, {
-    env = {
-      HOME = home,
-      PATH = path,
-      REX_BLOCK = ctx.block_id or "rex",
-      SESH_REX_CLIENT = ctx.client_id or "",
-    },
-    timeout = 10,
-  })
-  if r == nil or not r.ok then
-    error(r and r.stderr or ("sesh " .. args[1] .. " failed"), 0)
-  end
-  return r.stdout
-end
-
-local function popup(ctx, args, bounds)
-  local ok, err = rex.session.new_layer({
-    bounds = bounds,
-    focus = true,
-    layout = rex.layout.block({
-      flavor = "com.superlogical.terminal.shell",
-      options = {
-        command = { "/usr/bin/env", "PATH=" .. path, "SESH_REX_CLIENT=" .. (ctx.client_id or ""), sesh, unpack(args) },
-        shell = "none",
-      },
-    }),
-  })
-  if ok == nil then
-    error(err, 0)
-  end
-end
-
-rex.action({
-  name = "sesh_pick",
-  title = "Sesh Picker",
-  category = "Sessions",
-  run = function(ctx)
-    popup(ctx, { "picker" }, { 0.1, 0.1, 0.8, 0.8 })
-  end,
-})
-
-rex.action({
-  name = "sesh_url",
-  title = "Sesh Open URLs",
-  category = "Sessions",
-  run = function(ctx)
-    if run_sesh(ctx, { "url", "--list" }):match("^%s*$") then
-      error("No URLs in this pane", 0)
-    end
-    popup(ctx, { "url" }, { 0.25, 0.1, 0.5, 0.8 })
-  end,
-})
-
-rex.action({
-  name = "sesh_last",
-  title = "Sesh Last Session",
-  category = "Sessions",
-  run = function(ctx)
-    run_sesh(ctx, { "last" })
-  end,
-})
-
-rex.bind("cmd+k", "sesh_pick")
-rex.bind("cmd+l", "sesh_last")
-rex.bind("cmd+o", "sesh_url")
+```sh
+sesh rex install
 ```
 
-- 将 `sesh` 设置为 `which sesh` 输出的路径。Rex 运行 action 时不会使用你 shell 的 `PATH`，因此请使用完整路径。
-- `sesh_pick` 会在占窗口 80% 的图层中打开选择器。选中会话后会切换过去，弹窗随之关闭。可以照常传入参数，例如 `{ "picker", "--icons" }`。
-- `sesh_url` 会在一个较窄的弹窗中列出弹窗后面那个窗格中的链接。它会先运行 `sesh url --list` 检查，因此没有链接的窗格会显示“No URLs in this pane”提示，而不是闪一下空弹窗。在两处 `url` 调用中都加上 `"--history", "2000"` 即可同时搜索回滚历史。
-- `sesh_last` 和链接检查通过 `rex.exec` 运行，其环境变量几乎为空：`PATH` 必须包含 `rex` 可执行文件所在的目录（即 Rex Server 应用中的 `rex_dir`），`REX_BLOCK` 则告诉 sesh 它代表哪个窗格运行。
-- `bounds` 为 `{ x, y, 宽度, 高度 }`，取值是相对窗口的比例。
-- `shell = "none"` 会直接启动 sesh。默认情况下，Rex 会通过你的登录 shell 运行弹窗命令以加载其环境变量；如果 shell 启动较慢（例如 fish），选择器出现前可能会多等半秒甚至更久。不经过 shell 时，弹窗会使用与 `run_sesh` 相同的 `PATH`。
-- `SESH_REX_CLIENT` 告诉 sesh 是哪个 Rex 应用按下了快捷键，因此开启 `all_hosts` 后，即使多个应用显示同一个会话，切换也会发生在该应用中。
-- 切换会话需要开启 **Remote Control（远程控制）**（见上文）。
+它会在 Rex 的 `init.lua` 旁边写入一个小型加载器 `sesh.lua`，并在 `init.lua` 末尾添加以下带有建议快捷键的 `setup` 调用：
+
+```lua
+require("sesh").setup({
+  keys = {
+    picker = "cmd+k",
+    worktree_picker = "cmd+shift+k",
+    url = "cmd+o",
+    last = "cmd+l",
+    root = "cmd+9",
+  },
+})
+```
+
+它会先展示改动并询问确认（`--yes` 跳过询问），会跟随符号链接，并把改动前的 `init.lua` 备份为 `init.lua.bak`。然后运行 `rex config check`，检查失败时恢复原文件，最后运行 `rex config reload`。`init.lua` 的位置依次是 `$REX_CONFIG`、`$XDG_CONFIG_HOME/rex/init.lua`、`~/.config/rex/init.lua`。`sesh rex uninstall` 会删除该 `setup` 调用和加载器。
+
+每次加载配置时，加载器都会运行 `sesh rex lua`，它会输出内置在 sesh 二进制文件中的插件，因此插件始终与已安装的 sesh 版本一致。升级 sesh 后运行 `rex config reload` 即可。再次运行 `sesh rex install` 会更新加载器，但不会改动已有的 `require("sesh")` 调用以及你在其中设置的选项。
+
+| Action | `keys` 名称 | 作用 |
+| --- | --- | --- |
+| `sesh_picker` | `picker` | 在弹窗中打开 `sesh picker`。 |
+| `sesh_worktree_picker` | `worktree_picker` | 为当前窗格所在的仓库打开 `sesh worktree picker`。 |
+| `sesh_url` | `url` | 为当前窗格打开 `sesh url`。窗格中没有链接时显示提示。 |
+| `sesh_last` | `last` | 运行 `sesh last`。 |
+| `sesh_root` | `root` | 连接到当前窗格 git 根目录对应的会话。 |
+
+插件只绑定 `keys` 中列出的快捷键，你可以修改或删除其中任意一个。`cmd+k` 会替换 Rex 自带的 Change Session。这些 action 名称是稳定的，因此也可以在 `init.lua` 的任意位置用 `rex.bind` 绑定它们，或用 `rex do sesh_picker` 运行。
+
+其他选项及其默认值：
+
+```lua
+require("sesh").setup({
+  picker = { bounds = { 0.05, 0.05, 0.9, 0.9 }, args = { "--hide-attached", "--hide-duplicates", "--preview" } },
+  worktree_picker = { bounds = { 0, 0, 1, 1 }, args = {} },
+  url = { bounds = { 0.25, 0.1, 0.5, 0.8 }, args = {} },
+  cache = true,
+})
+```
+
+- `bounds` 以窗口比例 `{ x, y, 宽, 高 }` 指定弹窗位置。`args` 为命令添加参数，并替换上面列出的默认参数。`url.args` 也会用于事先运行的 `sesh url --list` 检查，因此 `{ "--history", "2000" }` 会让两者都搜索回滚记录。
+- `cache` 会保持一个 `rex do` 脚本在后台运行，在会话被创建、关闭、重命名或切换时调用 `sesh cache refresh`（参见[缓存多路复用器会话](#缓存多路复用器会话)）。设为 `false` 可跳过。
+- `bin` 是 sesh 的路径。默认情况下，加载器先使用 `$SESH_BIN`，然后依次查找 `/opt/homebrew/bin`、`/usr/local/bin`、`~/go/bin`、`~/.local/bin`、Nix profile 和 mise shims 中的第一个 `sesh`。Rex 运行命令时不会使用你 shell 的 `PATH`。
+
+加载器也位于本仓库的 `rex/lua/sesh/init.lua`，因此可以用 Rex 插件管理器加载它，而不必运行 `sesh rex install`。对于 [Amber](https://github.com/rawnly/amber)，使用 `{ "joshmedeski/sesh", main = "sesh", opts = { ... } }`。仍然需要安装 sesh 二进制文件。
+
+切换会话需要开启 **Remote Control**（见上文）。
 
 ### 自定义 frecency 后端（fasd、autojump 等）
 
@@ -1400,20 +1368,7 @@ set-hook -g session-renamed 'run-shell -b "sesh cache refresh"'
 set-hook -g client-session-changed 'run-shell -b "sesh cache refresh"'
 ```
 
-rex，在一个用 `rex do sesh-cache.lua --all` 运行的脚本中（`rex.on` 只能在 `rex do` 脚本中使用，不能在 `init.lua` 中使用）。切换会话会在切换到的会话上触发 `client_connected`：
-
-```lua
--- sesh-cache.lua
-local function refresh()
-  rex.exec.start({ "sesh", "cache", "refresh" }, { detach = true, env = { REX_BLOCK = "rex", TMUX = false } })
-end
-
-for _, event in ipairs({ "session_created", "session_destroyed", "session_label_changed", "client_connected" }) do
-  rex.on(event, refresh)
-end
-```
-
-`REX_BLOCK` 让 `multiplexer = "auto"` 在刷新时选择 rex；如果你的配置设置了 `multiplexer = "rex"`，可以去掉它。如果 rex 运行命令时的 `PATH` 中没有 `sesh`，请使用 `sesh` 的完整路径。
+rex：[Rex 插件](#rex-插件)会自动执行这些刷新。
 
 ### 选择器 TUI
 

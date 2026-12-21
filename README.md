@@ -1091,94 +1091,62 @@ all_hosts = true
 Remote sessions show up as `<session>@<host>` (for example `api@Mini`). They're sorted alongside your local sessions by when the Rex app last showed them, so `sesh last` can jump between machines. Connecting asks your Rex app to show the remote session, so the app has to be connected to that host too. A host that can't be reached within 2 seconds is left out of the list.
 
 > [!NOTE]
-> Every remote machine needs sesh set up too, or the handoff between machines breaks. On each host, install sesh, set `all_hosts = true` in its `sesh.toml`, add your other machines to its `rex hosts`, and add the Rex actions from [Picker popup and keybindings](#picker-popup-and-keybindings) to its `init.lua`. Otherwise the picker and `sesh last` don't work while a session on that machine is in front.
+> Every remote machine needs sesh set up too, or the handoff between machines breaks. On each host, install sesh, set `all_hosts = true` in its `sesh.toml`, add your other machines to its `rex hosts`, and run `sesh rex install` there (see [Rex plugin](#rex-plugin)). Otherwise the picker and `sesh last` don't work while a session on that machine is in front.
 
-##### Picker popup and keybindings
+##### Rex plugin
 
-To open `sesh picker` (with your aliases, previews, and icons) and `sesh url` in a Rex popup, and jump back with `sesh last`, add these actions to Rex's `init.lua` (`~/.config/rex/init.lua`) and run `rex config reload`:
+Sesh ships a Rex plugin with actions that open `sesh picker` in a popup, jump back with `sesh last`, and more, and it keeps the cache fresh. Install it with:
 
-```lua
-local home = os.getenv("HOME")
-local sesh = home .. "/go/bin/sesh"
-local rex_dir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
-local path = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir
-
-local function run_sesh(ctx, args)
-  local r = rex.exec({ sesh, unpack(args) }, {
-    env = {
-      HOME = home,
-      PATH = path,
-      REX_BLOCK = ctx.block_id or "rex",
-      SESH_REX_CLIENT = ctx.client_id or "",
-    },
-    timeout = 10,
-  })
-  if r == nil or not r.ok then
-    error(r and r.stderr or ("sesh " .. args[1] .. " failed"), 0)
-  end
-  return r.stdout
-end
-
-local function popup(ctx, args, bounds)
-  local ok, err = rex.session.new_layer({
-    bounds = bounds,
-    focus = true,
-    layout = rex.layout.block({
-      flavor = "com.superlogical.terminal.shell",
-      options = {
-        command = { "/usr/bin/env", "PATH=" .. path, "SESH_REX_CLIENT=" .. (ctx.client_id or ""), sesh, unpack(args) },
-        shell = "none",
-      },
-    }),
-  })
-  if ok == nil then
-    error(err, 0)
-  end
-end
-
-rex.action({
-  name = "sesh_pick",
-  title = "Sesh Picker",
-  category = "Sessions",
-  run = function(ctx)
-    popup(ctx, { "picker" }, { 0.1, 0.1, 0.8, 0.8 })
-  end,
-})
-
-rex.action({
-  name = "sesh_url",
-  title = "Sesh Open URLs",
-  category = "Sessions",
-  run = function(ctx)
-    if run_sesh(ctx, { "url", "--list" }):match("^%s*$") then
-      error("No URLs in this pane", 0)
-    end
-    popup(ctx, { "url" }, { 0.25, 0.1, 0.5, 0.8 })
-  end,
-})
-
-rex.action({
-  name = "sesh_last",
-  title = "Sesh Last Session",
-  category = "Sessions",
-  run = function(ctx)
-    run_sesh(ctx, { "last" })
-  end,
-})
-
-rex.bind("cmd+k", "sesh_pick")
-rex.bind("cmd+l", "sesh_last")
-rex.bind("cmd+o", "sesh_url")
+```sh
+sesh rex install
 ```
 
-- Set `sesh` to the path `which sesh` prints. Rex runs actions without your shell's `PATH`, so use a full path.
-- `sesh_pick` opens the picker in a layer covering 80% of the window. Choosing a session switches to it and the popup closes. Pass flags as usual, e.g. `{ "picker", "--icons" }`.
-- `sesh_url` lists the links in the pane behind the popup, in a narrower popup. It checks `sesh url --list` first, so a pane with no links shows a "No URLs in this pane" toast instead of flashing an empty popup. Add `"--history", "2000"` to both `url` calls to search scrollback too.
-- `sesh_last` and the URL check run through `rex.exec`, which starts with a bare environment: `PATH` has to include the folder holding the `rex` binary (`rex_dir`, inside the Rex Server app), and `REX_BLOCK` tells sesh which pane it is acting for.
-- `bounds` is `{ x, y, width, height }` as fractions of the window.
-- `shell = "none"` starts sesh directly. By default Rex runs a popup's command through your login shell to load its environment, which can add half a second or more before the picker appears with a slow-starting shell such as fish. Without the shell, the popup gets the same `PATH` as `run_sesh`.
-- `SESH_REX_CLIENT` tells sesh which Rex app pressed the key, so with `all_hosts` on, the switch lands in that app even when several apps show the same session.
-- Switching sessions needs **Remote Control** turned on (see above).
+It writes a small loader, `sesh.lua`, next to Rex's `init.lua` and adds this `setup` call, with the suggested keys, to the end of `init.lua`:
+
+```lua
+require("sesh").setup({
+  keys = {
+    picker = "cmd+k",
+    worktree_picker = "cmd+shift+k",
+    url = "cmd+o",
+    last = "cmd+l",
+    root = "cmd+9",
+  },
+})
+```
+
+It shows the changes and asks first (`--yes` skips the question), follows symlinks, and backs up a changed `init.lua` to `init.lua.bak`. Then it runs `rex config check`, puts the old files back if the check fails, and runs `rex config reload`. `init.lua` is `$REX_CONFIG`, else `$XDG_CONFIG_HOME/rex/init.lua`, else `~/.config/rex/init.lua`. `sesh rex uninstall` removes the `setup` call and the loader.
+
+On every config load the loader runs `sesh rex lua`, which prints the plugin built into your sesh binary, so the plugin always matches the installed sesh. After upgrading sesh, run `rex config reload`. Running `sesh rex install` again refreshes the loader and leaves an existing `require("sesh")` call, and any options you put in it, alone.
+
+| Action | `keys` name | What it does |
+| --- | --- | --- |
+| `sesh_picker` | `picker` | Opens `sesh picker` in a popup. |
+| `sesh_worktree_picker` | `worktree_picker` | Opens `sesh worktree picker` for the focused pane's repository. |
+| `sesh_url` | `url` | Opens `sesh url` for the focused pane. A pane with no links shows a toast instead. |
+| `sesh_last` | `last` | Runs `sesh last`. |
+| `sesh_root` | `root` | Connects to the session for the focused pane's git root. |
+
+The plugin binds only the keys listed in `keys`, so change or delete any of them. `cmd+k` replaces Rex's own Change Session. The action names are stable, so you can also bind them anywhere in `init.lua` with `rex.bind` or run them with `rex do sesh_picker`.
+
+The other options, with their defaults:
+
+```lua
+require("sesh").setup({
+  picker = { bounds = { 0.05, 0.05, 0.9, 0.9 }, args = { "--hide-attached", "--hide-duplicates", "--preview" } },
+  worktree_picker = { bounds = { 0, 0, 1, 1 }, args = {} },
+  url = { bounds = { 0.25, 0.1, 0.5, 0.8 }, args = {} },
+  cache = true,
+})
+```
+
+- `bounds` places the popup as `{ x, y, width, height }` fractions of the window. `args` adds flags to the command and replaces the defaults shown above. `url.args` also applies to the `sesh url --list` check that runs first, so `{ "--history", "2000" }` searches scrollback in both.
+- `cache` keeps a `rex do` script running that calls `sesh cache refresh` whenever a session is created, closed, renamed or switched to (see [Caching multiplexer sessions](#caching-multiplexer-sessions)). Set it to `false` to skip it.
+- `bin` is the path to sesh. By default the loader uses `$SESH_BIN`, then the first `sesh` in `/opt/homebrew/bin`, `/usr/local/bin`, `~/go/bin`, `~/.local/bin`, the Nix profiles, and the mise shims. Rex doesn't run commands with your shell's `PATH`.
+
+The loader also lives at `rex/lua/sesh/init.lua` in this repository, so a Rex plugin manager can load it instead of `sesh rex install`. For [Amber](https://github.com/rawnly/amber), use `{ "joshmedeski/sesh", main = "sesh", opts = { ... } }`. The sesh binary still has to be installed.
+
+Switching sessions needs **Remote Control** turned on (see above).
 
 ### Custom Frecency Backend (fasd, autojump, etc.)
 
@@ -1423,20 +1391,7 @@ set-hook -g session-renamed 'run-shell -b "sesh cache refresh"'
 set-hook -g client-session-changed 'run-shell -b "sesh cache refresh"'
 ```
 
-rex, in a script run with `rex do sesh-cache.lua --all` (`rex.on` only works in `rex do` scripts, not in `init.lua`). Switching sessions fires `client_connected` on the session switched to:
-
-```lua
--- sesh-cache.lua
-local function refresh()
-  rex.exec.start({ "sesh", "cache", "refresh" }, { detach = true, env = { REX_BLOCK = "rex", TMUX = false } })
-end
-
-for _, event in ipairs({ "session_created", "session_destroyed", "session_label_changed", "client_connected" }) do
-  rex.on(event, refresh)
-end
-```
-
-`REX_BLOCK` makes `multiplexer = "auto"` pick rex for the refresh; drop it if your config sets `multiplexer = "rex"`. Use the full path to `sesh` if it isn't on the `PATH` rex runs commands with.
+rex: the [Rex plugin](#rex-plugin) runs these refreshes for you.
 
 ### Picker TUI
 
