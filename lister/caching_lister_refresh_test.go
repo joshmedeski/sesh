@@ -83,3 +83,35 @@ func TestCachingLister_RefreshCacheSurvivesAnUnwritableCache(t *testing.T) {
 
 	assert.EqualValues(t, 1, f.zoxide.calls.Load())
 }
+
+func TestCachingLister_RefreshDetachedHandsTheStaleRevalidationOff(t *testing.T) {
+	f := newFixture(t, nil)
+	f.config.SessionConfigs = nil
+	f.tmuxinator.names = nil
+	writeCacheFile(t, f.cachePath, storedZoxide("/home/user/old"), longAgo)
+	f.zoxide.set(&model.ZoxideResult{Path: "/home/user/new", Score: 1})
+	cl, fc := f.cached()
+	detached := 0
+	cl.RefreshDetached(func() { detached++ })
+
+	assert.Equal(t, []string{"main", "dev", "~/old"}, listNames(t, cl, lister.ListOptions{}))
+	cl.Wait()
+
+	assert.Equal(t, 1, detached)
+	assert.Zero(t, f.zoxide.calls.Load())
+	stored, err := fc.Read()
+	require.NoError(t, err)
+	assert.Equal(t, []string{"zoxide:~/old"}, stored.Sessions.OrderedIndex)
+}
+
+func TestCachingLister_RefreshWritesBeforeReturning(t *testing.T) {
+	f := newFixture(t, nil)
+	cl, fc := f.cached()
+	cl.RefreshDetached(func() { t.Fatal("Refresh must not hand off") })
+
+	cl.Refresh()
+
+	stored, err := fc.Read()
+	require.NoError(t, err)
+	assert.Equal(t, []string{"tmuxinator:work", "zoxide:~/code", "zoxide:~/dev", "zoxide:~/project"}, stored.Sessions.OrderedIndex)
+}

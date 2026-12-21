@@ -193,6 +193,7 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 	cachedLi := newCachingLister(config, t.Name(), li)
 	if cachedLi != nil {
 		usedLister = cachedLi
+		cachedLi.RefreshDetached(func() { spawnCacheRefresh(configPath) })
 		if _, native := b.Zoxide.(*zoxide.NativeZoxide); native {
 			cachedLi.ListZoxideLive()
 		}
