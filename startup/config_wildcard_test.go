@@ -6,7 +6,6 @@ import (
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/lister"
 	"github.com/joshmedeski/sesh/v2/model"
-	"github.com/joshmedeski/sesh/v2/replacer"
 	"github.com/joshmedeski/sesh/v2/tmux"
 	"github.com/stretchr/testify/assert"
 )
@@ -15,14 +14,12 @@ func TestConfigWildcardStartupStrategy(t *testing.T) {
 	mockLister := new(lister.MockLister)
 	mockTmux := new(tmux.MockTmux)
 	mockHome := new(home.MockHome)
-	mockReplacer := new(replacer.MockReplacer)
 
 	s := &RealStartup{
-		lister:   mockLister,
-		mux:      mockTmux,
-		config:   model.Config{},
-		home:     mockHome,
-		replacer: mockReplacer,
+		lister: mockLister,
+		mux:    mockTmux,
+		config: model.Config{},
+		home:   mockHome,
 	}
 
 	t.Run("should return startup command from matching wildcard", func(t *testing.T) {
@@ -34,11 +31,25 @@ func TestConfigWildcardStartupStrategy(t *testing.T) {
 			Pattern:        "~/projects/*",
 			StartupCommand: "nvim",
 		}, true)
-		mockReplacer.On("Replace", "nvim", map[string]string{"{}": "/Users/test/projects/myapp"}).Return("nvim")
 
 		cmd, err := configWildcardStartupStrategy(s, session)
 		assert.Nil(t, err)
 		assert.Equal(t, "nvim", cmd)
+	})
+
+	t.Run("should substitute {} next to word characters", func(t *testing.T) {
+		session := model.SeshSession{
+			Name: "adjacent",
+			Path: "/Users/test/projects/adjacent",
+		}
+		mockLister.On("FindConfigWildcard", "/Users/test/projects/adjacent").Return(model.WildcardConfig{
+			Pattern:        "~/projects/*",
+			StartupCommand: "foo{} {}bar {}/src",
+		}, true)
+
+		cmd, err := configWildcardStartupStrategy(s, session)
+		assert.Nil(t, err)
+		assert.Equal(t, "foo/Users/test/projects/adjacent /Users/test/projects/adjacentbar /Users/test/projects/adjacent/src", cmd)
 	})
 
 	t.Run("should return empty when no wildcard matches", func(t *testing.T) {
