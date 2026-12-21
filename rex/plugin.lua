@@ -8,6 +8,7 @@ M.actions = {
 	last = "sesh_last",
 	url = "sesh_url",
 	root = "sesh_root",
+	scripts = "sesh_scripts",
 }
 
 local defaults = {
@@ -18,6 +19,7 @@ local defaults = {
 	},
 	worktree_picker = { bounds = { 0, 0, 1, 1 }, args = {} },
 	url = { bounds = { 0.25, 0.1, 0.5, 0.8 }, args = {} },
+	scripts = { bounds = { 0.2, 0.3, 0.6, 0.4 }, args = {} },
 	cache = true,
 }
 
@@ -83,7 +85,12 @@ local function run(ctx, args, cwd)
 end
 
 local function command(ctx, args)
-	return append({ "/usr/bin/env", "PATH=" .. PATH, "SESH_REX_CLIENT=" .. (ctx.client_id or "") }, args)
+	return append({
+		"/usr/bin/env",
+		"PATH=" .. PATH,
+		"SESH_REX_CLIENT=" .. (ctx.client_id or ""),
+		"SESH_REX_BLOCK=" .. (ctx.block_id or ""),
+	}, args)
 end
 
 local function popup(ctx, bounds, cwd, argv)
@@ -112,6 +119,11 @@ end
 
 local restore_label =
 	[[s=$1 w=$2 l=$3; shift 3; trap 'rex window rename -s "$s" "$w" "$l" >/dev/null' EXIT HUP TERM; "$@"]]
+
+local function run_action(argv)
+	local name = table.concat(argv, " "):gsub("[^%w_]+", "_"):gsub("^_", ""):gsub("_$", "")
+	return "sesh_scripts_run_" .. name
+end
 
 local function register(opts)
 	rex.action({
@@ -165,6 +177,19 @@ local function register(opts)
 			end
 			local argv = command(ctx, { SESH_BIN, "url" })
 			popup(ctx, opts.url.bounds, pane_cwd(ctx), append(argv, opts.url.args))
+		end,
+	})
+
+	rex.action({
+		name = M.actions.scripts,
+		title = "Sesh Scripts",
+		category = "Sessions",
+		run = function(ctx)
+			if run(ctx, { "scripts", "list" }):match("^%s*$") then
+				fail(ctx, "No scripts in this session")
+			end
+			local argv = command(ctx, { SESH_BIN, "scripts", "picker" })
+			popup(ctx, opts.scripts.bounds, pane_cwd(ctx), append(argv, opts.scripts.args))
 		end,
 	})
 
@@ -232,6 +257,20 @@ function M.setup(user)
 		if key and M.actions[name] then
 			rex.bind(key, M.actions[name])
 		end
+	end
+
+	for key, spec in pairs(opts.keys.scripts_run or {}) do
+		local argv = type(spec) == "table" and spec or { spec }
+		local name = run_action(argv)
+		rex.action({
+			name = name,
+			title = "Sesh Run " .. table.concat(argv, " "),
+			category = "Sessions",
+			run = function(ctx)
+				run(ctx, append({ "scripts", "run" }, argv))
+			end,
+		})
+		rex.bind(key, name)
 	end
 
 	if opts.cache then

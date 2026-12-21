@@ -556,7 +556,7 @@ Supported colors are `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan
 
 The active window names are fetched live in one tmux call and only when the format uses an active-window-name placeholder. A tmux lookup failure simply leaves the active-window-name placeholders empty. `--format` cannot be combined with `--json`.
 
-`sesh list --json` reports what connecting will actually use: each session's resolved `Icon` (the same one the picker shows), its `Alias`, `AliasAutoConnect`, and `Tmuxp`, the matching `Wildcard` pattern, and `StartupCommand`, `PreviewCommand`, `WindowNames`, and `WindowConfigs` with `[[wildcard]]` and `[default_session]` fallbacks applied. tmux sessions include their live `TmuxWindows` (`Name`, `Index`, `Path`, `Active`) whether or not `[tui] show_windows` is set. Sessions under a `[[worktree]]` root include `Worktree` (`Repo`, `Number`, `Title`, `State`, `Name`, `RefType`), with `Title` and `State` read from the issue cache that `sesh worktree list` fills. `RefType` reports the forge reference kind (`"issue"` or `"pull_request"`), and `Name` carries the worktree directory name in the forge-specific form: e.g., a GitLab merge request worktree reports `Number: 101` with `Name: "mr-101"` and `RefType: "pull_request"`, while a directory named `101` reports `Name: "101"` and `RefType: "issue"`. It is `null` for every other session.
+`sesh list --json` reports what connecting will actually use: each session's resolved `Icon` (the same one the picker shows), its `Alias`, `AliasAutoConnect`, and `Tmuxp`, the matching `Wildcard` pattern, and `StartupCommand`, `PreviewCommand`, `WindowNames`, and `WindowConfigs` with `[[wildcard]]` and `[default_session]` fallbacks applied. tmux sessions include their live `TmuxWindows` (`Name`, `Index`, `Path`, `Active`) whether or not `[picker] show_windows` is set. Sessions under a `[[worktree]]` root include `Worktree` (`Repo`, `Number`, `Title`, `State`, `Name`, `RefType`), with `Title` and `State` read from the issue cache that `sesh worktree list` fills. `RefType` reports the forge reference kind (`"issue"` or `"pull_request"`), and `Name` carries the worktree directory name in the forge-specific form: e.g., a GitLab merge request worktree reports `Number: 101` with `Name: "mr-101"` and `RefType: "pull_request"`, while a directory named `101` reports `Name: "101"` and `RefType: "issue"`. It is `null` for every other session.
 
 Arbitrary formatted rows are display output and are not parsed back by `sesh connect`. When using fzf, keep the raw session name in a hidden field and show only the formatted field:
 
@@ -912,6 +912,60 @@ Add the following to your `tmux.conf` to overwrite the default `last-session` co
 bind -N "last-session (via sesh) " L run-shell "sesh last"
 ```
 
+### Run project scripts
+
+`sesh scripts` finds the project scripts in the current session's directory and runs them there. It looks in these sources, in order:
+
+1. the session's `scripts` table in `sesh.toml`
+2. recipes in a `justfile` (run with `just`, skipping private recipes)
+3. targets in a `Makefile` (run with `make`)
+4. scripts in `package.json`, run with the package manager of the nearest lockfile in this folder or a parent (so a package in a monorepo uses the workspace's): `bun`, `pnpm`, `yarn` or `npm`, and `npm` when there's none
+
+When two sources have a script with the same name, the first source in this order wins, so a script in the session's `scripts` table replaces a detected one.
+
+```sh
+sesh scripts list            # script names, one per line
+sesh scripts list --json     # name, source, command and description of each
+sesh scripts picker          # pick one and run it
+sesh scripts run build       # run one by name
+sesh scripts run test -w -k  # run it in a new window, and keep it open
+```
+
+A script runs in a split pane beside the current one, or in a new window named after it with `--window` (`-w`). A multiplexer that can't split, like the Herdr desktop app, opens a window instead.
+
+A split or window closes when its script succeeds and stays open when it fails, so you can read the error. `--keep` (`-k`) keeps it open either way. On herdr the script is typed into the new pane's shell, so it always stays open.
+
+Set the defaults under `[scripts]`; `--split` (`-s`) and `--window` override `target`, and `--keep` turns keep on:
+
+```toml
+[scripts]
+target = "window"  # "split" (default) or "window"
+keep = true        # keep the split or window open after the script succeeds
+```
+
+In the picker, modifiers on <kbd>enter</kbd> flip those defaults for one run:
+
+| Key | Runs in | Output |
+|---|---|---|
+| <kbd>enter</kbd> | the default | the default |
+| <kbd>ctrl+enter</kbd> | the default | flipped |
+| <kbd>shift+enter</kbd> | the other one (split ↔ window) | the default |
+| <kbd>ctrl+shift+enter</kbd> | the other one | flipped |
+
+These keys can be changed in [`[picker.keys]`](#picker-keys), and only reach the picker when the terminal reports them.
+
+Extra arguments are passed to the script. Put `--` before any that start with `-`, so sesh doesn't read them as its own flags: `sesh scripts run dev -- --port 3000` runs `pnpm run dev -- --port 3000`.
+
+Bind it in your `tmux.conf`:
+
+```sh
+bind -N "scripts (via sesh)" R display-popup -E -w 60% -h 60% "sesh scripts picker"
+bind -N "build (via sesh)" b run-shell "sesh scripts run build"
+bind -N "dev server (via sesh)" D run-shell "sesh scripts run dev --window --keep"
+```
+
+In a Rex popup, set `SESH_REX_BLOCK` to the block the popup was opened from, so `--split` splits that block instead of the popup.
+
 ### Enrich session names with the GitHub issue title
 
 `sesh` can rename a session to include its branch's GitHub issue title, e.g.
@@ -1111,6 +1165,7 @@ require("sesh").setup({
     url = "cmd+o",
     last = "cmd+l",
     root = "cmd+9",
+    scripts = "cmd+r",
   },
 })
 ```
@@ -1126,8 +1181,25 @@ On every config load the loader runs `sesh rex lua`, which prints the plugin bui
 | `sesh_url` | `url` | Opens `sesh url` for the focused pane. A pane with no links shows a toast instead. |
 | `sesh_last` | `last` | Runs `sesh last`. |
 | `sesh_root` | `root` | Connects to the session for the focused pane's git root. |
+| `sesh_scripts` | `scripts` | Opens `sesh scripts picker` for the current session, splitting the focused pane. A session with no scripts shows a toast instead. |
 
 The plugin binds only the keys listed in `keys`, so change or delete any of them. `cmd+k` replaces Rex's own Change Session. The action names are stable, so you can also bind them anywhere in `init.lua` with `rex.bind` or run them with `rex do sesh_picker`.
+
+`keys.scripts_run` binds a key straight to a project script, running `sesh scripts run` in the current session with no picker. Give it the script name, or a list of the name and flags. Each entry gets a `sesh_scripts_run_<name>_<flags>` action, such as `sesh_scripts_run_build_split`:
+
+```lua
+require("sesh").setup({
+  keys = {
+    scripts_run = {
+      ["cmd+b"] = "build",
+      ["cmd+shift+b"] = { "build", "--split" },
+      ["cmd+d"] = { "dev", "--window", "--keep" },
+    },
+  },
+})
+```
+
+Without `--split`, `--window` or `--keep`, where the script runs and whether it stays open comes from [`[scripts]`](#run-project-scripts) in `sesh.toml`.
 
 The other options, with their defaults:
 
@@ -1136,6 +1208,7 @@ require("sesh").setup({
   picker = { bounds = { 0.05, 0.05, 0.9, 0.9 }, args = { "--hide-attached", "--hide-duplicates", "--preview" } },
   worktree_picker = { bounds = { 0, 0, 1, 1 }, args = {} },
   url = { bounds = { 0.25, 0.1, 0.5, 0.8 }, args = {} },
+  scripts = { bounds = { 0.2, 0.3, 0.6, 0.4 }, args = {} },
   cache = true,
 })
 ```
@@ -1331,7 +1404,7 @@ everywhere else stops being obvious from position alone. `group_separator` draws
 a gray rule between the `sort_order` groups in the picker:
 
 ```toml
-[tui]
+[picker]
 group_separator = true
 ```
 
@@ -1395,10 +1468,10 @@ rex: the [Rex plugin](#rex-plugin) runs these refreshes for you.
 
 ### Picker TUI
 
-The Picker TUI can be configured with some options that help you customize it's behaviour, this picker is a useful replacement to external fuzzy pickers.
+The Picker TUI can be configured with some options that help you customize it's behaviour, this picker is a useful replacement to external fuzzy pickers. The table was called `[tui]` before. That name is deprecated and may be removed in a future release, but it still works when there's no `[picker]`.
 
 ```toml
-[tui]
+[picker]
 prompt = "> "
 pointer = "> "
 placeholder = "Filter sessions... "
@@ -1437,6 +1510,28 @@ window_name_format = "#{?#{pane_title},#{pane_title},#{window_name}}"
 ```
 
 `alias_auto_connect_delay` and `alias_filter_prefix` tune aliases — see [Session Aliases](#session-aliases).
+
+#### Picker keys
+
+`[picker.keys]` rebinds the keys of every sesh picker. Each action takes a list of keys that replaces its defaults, and an empty list unbinds it. A key you bind to one action is taken from whichever action had it by default.
+
+```toml
+[picker.keys]
+accept = ["enter"]
+cancel = ["esc", "ctrl+c"]
+up = ["up", "ctrl+k", "ctrl+p"]
+down = ["down", "ctrl+j", "ctrl+n"]
+half_page_up = ["ctrl+u"]
+half_page_down = ["ctrl+d"]
+mark = ["tab"]                      # mark several rows, where the picker allows it
+kill = ["ctrl+x"]
+preview = ["ctrl+o"]
+keep = ["ctrl+enter"]               # sesh scripts picker only
+swap = ["shift+enter"]              # sesh scripts picker only
+swap_keep = ["ctrl+shift+enter"]    # sesh scripts picker only
+```
+
+Keys with a modifier on `enter`, such as `shift+enter`, only reach the picker when the terminal reports them. Rex and kitty do; tmux needs `set -s extended-keys on`.
 
 #### Custom icons
 
@@ -1526,7 +1621,7 @@ The query goes in exactly as if you'd typed it, so the list is narrowed the mome
 
 A query that matches a single session doesn't connect on its own; the picker opens with that row highlighted and waits for <kbd>enter</kbd>. Neither does a query that spells out an alias with `alias_auto_connect` on — auto-connect stays a reward for actually typing it, so a scripted `--query` never connects somewhere you didn't look.
 
-This is per-invocation only, with no `[tui]` equivalent: a default query would silently hide sessions on every launch.
+This is per-invocation only, with no `[picker]` equivalent: a default query would silently hide sessions on every launch.
 
 #### Jumping by number
 
@@ -1603,7 +1698,7 @@ The pane is off by default, and `ctrl+o` toggles it at any time.
 `preview_border` picks the divider between the two panes: `line` (default), `thick`, `double`, or `none` for no divider at all. Turning it off gives the divider's column to the preview text:
 
 ```toml
-[tui]
+[picker]
 preview_border = "none"
 ```
 
@@ -1656,6 +1751,8 @@ preview_command = "bat --color=always ~/c/dotfiles/.config/tmux/tmux.conf"
 
 A session can also set `icon` to replace the source glyph it gets in the picker — see [Custom icons](#custom-icons).
 
+A session can also set `scripts` to override the scripts `sesh scripts` detects — see [Run project scripts](#run-project-scripts).
+
 ### Session Aliases
 
 Fuzzy matching is great for discovery, but the top result for `wp` shifts as sessions come and go, so muscle memory never quite forms. An alias gives a session a short, fixed name you can always count on:
@@ -1695,7 +1792,7 @@ Anything short of an exact alias is fuzzy-matched as usual, so `w` and `wpx` beh
 
 With `alias_auto_connect = true`, typing the full alias connects immediately — no <kbd>Enter</kbd>. It is opt-in per session because it is only worth it for the handful you jump to constantly.
 
-Aliases that share a prefix (`w` and `wp`) are allowed. `[tui] alias_auto_connect_delay` (default `150ms`) is the grace period before auto-connect fires, which leaves room to finish typing the longer one. Raise it if you type slowly, or lower it to `"0s"` to fire the instant the alias is complete.
+Aliases that share a prefix (`w` and `wp`) are allowed. `[picker] alias_auto_connect_delay` (default `150ms`) is the grace period before auto-connect fires, which leaves room to finish typing the longer one. Raise it if you type slowly, or lower it to `"0s"` to fire the instant the alias is complete.
 
 To keep typing past an alias in a one-off invocation, run the picker with `--no-alias-auto`.
 
@@ -1718,7 +1815,7 @@ Completing an alias in this mode connects immediately, whether or not it set `al
 Only a leading `/` counts, so `code/app` filters normally. But a query that *starts* with a path — `/Users/you/code` — would enter alias mode instead, so pick a different sigil if you filter that way:
 
 ```toml
-[tui]
+[picker]
 alias_filter_prefix = "@"   # or "" to turn the mode off
 ```
 

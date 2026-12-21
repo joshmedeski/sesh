@@ -554,7 +554,7 @@ sesh list --format '{fg:gray}{source}{/fg} {fg:bright-cyan}{active_window_name}{
 
 活动窗口名称通过一次 tmux 调用实时获取，并且仅在格式使用了活动窗口名称占位符时才会获取。tmux 查询失败只会让这些占位符为空。`--format` 不能与 `--json` 一起使用。
 
-`sesh list --json` 报告连接时实际会使用的内容：每个会话解析后的 `Icon`（与选择器显示的相同）、它的 `Alias`、`AliasAutoConnect` 和 `Tmuxp`、匹配的 `Wildcard` 模式，以及应用了 `[[wildcard]]` 和 `[default_session]` 回退后的 `StartupCommand`、`PreviewCommand`、`WindowNames` 和 `WindowConfigs`。无论是否设置了 `[tui] show_windows`，tmux 会话都包含其实时的 `TmuxWindows`（`Name`、`Index`、`Path`、`Active`）。位于 `[[worktree]]` 根目录下的会话包含 `Worktree`（`Repo`、`Number`、`Title`、`State`、`Name`、`RefType`），其中 `Title` 和 `State` 读取自 `sesh worktree list` 填充的 issue 缓存。`RefType` 报告 forge 引用类型（`"issue"` 或 `"pull_request"`），而 `Name` 以 forge 特定的形式携带 worktree 目录名：例如，GitLab 合并请求 worktree 报告 `Number: 101`、`Name: "mr-101"` 和 `RefType: "pull_request"`，而名为 `101` 的目录报告 `Name: "101"` 和 `RefType: "issue"`。其他会话均为 `null`。
+`sesh list --json` 报告连接时实际会使用的内容：每个会话解析后的 `Icon`（与选择器显示的相同）、它的 `Alias`、`AliasAutoConnect` 和 `Tmuxp`、匹配的 `Wildcard` 模式，以及应用了 `[[wildcard]]` 和 `[default_session]` 回退后的 `StartupCommand`、`PreviewCommand`、`WindowNames` 和 `WindowConfigs`。无论是否设置了 `[picker] show_windows`，tmux 会话都包含其实时的 `TmuxWindows`（`Name`、`Index`、`Path`、`Active`）。位于 `[[worktree]]` 根目录下的会话包含 `Worktree`（`Repo`、`Number`、`Title`、`State`、`Name`、`RefType`），其中 `Title` 和 `State` 读取自 `sesh worktree list` 填充的 issue 缓存。`RefType` 报告 forge 引用类型（`"issue"` 或 `"pull_request"`），而 `Name` 以 forge 特定的形式携带 worktree 目录名：例如，GitLab 合并请求 worktree 报告 `Number: 101`、`Name: "mr-101"` 和 `RefType: "pull_request"`，而名为 `101` 的目录报告 `Name: "101"` 和 `RefType: "issue"`。其他会话均为 `null`。
 
 任意格式化的行只是显示输出，`sesh connect` 不会将其解析回来。使用 fzf 时，请将原始会话名称保留在隐藏字段中，只显示格式化字段：
 
@@ -909,6 +909,60 @@ set -g detach-on-destroy off  # 关闭会话时不要退出 tmux
 bind -N "last-session (via sesh) " L run-shell "sesh last"
 ```
 
+### 运行项目脚本
+
+`sesh scripts` 会查找当前会话目录中的项目脚本并在其中运行。它按以下顺序查找：
+
+1. `sesh.toml` 中该会话的 `scripts` 表
+2. `justfile` 中的 recipe（用 `just` 运行，跳过私有 recipe）
+3. `Makefile` 中的目标（用 `make` 运行）
+4. `package.json` 中的脚本，用当前文件夹或上级文件夹中最近的锁文件对应的包管理器运行（因此 monorepo 中的包会使用工作区的包管理器）：`bun`、`pnpm`、`yarn` 或 `npm`，没有锁文件时使用 `npm`
+
+当多个来源有同名脚本时，按上述顺序排在前面的来源优先，因此会话 `scripts` 表中的脚本会替换检测到的同名脚本。
+
+```sh
+sesh scripts list            # 脚本名称，每行一个
+sesh scripts list --json     # 每个脚本的名称、来源、命令和描述
+sesh scripts picker          # 选择一个并运行
+sesh scripts run build       # 按名称运行
+sesh scripts run test -w -k  # 在新窗口中运行，并保持打开
+```
+
+脚本会在当前窗格旁的分屏窗格中运行，或者加上 `--window`（`-w`）在以脚本命名的新窗口中运行。无法分屏的多路复用器（如 Herdr 桌面应用）会改为打开窗口。
+
+分屏或窗口在脚本成功时关闭，失败时保持打开，以便您查看错误。`--keep`（`-k`）则无论如何都保持打开。在 herdr 中，脚本会输入到新窗格的 shell 中，因此总是保持打开。
+
+默认值在 `[scripts]` 中设置；`--split`（`-s`）和 `--window` 会覆盖 `target`，`--keep` 会开启保持打开：
+
+```toml
+[scripts]
+target = "window"  # "split"（默认）或 "window"
+keep = true        # 脚本成功后仍保持分屏或窗口打开
+```
+
+在选择器中，<kbd>enter</kbd> 上的修饰键会为本次运行翻转这些默认值：
+
+| 按键 | 运行位置 | 输出 |
+|---|---|---|
+| <kbd>enter</kbd> | 默认 | 默认 |
+| <kbd>ctrl+enter</kbd> | 默认 | 翻转 |
+| <kbd>shift+enter</kbd> | 另一种（分屏 ↔ 窗口） | 默认 |
+| <kbd>ctrl+shift+enter</kbd> | 另一种 | 翻转 |
+
+这些按键可以在 [`[picker.keys]`](#选择器按键) 中修改，并且只有在终端上报时才能传到选择器。
+
+额外的参数会传给脚本。以 `-` 开头的参数前要加 `--`，这样 sesh 不会把它们当作自己的标志：`sesh scripts run dev -- --port 3000` 会运行 `pnpm run dev -- --port 3000`。
+
+在您的 `tmux.conf` 中绑定它：
+
+```sh
+bind -N "scripts (via sesh)" R display-popup -E -w 60% -h 60% "sesh scripts picker"
+bind -N "build (via sesh)" b run-shell "sesh scripts run build"
+bind -N "dev server (via sesh)" D run-shell "sesh scripts run dev --window --keep"
+```
+
+在 Rex 弹出层中，将 `SESH_REX_BLOCK` 设为打开弹出层的 block，这样 `--split` 会分割该 block，而不是弹出层本身。
+
 ### 用 GitHub issue 标题丰富会话名称
 
 `sesh` 可以重命名会话，使其包含分支对应的 GitHub issue 标题，例如
@@ -1100,6 +1154,7 @@ require("sesh").setup({
     url = "cmd+o",
     last = "cmd+l",
     root = "cmd+9",
+    scripts = "cmd+r",
   },
 })
 ```
@@ -1115,8 +1170,25 @@ require("sesh").setup({
 | `sesh_url` | `url` | 为当前窗格打开 `sesh url`。窗格中没有链接时显示提示。 |
 | `sesh_last` | `last` | 运行 `sesh last`。 |
 | `sesh_root` | `root` | 连接到当前窗格 git 根目录对应的会话。 |
+| `sesh_scripts` | `scripts` | 为当前会话打开 `sesh scripts picker`，并分割当前窗格。会话中没有脚本时显示提示。 |
 
 插件只绑定 `keys` 中列出的快捷键，你可以修改或删除其中任意一个。`cmd+k` 会替换 Rex 自带的 Change Session。这些 action 名称是稳定的，因此也可以在 `init.lua` 的任意位置用 `rex.bind` 绑定它们，或用 `rex do sesh_picker` 运行。
+
+`keys.scripts_run` 把快捷键直接绑定到项目脚本，在当前会话中运行 `sesh scripts run`，不经过选择器。值可以是脚本名，也可以是脚本名加参数的列表。每一项对应一个 `sesh_scripts_run_<name>_<flags>` action，例如 `sesh_scripts_run_build_split`：
+
+```lua
+require("sesh").setup({
+  keys = {
+    scripts_run = {
+      ["cmd+b"] = "build",
+      ["cmd+shift+b"] = { "build", "--split" },
+      ["cmd+d"] = { "dev", "--window", "--keep" },
+    },
+  },
+})
+```
+
+未传 `--split`、`--window` 或 `--keep` 时，脚本在哪里运行、运行后是否保持打开，由 `sesh.toml` 中的 [`[scripts]`](#运行项目脚本) 决定。
 
 其他选项及其默认值：
 
@@ -1125,6 +1197,7 @@ require("sesh").setup({
   picker = { bounds = { 0.05, 0.05, 0.9, 0.9 }, args = { "--hide-attached", "--hide-duplicates", "--preview" } },
   worktree_picker = { bounds = { 0, 0, 1, 1 }, args = {} },
   url = { bounds = { 0.25, 0.1, 0.5, 0.8 }, args = {} },
+  scripts = { bounds = { 0.2, 0.3, 0.6, 0.4 }, args = {} },
   cache = true,
 })
 ```
@@ -1309,7 +1382,7 @@ sort_order = [
 `group_separator` 会在选择器中的各 `sort_order` 组之间绘制一条淡色分隔线：
 
 ```toml
-[tui]
+[picker]
 group_separator = true
 ```
 
@@ -1372,10 +1445,10 @@ rex：[Rex 插件](#rex-插件)会自动执行这些刷新。
 
 ### 选择器 TUI
 
-选择器 TUI 可以通过一些选项进行配置，以自定义其行为，这个选择器是外部模糊选择器的一个有用替代品。
+选择器 TUI 可以通过一些选项进行配置，以自定义其行为，这个选择器是外部模糊选择器的一个有用替代品。该表以前叫 `[tui]`。该名称已弃用，未来版本可能会移除，但在没有 `[picker]` 时仍然有效。
 
 ```toml
-[tui]
+[picker]
 prompt = "> "
 placeholder = "Filter sessions... "
 show_icons = false
@@ -1409,6 +1482,28 @@ window_name_format = "#{?#{pane_title},#{pane_title},#{window_name}}"
 ```
 
 `alias_auto_connect_delay` 和 `alias_filter_prefix` 用于调整别名 —— 请参阅 [会话别名](#会话别名)。
+
+#### 选择器按键
+
+`[picker.keys]` 可以重新绑定所有 sesh 选择器的按键。每个操作接受一个按键列表，替换其默认按键，空列表则取消绑定。绑定到某个操作的按键会从默认拥有它的操作中移除。
+
+```toml
+[picker.keys]
+accept = ["enter"]
+cancel = ["esc", "ctrl+c"]
+up = ["up", "ctrl+k", "ctrl+p"]
+down = ["down", "ctrl+j", "ctrl+n"]
+half_page_up = ["ctrl+u"]
+half_page_down = ["ctrl+d"]
+mark = ["tab"]                      # 在允许的选择器中标记多行
+kill = ["ctrl+x"]
+preview = ["ctrl+o"]
+keep = ["ctrl+enter"]               # 仅用于 sesh scripts picker
+swap = ["shift+enter"]              # 仅用于 sesh scripts picker
+swap_keep = ["ctrl+shift+enter"]    # 仅用于 sesh scripts picker
+```
+
+带修饰键的 `enter`（如 `shift+enter`）只有在终端上报时才能传到选择器。Rex 和 kitty 会上报；tmux 需要 `set -s extended-keys on`。
 
 #### 自定义图标
 
@@ -1498,7 +1593,7 @@ bind-key "P" display-popup -h 90% -w 50% -E "sesh picker -q work/"
 
 只匹配到一个会话的查询不会自动连接；选择器会打开并高亮该行，等待您按 <kbd>enter</kbd>。在开启 `alias_auto_connect` 时完整拼出别名的查询也不会自动连接 —— 自动连接只奖励真正手动输入的情况，因此脚本化的 `--query` 永远不会连接到您没有看到的地方。
 
-此选项仅对单次调用有效，没有对应的 `[tui]` 配置：默认查询会在每次启动时悄悄隐藏会话。
+此选项仅对单次调用有效，没有对应的 `[picker]` 配置：默认查询会在每次启动时悄悄隐藏会话。
 
 #### 按编号跳转
 
@@ -1575,7 +1670,7 @@ zoxide 移除会从内置 frecency 存储中删除该目录，或运行您设置
 `preview_border` 选择两个窗格之间的分隔线：`line`（默认）、`thick`、`double`，或 `none` 表示完全没有分隔线。关闭后，分隔线所占的列会让给预览文本：
 
 ```toml
-[tui]
+[picker]
 preview_border = "none"
 ```
 
@@ -1628,6 +1723,8 @@ preview_command = "bat --color=always ~/c/dotfiles/.config/tmux/tmux.conf"
 
 会话还可以设置 `icon` 来替换它在选择器中的来源图标 —— 请参阅 [自定义图标](#自定义图标)。
 
+会话还可以设置 `scripts` 来覆盖 `sesh scripts` 检测到的脚本 —— 请参阅 [运行项目脚本](#运行项目脚本)。
+
 ### 会话别名
 
 模糊匹配很适合发现会话，但 `wp` 的首个结果会随着会话的增减而变化，因此肌肉记忆始终难以形成。别名为会话提供一个简短、固定、始终可靠的名称：
@@ -1667,7 +1764,7 @@ filter: wp
 
 当 `alias_auto_connect = true` 时，输入完整别名会立即连接 —— 无需按 <kbd>Enter</kbd>。这是按会话选择开启的，因为它只对您经常跳转的少数几个会话才有价值。
 
-允许共享前缀的别名（`w` 和 `wp`）。`[tui] alias_auto_connect_delay`（默认 `150ms`）是自动连接触发前的宽限时间，留出时间输入较长的那个。如果您打字较慢可以调高它，或将其设为 `"0s"`，在别名完整输入的瞬间立即触发。
+允许共享前缀的别名（`w` 和 `wp`）。`[picker] alias_auto_connect_delay`（默认 `150ms`）是自动连接触发前的宽限时间，留出时间输入较长的那个。如果您打字较慢可以调高它，或将其设为 `"0s"`，在别名完整输入的瞬间立即触发。
 
 如需在单次调用中继续输入超出别名的内容，请使用 `--no-alias-auto` 运行选择器。
 
@@ -1690,7 +1787,7 @@ filter: /
 只有位于开头的 `/` 才生效，因此 `code/app` 会正常筛选。但以路径 *开头* 的查询 —— `/Users/you/code` —— 会进入别名模式，因此如果您习惯这样筛选，请选择其他前缀符号：
 
 ```toml
-[tui]
+[picker]
 alias_filter_prefix = "@"   # 或设为 "" 以关闭此模式
 ```
 

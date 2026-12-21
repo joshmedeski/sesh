@@ -362,6 +362,59 @@ apply the changes without asking
 Show the root from the active session
 .RE
 .TP
+\fBscripts\fP
+.RS 4
+List, pick, and run the current session's project scripts
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBlist\fP
+.RS 4
+List the current session's project scripts
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-j, --json\fP
+output as json
+.RE
+.TP
+\fBpicker\fP
+.RS 4
+Pick a project script and run it in the current session
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-k, --keep\fP
+keep the split or window open after the script succeeds (it always stays open on failure)
+.TP
+\fB-s, --split\fP
+run the script in a split pane (the default unless [scripts] target says otherwise)
+.TP
+\fB-w, --window\fP
+run the script in a new window named after it
+.RE
+.TP
+\fBrun\fP <script> [args\&.\&.\&.]
+.RS 4
+Run a project script, like build or dev, in the current session
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-k, --keep\fP
+keep the split or window open after the script succeeds (it always stays open on failure)
+.TP
+\fB-s, --split\fP
+run the script in a split pane (the default unless [scripts] target says otherwise)
+.TP
+\fB-w, --window\fP
+run the script in a new window named after it
+.RE
+.RE
+.TP
 \fBurl\fP
 .RS 4
 Pick URLs from the current pane and open them in the browser

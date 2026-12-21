@@ -192,6 +192,10 @@ type Options struct {
 	NumberJump bool
 	// UpdateNotice reports a newer sesh release, or "" for none.
 	UpdateNotice func() string
+	// Keys overrides model.DefaultPickerKeys per action.
+	Keys map[string][]string
+	// ScriptActions turns on the keep, swap, and swap_keep actions.
+	ScriptActions bool
 }
 
 type Model struct {
@@ -279,6 +283,10 @@ type Model struct {
 	numberJump  bool
 	marked      map[string]bool
 	chosenAll   []string
+
+	keymap        map[string]string
+	scriptActions bool
+	action        string
 }
 
 // iconCell renders the icon column for a row: the icon configured for the
@@ -530,6 +538,8 @@ func New(fetchFunc FetchFunc, opts Options) Model {
 		numberJump:              opts.NumberJump,
 		marked:                  map[string]bool{},
 		updateNoticeFunc:        opts.UpdateNotice,
+		keymap:                  model.PickerKeymap(opts.Keys),
+		scriptActions:           opts.ScriptActions,
 	}
 	m.focusCmd = m.filterInput.Focus()
 	return m
@@ -693,10 +703,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// retires it.
 		m.status = ""
 
-		switch msg.String() {
-		case "enter":
+		action := m.keymap[msg.String()]
+		if !m.scriptActions && (action == model.PickerKeep || action == model.PickerSwap || action == model.PickerSwapKeep) {
+			action = ""
+		}
+		switch action {
+		case model.PickerAccept, model.PickerKeep, model.PickerSwap, model.PickerSwapKeep:
 			if m.loading {
 				return m, nil
+			}
+			if action != model.PickerAccept {
+				m.action = action
 			}
 			if len(m.filtered) > 0 {
 				selected := m.filtered[m.cursor]
@@ -708,27 +725,27 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, tea.Quit
 
-		case "esc", "ctrl+c":
+		case model.PickerCancel:
 			m.quit = true
 			return m, tea.Quit
 
-		case "up", "ctrl+k", "ctrl+p":
+		case model.PickerUp:
 			m.cursorUp(1)
 			return m, m.schedulePreview()
 
-		case "down", "ctrl+j", "ctrl+n":
+		case model.PickerDown:
 			m.cursorDown(1)
 			return m, m.schedulePreview()
 
-		case "ctrl+u":
+		case model.PickerHalfPageUp:
 			m.cursorUp(m.visibleCount() / 2)
 			return m, m.schedulePreview()
 
-		case "ctrl+d":
+		case model.PickerHalfPageDown:
 			m.cursorDown(m.visibleCount() / 2)
 			return m, m.schedulePreview()
 
-		case "tab":
+		case model.PickerMark:
 			if !m.multiSelect {
 				break
 			}
@@ -738,10 +755,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.cursorDown(1)
 			return m, m.schedulePreview()
 
-		case "ctrl+x":
+		case model.PickerKill:
 			return m.startRemove()
 
-		case "ctrl+o":
+		case model.PickerPreview:
 			// Toggling stays allowed on a narrow terminal: the pane is gated on
 			// width at render time, so it appears once the window has room.
 			if m.previewFunc == nil {
@@ -1319,6 +1336,14 @@ func (m Model) View() tea.View {
 		numberWidth := len(strconv.Itoa(len(m.allItems)))
 		cursorPrefixStyle := lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(2)).Bold(true)
 
+		nameStyle, titleStyle, nameColumn := normalStyle, normalStyle, 0
+		if m.scriptActions {
+			nameStyle, titleStyle = normalStyle.Bold(true), windowStyle
+			for _, item := range m.allItems {
+				nameColumn = max(nameColumn, lipgloss.Width(item.name)+1)
+			}
+		}
+
 		for r := m.offset; r < end; r++ {
 			if m.rows[r].separator {
 				separatorLines = append(separatorLines, strings.Count(b.String(), "\n"))
@@ -1348,12 +1373,15 @@ func (m Model) View() tea.View {
 			}
 			chip := m.aliasChip(item.item.name, item.chipMatchLen)
 			nameMatches, titleMatches := splitMatches(item.matchedIndexes, item.item.name, item.item.title)
-			name := highlightMatches(item.item.name, nameMatches, matchStyle, normalStyle)
-			used := lipgloss.Width(prefix) + lipgloss.Width(tag) + lipgloss.Width(chip) + lipgloss.Width(item.item.name)
+			name := highlightMatches(item.item.name, nameMatches, matchStyle, nameStyle)
+			if item.item.title != "" {
+				name += strings.Repeat(" ", max(nameColumn-lipgloss.Width(item.item.name), 0))
+			}
+			used := lipgloss.Width(prefix) + lipgloss.Width(tag) + lipgloss.Width(chip) + lipgloss.Width(name)
 
 			var title string
 			if budget := m.contentWidth() - used; item.item.title != "" && budget > len(titleGap) {
-				title = ansi.Truncate(titleGap+highlightMatches(item.item.title, titleMatches, matchStyle, normalStyle), budget, "…")
+				title = ansi.Truncate(titleGap+highlightMatches(item.item.title, titleMatches, matchStyle, titleStyle), budget, "…")
 				used += lipgloss.Width(title)
 			}
 
@@ -1579,6 +1607,10 @@ func highlightMatches(s string, indexes []int, matchStyle, normalStyle lipgloss.
 }
 
 func (m Model) Chosen() string { return m.chosen }
+
+// Action is the action that chose the row: model.PickerKeep,
+// model.PickerSwap, or model.PickerSwapKeep, or "" for accept.
+func (m Model) Action() string { return m.action }
 
 // ChosenAll returns the marked rows in list order, or the highlighted row when
 // none were marked.

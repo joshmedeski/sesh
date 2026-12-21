@@ -350,3 +350,27 @@ func TestSwitchFindsAppIDFromAnotherServer(t *testing.T) {
 
 	require.NoError(t, err)
 }
+
+func TestSplitPaneAnchorsOnPopupOrigin(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	os := oswrap.NewMockOs(t)
+	os.EXPECT().Getenv("SESH_REX_BLOCK").Return("block:origin")
+	os.EXPECT().Getenv("REX_BLOCK").Return("block:picker")
+	sh.EXPECT().CmdCapture("rex", "split", "--json", "-b", "block:origin", "-c", "/p", "--", "sh", "-c", "npm test").Return(`{}`, nil)
+
+	_, err := New(os, sh, false).SplitPane(model.MuxPaneOpts{TargetWindow: "proj", StartDir: "/p", Command: "npm test"})
+
+	require.NoError(t, err)
+}
+
+func TestSplitPaneAnchorsOnOwnBlock(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	os := oswrap.NewMockOs(t)
+	os.EXPECT().Getenv("SESH_REX_BLOCK").Return("")
+	os.EXPECT().Getenv("REX_BLOCK").Return("block:self")
+	sh.EXPECT().CmdCapture("rex", "split", "--json", "-b", "block:self", "--", "sh", "-c", "npm test").Return(`{}`, nil)
+
+	_, err := New(os, sh, false).SplitPane(model.MuxPaneOpts{Command: "npm test"})
+
+	require.NoError(t, err)
+}
