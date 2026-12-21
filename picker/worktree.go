@@ -389,7 +389,7 @@ func (m *WorktreeModel) applyFilter() {
 		return
 	}
 
-	matches := rankMatches(fuzzy.FindFromNoSort(pattern, m.allItems))
+	matches := rankMatches(pattern, fuzzy.FindFromNoSort(pattern, m.allItems))
 	filtered := make([]filteredWorktree, len(matches))
 	for i, match := range matches {
 		item := m.allItems[match.Index]
