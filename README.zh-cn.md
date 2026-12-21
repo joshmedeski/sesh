@@ -947,7 +947,7 @@ bind -N "last-session (via sesh) " L run-shell "sesh last"
 
 `sesh scripts` 会查找当前会话目录中的项目脚本并在其中运行。它按以下顺序查找：
 
-1. `sesh.toml` 中该会话的 `scripts` 表
+1. `sesh.toml` 中与会话同名（若没有，则以会话目录为 `path`）的 `[[session]]` 的 `scripts` 表
 2. `justfile` 中的 recipe（用 `just` 运行，跳过私有 recipe）
 3. `Makefile` 中的目标（用 `make` 运行）
 4. `package.json` 中的脚本，用当前文件夹或上级文件夹中最近的锁文件对应的包管理器运行（因此 monorepo 中的包会使用工作区的包管理器）：`bun`、`pnpm`、`yarn` 或 `npm`，没有锁文件时使用 `npm`

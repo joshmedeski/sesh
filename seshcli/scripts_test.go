@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/joshmedeski/sesh/v2/connector"
+	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/mux"
 	"github.com/joshmedeski/sesh/v2/oswrap"
@@ -66,7 +67,7 @@ func names(scripts []model.Script) []string {
 func TestListScripts(t *testing.T) {
 	t.Run("nothing to run", func(t *testing.T) {
 		session := model.SeshSession{Name: "proj", Path: t.TempDir()}
-		assert.Empty(t, listScripts(model.Config{}, oswrap.NewOs(), shell.NewMockShell(t), session))
+		assert.Empty(t, listScripts(model.Config{}, oswrap.NewOs(), home.NewMockHome(t), shell.NewMockShell(t), session))
 	})
 
 	t.Run("every source in priority order, the first with a name winning", func(t *testing.T) {
@@ -84,7 +85,7 @@ func TestListScripts(t *testing.T) {
 			{Name: "other", Scripts: map[string]string{"build": "nope"}},
 		}}
 
-		got := listScripts(config, oswrap.NewOs(), sh, model.SeshSession{Name: "proj", Path: dir})
+		got := listScripts(config, oswrap.NewOs(), home.NewMockHome(t), sh, model.SeshSession{Name: "proj", Path: dir})
 
 		assert.Equal(t, []string{
 			"dev config", "test config",
@@ -95,13 +96,41 @@ func TestListScripts(t *testing.T) {
 		assert.Equal(t, model.Script{Name: "db::migrate", Source: "just", Command: "just 'db::migrate'"}, got[3])
 	})
 
+	t.Run("a renamed session finds its config by path", func(t *testing.T) {
+		dir := t.TempDir()
+		h := home.NewMockHome(t)
+		h.EXPECT().ExpandPath("~/other").Return(filepath.Join(dir, "other"), nil)
+		h.EXPECT().ExpandPath("~/proj").Return(dir, nil)
+		config := model.Config{SessionConfigs: []model.SessionConfig{
+			{Name: "nameless", Scripts: map[string]string{"build": "nope"}},
+			{Name: "other", Path: "~/other", Scripts: map[string]string{"build": "nope"}},
+			{Name: "proj", Path: "~/proj", Scripts: map[string]string{"hud": "hud"}},
+		}}
+
+		got := listScripts(config, oswrap.NewOs(), h, shell.NewMockShell(t), model.SeshSession{Name: "renamed", Path: dir})
+
+		assert.Equal(t, []model.Script{{Name: "hud", Source: "config", Command: "hud"}}, got)
+	})
+
+	t.Run("a name match wins over a path match", func(t *testing.T) {
+		dir := t.TempDir()
+		config := model.Config{SessionConfigs: []model.SessionConfig{
+			{Name: "here", Path: "~/proj", Scripts: map[string]string{"build": "nope"}},
+			{Name: "proj", Scripts: map[string]string{"hud": "hud"}},
+		}}
+
+		got := listScripts(config, oswrap.NewOs(), home.NewMockHome(t), shell.NewMockShell(t), model.SeshSession{Name: "proj", Path: dir})
+
+		assert.Equal(t, []string{"hud config"}, names(got))
+	})
+
 	t.Run("just docs are kept", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFiles(t, dir, map[string]string{"justfile": ""})
 		sh := shell.NewMockShell(t)
 		sh.EXPECT().CmdInDir(dir, "just", "--dump", "--dump-format", "json").Return(justDumpJSON, nil)
 
-		got := listScripts(model.Config{}, oswrap.NewOs(), sh, model.SeshSession{Path: dir})
+		got := listScripts(model.Config{}, oswrap.NewOs(), home.NewMockHome(t), sh, model.SeshSession{Path: dir})
 
 		assert.Equal(t, model.Script{Name: "test", Source: "just", Command: "just 'test'", Description: "Run tests"}, got[1])
 	})
@@ -112,7 +141,7 @@ func TestListScripts(t *testing.T) {
 		sh := shell.NewMockShell(t)
 		sh.EXPECT().CmdInDir(dir, "just", "--dump", "--dump-format", "json").Return("", errors.New("not installed"))
 
-		got := listScripts(model.Config{}, oswrap.NewOs(), sh, model.SeshSession{Path: dir})
+		got := listScripts(model.Config{}, oswrap.NewOs(), home.NewMockHome(t), sh, model.SeshSession{Path: dir})
 
 		assert.Equal(t, []string{"build package.json", "dev package.json"}, names(got))
 		assert.Equal(t, model.Script{Name: "build", Source: "package.json", Command: "npm run 'build'", Description: "vite build"}, got[0])

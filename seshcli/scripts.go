@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/mux"
 	"github.com/joshmedeski/sesh/v2/oswrap"
@@ -193,18 +194,29 @@ func sessionScripts(cmd *cobra.Command, base *BaseDeps) (*Deps, model.SeshSessio
 	if !exists {
 		return nil, model.SeshSession{}, nil, fmt.Errorf("no attached session to find scripts in")
 	}
-	return deps, session, listScripts(deps.Config, deps.Os, deps.Shell, session), nil
+	return deps, session, listScripts(deps.Config, deps.Os, deps.Home, deps.Shell, session), nil
 }
 
-func listScripts(config model.Config, o oswrap.Os, sh shell.Shell, session model.SeshSession) []model.Script {
-	var configured []model.Script
+func configuredScripts(config model.Config, h home.Home, session model.SeshSession) map[string]string {
+	if i := slices.IndexFunc(config.SessionConfigs, func(sc model.SessionConfig) bool { return sc.Name == session.Name }); i >= 0 {
+		return config.SessionConfigs[i].Scripts
+	}
 	for _, sc := range config.SessionConfigs {
-		if sc.Name != session.Name {
+		if sc.Path == "" {
 			continue
 		}
-		for _, name := range slices.Sorted(maps.Keys(sc.Scripts)) {
-			configured = append(configured, model.Script{Name: name, Source: "config", Command: sc.Scripts[name]})
+		if path, err := h.ExpandPath(sc.Path); err == nil && filepath.Clean(path) == filepath.Clean(session.Path) {
+			return sc.Scripts
 		}
+	}
+	return nil
+}
+
+func listScripts(config model.Config, o oswrap.Os, h home.Home, sh shell.Shell, session model.SeshSession) []model.Script {
+	commands := configuredScripts(config, h, session)
+	var configured []model.Script
+	for _, name := range slices.Sorted(maps.Keys(commands)) {
+		configured = append(configured, model.Script{Name: name, Source: "config", Command: commands[name]})
 	}
 
 	var scripts []model.Script

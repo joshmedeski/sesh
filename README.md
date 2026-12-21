@@ -950,7 +950,7 @@ bind -N "last-session (via sesh) " L run-shell "sesh last"
 
 `sesh scripts` finds the project scripts in the current session's directory and runs them there. It looks in these sources, in order:
 
-1. the session's `scripts` table in `sesh.toml`
+1. the `scripts` table in `sesh.toml` of the `[[session]]` with the session's name (or, failing that, its directory as `path`)
 2. recipes in a `justfile` (run with `just`, skipping private recipes)
 3. targets in a `Makefile` (run with `make`)
 4. scripts in `package.json`, run with the package manager of the nearest lockfile in this folder or a parent (so a package in a monorepo uses the workspace's): `bun`, `pnpm`, `yarn` or `npm`, and `npm` when there's none
