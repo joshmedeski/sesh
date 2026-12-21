@@ -46,6 +46,7 @@ func NewRootCommand(version string) *cobra.Command {
 		NewWindowCommand(base),
 		NewWorktreeCommand(base),
 		NewURLCommand(base),
+		NewRexCommand(),
 	)
 
 	return rootCmd

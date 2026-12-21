@@ -1,4 +1,4 @@
-.TH SESH 1 "2026-12-17" "sesh" "Smart session manager for the terminal"
+.TH SESH 1 "2026-12-20" "sesh" "Smart session manager for the terminal"
 .SH NAME
 sesh - Smart session manager for the terminal
 .SH SYNOPSIS
@@ -320,6 +320,41 @@ Rename a tmux session, optionally enriching it with its issue title
 .RS 4
 \fB--enrich\fP
 Rename the session to include its issue title
+.RE
+.TP
+\fBrex\fP
+.RS 4
+Set up the sesh plugin for Rex
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBinstall\fP
+.RS 4
+Add the sesh plugin to Rex's init\&.lua
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-y, --yes\fP
+apply the changes without asking
+.RE
+.TP
+\fBlua\fP
+.RS 4
+Print the Rex plugin module
+.RE
+.TP
+\fBuninstall\fP
+.RS 4
+Remove the sesh plugin from Rex's init\&.lua
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-y, --yes\fP
+apply the changes without asking
+.RE
 .RE
 .TP
 \fBroot\fP
