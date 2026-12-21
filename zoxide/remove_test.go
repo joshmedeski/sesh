@@ -12,7 +12,7 @@ import (
 func TestRemove(t *testing.T) {
 	t.Run("substitutes the path into the default zoxide command", func(t *testing.T) {
 		mockShell := new(shell.MockShell)
-		zoxide := NewZoxide(mockShell, model.FrecencyConfig{})
+		zoxide := NewRealZoxide(mockShell, model.FrecencyConfig{})
 		mockShell.EXPECT().
 			PrepareCmd("zoxide remove {}", map[string]string{"{}": "/Users/joshmedeski/c/sesh/v2"}).
 			Return([]string{"zoxide", "remove", "/Users/joshmedeski/c/sesh/v2"}, nil)
@@ -36,7 +36,7 @@ func TestRemove(t *testing.T) {
 
 	t.Run("returns the error when the command fails", func(t *testing.T) {
 		mockShell := new(shell.MockShell)
-		zoxide := NewZoxide(mockShell, model.FrecencyConfig{})
+		zoxide := NewRealZoxide(mockShell, model.FrecencyConfig{})
 		mockShell.EXPECT().
 			PrepareCmd("zoxide remove {}", map[string]string{"{}": "/tmp/gone"}).
 			Return([]string{"zoxide", "remove", "/tmp/gone"}, nil)

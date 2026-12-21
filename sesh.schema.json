@@ -10,6 +10,11 @@
       "description": "Enable caching for improved performance",
       "default": false
     },
+    "cache_multiplexer": {
+      "type": "boolean",
+      "description": "Also cache the multiplexer's sessions (tmux or rex). Only applies when cache is true. Keep the cache fresh with `sesh cache refresh` from multiplexer hooks",
+      "default": false
+    },
     "strict_mode": {
       "type": "boolean",
       "description": "Disallow unknown fields in the configuration file",
@@ -108,6 +113,24 @@
       "description": "Which multiplexer backend sessions live in. \"auto\" picks herdr when sesh runs inside a herdr pane (HERDR_ENV is set), herdr-app inside a Herdr desktop app terminal (HC_TERMINAL_ID is set), rex inside a Rex terminal outside tmux (REX_BLOCK is set and TMUX is not), and tmux everywhere else",
       "default": "auto"
     },
+    "scripts": {
+      "type": "object",
+      "description": "Defaults for `sesh scripts run` and `sesh scripts picker`",
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "type": "string",
+          "enum": ["split", "window"],
+          "description": "Where a script runs when neither --split nor --window is passed",
+          "default": "split"
+        },
+        "keep": {
+          "type": "boolean",
+          "description": "Keep the split or window open after the script succeeds. In the picker, ctrl+enter flips it for one run",
+          "default": false
+        }
+      }
+    },
     "rex": {
       "type": "object",
       "description": "Settings for the rex multiplexer",
@@ -176,7 +199,7 @@
     },
     "frecency": {
       "type": "object",
-      "description": "Override the frecency directory-jumping backend commands to use an alternative to zoxide (e.g. fasd, autojump, memy). Empty fields fall back to the zoxide defaults.",
+      "description": "Use an external frecency backend (e.g. zoxide, fasd, autojump, memy) instead of the built-in store. Setting any command switches to the external backend, and the commands left empty fall back to the zoxide defaults.",
       "properties": {
         "list_command": {
           "type": "string",
@@ -202,8 +225,13 @@
       "additionalProperties": false
     },
     "tui": {
+      "allOf": [{ "$ref": "#/properties/picker" }],
+      "deprecated": true,
+      "description": "Deprecated: use [picker]. [tui] is still read when there's no [picker] table, but may be removed in a future release"
+    },
+    "picker": {
       "type": "object",
-      "description": "Settings for the Sesh Picker TUI",
+      "description": "Settings for the sesh pickers",
       "properties": {
         "show_icons": {
           "type": "boolean",
@@ -269,6 +297,25 @@
           "type": "boolean",
           "description": "Show the cached GitHub issue title after the name of each session under a [[worktree]] root in the picker TUI, and match it when filtering",
           "default": false
+        },
+        "keys": {
+          "type": "object",
+          "description": "Keys for each picker action, replacing that action's defaults. An empty list unbinds it. keep, swap, and swap_keep only apply to `sesh scripts picker`",
+          "properties": {
+            "accept": { "$ref": "#/definitions/pickerKeys" },
+            "cancel": { "$ref": "#/definitions/pickerKeys" },
+            "up": { "$ref": "#/definitions/pickerKeys" },
+            "down": { "$ref": "#/definitions/pickerKeys" },
+            "half_page_up": { "$ref": "#/definitions/pickerKeys" },
+            "half_page_down": { "$ref": "#/definitions/pickerKeys" },
+            "mark": { "$ref": "#/definitions/pickerKeys" },
+            "kill": { "$ref": "#/definitions/pickerKeys" },
+            "preview": { "$ref": "#/definitions/pickerKeys" },
+            "keep": { "$ref": "#/definitions/pickerKeys" },
+            "swap": { "$ref": "#/definitions/pickerKeys" },
+            "swap_keep": { "$ref": "#/definitions/pickerKeys" }
+          },
+          "additionalProperties": false
         },
     "preview_border": {
           "type": "string",
@@ -402,6 +449,11 @@
           "icon": {
             "type": "string",
             "description": "Icon shown for this session in the picker instead of its source glyph. Any string: a nerd font glyph or an emoji. Picker-only; `sesh list` keeps the source glyph."
+          },
+          "scripts": {
+            "type": "object",
+            "description": "Scripts for `sesh scripts`, keyed by name, e.g. { build = \"make\", dev = \"air\" }. Each runs in this session's directory and replaces a detected script with the same name",
+            "additionalProperties": { "type": "string" }
           },
           "startup_command": {
             "type": "string",
@@ -590,6 +642,11 @@
   },
   "additionalProperties": false,
   "definitions": {
+    "pickerKeys": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Keys like \"enter\", \"shift+enter\", or \"ctrl+d\""
+    },
     "panes": {
       "type": "array",
       "description": "Names of [[pane]] entries to split into the window, in order. The window's own pane stays first. On [[session]], [[wildcard]] and [default_session] this is the session's first window",

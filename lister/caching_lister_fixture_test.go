@@ -51,6 +51,8 @@ type fakeTmux struct {
 	sessionCalls atomic.Int32
 }
 
+func (t *fakeTmux) IsAttached() bool { return false }
+
 func (t *fakeTmux) set(sessions ...*model.MuxSession) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

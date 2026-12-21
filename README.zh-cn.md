@@ -22,10 +22,10 @@
 
 </div>
 
-Sesh 是一个 CLI 工具，可帮助您使用 zoxide 快速轻松地创建和管理终端多路复用器会话。它支持 [tmux](https://github.com/tmux/tmux)、[herdr](https://herdr.dev)（包括其终端界面和桌面应用）和 [Rex](https://www.superlogical.com/rex)。
+Sesh 是一个 CLI 工具，可帮助您快速轻松地创建和管理终端多路复用器会话。它支持 [tmux](https://github.com/tmux/tmux)、[herdr](https://herdr.dev)（包括其终端界面和桌面应用）和 [Rex](https://www.superlogical.com/rex)。
 
 - **智能创建会话** - 根据 git 仓库、git 远程或目录自动为会话命名
-- **集成 zoxide** - 立即跳转到您最常用的项目
+- **frecency 排名** - 立即跳转到您最常用的项目，内置存储可导入您的 zoxide 历史
 - **会话配置** - 在 `sesh.toml` 中为每个项目定义启动命令、窗口、窗格和预览命令
 - **通配符配置** - 将设置应用于所有匹配 glob 模式的项目
 - **内置选择器** - 交互式会话选择器，也可以与 fzf、television 或 gum 集成
@@ -164,8 +164,8 @@ sudo zypper addlock sesh
 sudo dnf config-manager addrepo --from-repofile=https://joshmedeski.github.io/sesh/rpm/sesh.repo
 sudo dnf install sesh
 
-# RHEL / Rocky / Alma 9+（dnf4，zoxide 来自 EPEL）
-sudo dnf install epel-release dnf-plugins-core
+# RHEL / Rocky / Alma 9+（dnf4）
+sudo dnf install dnf-plugins-core
 sudo dnf config-manager --add-repo https://joshmedeski.github.io/sesh/rpm/sesh.repo
 sudo dnf install sesh
 ```
@@ -428,13 +428,42 @@ npx skills add joshmedeski/sesh
 
 请参阅 [多路复用器](#多路复用器) 了解如何选择。
 
-### 用于目录的 zoxide
+### 目录的 frecency 排名
 
-[zoxide](https://github.com/ajeetdsouza/zoxide) 是 `cd` 的一个极速替代品，可以跟踪您最常用的目录。Sesh 使用 zoxide 来管理您的项目。您必须先设置 zoxide，但一旦完成，您就可以使用它快速跳转到您最常用的目录。
+Sesh 按 frecency（您使用目录的频率和最近程度）对目录排名，并将它们列在会话之后。排名保存在纯文本文件 `$XDG_DATA_HOME/sesh/frecency.txt`（默认为 `~/.local/share/sesh/frecency.txt`）中，格式和评分方式与 [zoxide](https://github.com/ajeetdsouza/zoxide) 的 `db.txt` 相同。无需任何其他工具，列出或连接时也不会启动额外的进程。
+
+Sesh 从您连接的目录中学习。每次 `sesh connect` 都会记录一次访问，因此请通过 sesh 打开目录，而不是 `cd` 进入：您工作的目录会拥有自己的会话，回到它只需一次连接。新目录在您第一次连接到它之后就会出现在列表中，例如 `sesh connect ~/c/new-project`。
+
+如果还想对您 `cd` 进入的目录排名，请[继续使用 zoxide 作为后端](#从-zoxide-迁移)。它的 shell 钩子会继续学习，sesh 会列出它的排名。
+
+这些行仍保留来源标签 `zoxide`（用于 `-z`、`--json`、`sort_order`、图标等），因此现有的配置和脚本可以继续工作。
+
+#### 从 zoxide 迁移
+
+sesh 第一次需要存储而它尚不存在时，会导入 zoxide 的数据库并打印一行提示。它会从 `$_ZO_DATA_DIR` 或 zoxide 的默认数据目录读取 zoxide 的 `db.txt`（zoxide 0.11 及更高版本）或 `db.zo`（0.10 及更早版本），因此导入的目录会保留准确的排名和分数。当两个文件都无法读取时，它会改为导入 `zoxide query --list --score` 的输出，这样会保留顺序，但不保留准确的分数。
+
+如需导入 zoxide 之后记录的内容，请再次运行导入：
+
+```sh
+sesh frecency import zoxide
+```
+
+重复运行是安全的：两边都有的目录会保留较大的排名和较新的时间戳，因此运行两次不会有任何变化，sesh 记录的访问也会保留。
+
+如果您只是通过 sesh 使用 zoxide，可以从 shell 配置中删除 `zoxide init`。否则它的钩子会继续把访问记录到 zoxide，而不是 sesh。
+
+如果想继续使用 zoxide 作为后端，请设置任意一个 `[frecency]` 命令，例如：
+
+```toml
+[frecency]
+list_command = "zoxide query --list --score"
+```
+
+未设置的命令会回退到 zoxide 的命令。请参阅 [自定义 frecency 后端](#自定义-frecency-后端fasdautojump-等)。
 
 ### 基本用法
 
-一旦您的多路复用器和 zoxide 设置好，`sesh list` 将列出您所有的会话和 zoxide 结果，而 `sesh connect {session}` 将连接到一个会话（如果尚不存在，则自动创建）。最好通过将其集成到您的 shell 和多路复用器中来使用。以下示例使用 tmux。
+一旦您的多路复用器设置好，`sesh list` 将列出您所有的会话和 zoxide 结果，而 `sesh connect {session}` 将连接到一个会话（如果尚不存在，则自动创建）。最好通过将其集成到您的 shell 和多路复用器中来使用。以下示例使用 tmux。
 
 #### fzf
 
@@ -525,7 +554,7 @@ sesh list --format '{fg:gray}{source}{/fg} {fg:bright-cyan}{active_window_name}{
 
 活动窗口名称通过一次 tmux 调用实时获取，并且仅在格式使用了活动窗口名称占位符时才会获取。tmux 查询失败只会让这些占位符为空。`--format` 不能与 `--json` 一起使用。
 
-`sesh list --json` 报告连接时实际会使用的内容：每个会话解析后的 `Icon`（与选择器显示的相同）、它的 `Alias`、`AliasAutoConnect` 和 `Tmuxp`、匹配的 `Wildcard` 模式，以及应用了 `[[wildcard]]` 和 `[default_session]` 回退后的 `StartupCommand`、`PreviewCommand`、`WindowNames` 和 `WindowConfigs`。无论是否设置了 `[tui] show_windows`，tmux 会话都包含其实时的 `TmuxWindows`（`Name`、`Index`、`Path`、`Active`）。位于 `[[worktree]]` 根目录下的会话包含 `Worktree`（`Repo`、`Number`、`Title`、`State`、`Name`、`RefType`），其中 `Title` 和 `State` 读取自 `sesh worktree list` 填充的 issue 缓存。`RefType` 报告 forge 引用类型（`"issue"` 或 `"pull_request"`），而 `Name` 以 forge 特定的形式携带 worktree 目录名：例如，GitLab 合并请求 worktree 报告 `Number: 101`、`Name: "mr-101"` 和 `RefType: "pull_request"`，而名为 `101` 的目录报告 `Name: "101"` 和 `RefType: "issue"`。其他会话均为 `null`。
+`sesh list --json` 报告连接时实际会使用的内容：每个会话解析后的 `Icon`（与选择器显示的相同）、它的 `Alias`、`AliasAutoConnect` 和 `Tmuxp`、匹配的 `Wildcard` 模式，以及应用了 `[[wildcard]]` 和 `[default_session]` 回退后的 `StartupCommand`、`PreviewCommand`、`WindowNames` 和 `WindowConfigs`。无论是否设置了 `[picker] show_windows`，tmux 会话都包含其实时的 `TmuxWindows`（`Name`、`Index`、`Path`、`Active`）。位于 `[[worktree]]` 根目录下的会话包含 `Worktree`（`Repo`、`Number`、`Title`、`State`、`Name`、`RefType`），其中 `Title` 和 `State` 读取自 `sesh worktree list` 填充的 issue 缓存。`RefType` 报告 forge 引用类型（`"issue"` 或 `"pull_request"`），而 `Name` 以 forge 特定的形式携带 worktree 目录名：例如，GitLab 合并请求 worktree 报告 `Number: 101`、`Name: "mr-101"` 和 `RefType: "pull_request"`，而名为 `101` 的目录报告 `Name: "101"` 和 `RefType: "issue"`。其他会话均为 `null`。
 
 任意格式化的行只是显示输出，`sesh connect` 不会将其解析回来。使用 fzf 时，请将原始会话名称保留在隐藏字段中，只显示格式化字段：
 
@@ -914,6 +943,60 @@ set -g detach-on-destroy off  # 关闭会话时不要退出 tmux
 bind -N "last-session (via sesh) " L run-shell "sesh last"
 ```
 
+### 运行项目脚本
+
+`sesh scripts` 会查找当前会话目录中的项目脚本并在其中运行。它按以下顺序查找：
+
+1. `sesh.toml` 中该会话的 `scripts` 表
+2. `justfile` 中的 recipe（用 `just` 运行，跳过私有 recipe）
+3. `Makefile` 中的目标（用 `make` 运行）
+4. `package.json` 中的脚本，用当前文件夹或上级文件夹中最近的锁文件对应的包管理器运行（因此 monorepo 中的包会使用工作区的包管理器）：`bun`、`pnpm`、`yarn` 或 `npm`，没有锁文件时使用 `npm`
+
+当多个来源有同名脚本时，按上述顺序排在前面的来源优先，因此会话 `scripts` 表中的脚本会替换检测到的同名脚本。
+
+```sh
+sesh scripts list            # 脚本名称，每行一个
+sesh scripts list --json     # 每个脚本的名称、来源、命令和描述
+sesh scripts picker          # 选择一个并运行
+sesh scripts run build       # 按名称运行
+sesh scripts run test -w -k  # 在新窗口中运行，并保持打开
+```
+
+脚本会在当前窗格旁的分屏窗格中运行，或者加上 `--window`（`-w`）在以脚本命名的新窗口中运行。无法分屏的多路复用器（如 Herdr 桌面应用）会改为打开窗口。
+
+分屏或窗口在脚本成功时关闭，失败时保持打开，以便您查看错误。`--keep`（`-k`）则无论如何都保持打开。在 herdr 中，脚本会输入到新窗格的 shell 中，因此总是保持打开。
+
+默认值在 `[scripts]` 中设置；`--split`（`-s`）和 `--window` 会覆盖 `target`，`--keep` 会开启保持打开：
+
+```toml
+[scripts]
+target = "window"  # "split"（默认）或 "window"
+keep = true        # 脚本成功后仍保持分屏或窗口打开
+```
+
+在选择器中，<kbd>enter</kbd> 上的修饰键会为本次运行翻转这些默认值：
+
+| 按键 | 运行位置 | 输出 |
+|---|---|---|
+| <kbd>enter</kbd> | 默认 | 默认 |
+| <kbd>ctrl+enter</kbd> | 默认 | 翻转 |
+| <kbd>shift+enter</kbd> | 另一种（分屏 ↔ 窗口） | 默认 |
+| <kbd>ctrl+shift+enter</kbd> | 另一种 | 翻转 |
+
+这些按键可以在 [`[picker.keys]`](#选择器按键) 中修改，并且只有在终端上报时才能传到选择器。
+
+额外的参数会传给脚本。以 `-` 开头的参数前要加 `--`，这样 sesh 不会把它们当作自己的标志：`sesh scripts run dev -- --port 3000` 会运行 `pnpm run dev -- --port 3000`。
+
+在您的 `tmux.conf` 中绑定它：
+
+```sh
+bind -N "scripts (via sesh)" R display-popup -E -w 60% -h 60% "sesh scripts picker"
+bind -N "build (via sesh)" b run-shell "sesh scripts run build"
+bind -N "dev server (via sesh)" D run-shell "sesh scripts run dev --window --keep"
+```
+
+在 Rex 弹出层中，将 `SESH_REX_BLOCK` 设为打开弹出层的 block，这样 `--split` 会分割该 block，而不是弹出层本身。
+
 ### 用 GitHub issue 标题丰富会话名称
 
 `sesh` 可以重命名会话，使其包含分支对应的 GitHub issue 标题，例如
@@ -937,6 +1020,7 @@ set-hook -g session-created 'run-shell -b "sesh rename --enrich"'
 和 PR（标题、状态和正文），其他页面则以 markdown 形式显示。
 sesh 会自行提取页面的主要内容；设置 `preview_command` 或安装
 [defuddle](https://github.com/kepano/defuddle) 即可改用它们。
+`sesh url <url>...` 会直接打开给定的 URL，不读取窗格，也不显示选择器。
 
 除了 `http(s)`、`ftp` 和 `file` URL，它还能识别裸 `www.` 域名、IP 地址、`git@` 远程地址、
 带引号的 `"org/repo"` 字符串、JS/TS `import` 包名，以及 `#1234`——它会链接到
@@ -1085,93 +1169,102 @@ all_hosts = true
 远程会话显示为 `<会话>@<主机>`（例如 `api@Mini`）。它们与本地会话一起按 Rex 应用最近一次显示的时间排序，因此 `sesh last` 可以在机器之间跳转。连接时 sesh 会请求 Rex 应用显示该远程会话，所以应用也需要已连接到该主机。2 秒内无法连接的主机不会出现在列表中。
 
 > [!NOTE]
-> 每台远程机器也需要配置好 sesh，否则机器之间的切换会失效。在每台主机上安装 sesh，在其 `sesh.toml` 中设置 `all_hosts = true`，把你的其他机器加入它的 `rex hosts`，并把[选择器弹窗与快捷键](#选择器弹窗与快捷键)中的 Rex action 添加到它的 `init.lua`。否则，当前显示的是该机器上的会话时，选择器和 `sesh last` 都无法使用。
+> 每台远程机器也需要配置好 sesh，否则机器之间的切换会失效。在每台主机上安装 sesh，在其 `sesh.toml` 中设置 `all_hosts = true`，把你的其他机器加入它的 `rex hosts`，并在该主机上运行 `sesh rex install`（参见 [Rex 插件](#rex-插件)）。否则，当前显示的是该机器上的会话时，选择器和 `sesh last` 都无法使用。
 
-##### 选择器弹窗与快捷键
+##### Rex 插件
 
-要在 Rex 弹窗中打开 `sesh picker`（支持别名、预览和图标）和 `sesh url`，并用 `sesh last` 跳回上一个会话，请在 Rex 的 `init.lua`（`~/.config/rex/init.lua`）中添加以下 action，然后运行 `rex config reload`：
+sesh 自带一个 Rex 插件，它的选择器在终端弹窗中打开 sesh TUI，也可以实验性地改为在 Rex 自带的命令面板中打开。它还能用 `sesh last` 跳回上一个会话等，并保持缓存最新。用以下命令安装：
 
-```lua
-local home = os.getenv("HOME")
-local sesh = home .. "/go/bin/sesh"
-local rex_dir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
-
-local function run_sesh(ctx, args)
-  local r = rex.exec({ sesh, unpack(args) }, {
-    env = {
-      HOME = home,
-      PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir,
-      REX_BLOCK = ctx.block_id or "rex",
-      SESH_REX_CLIENT = ctx.client_id or "",
-    },
-    timeout = 10,
-  })
-  if r == nil or not r.ok then
-    error(r and r.stderr or ("sesh " .. args[1] .. " failed"), 0)
-  end
-  return r.stdout
-end
-
-local function popup(ctx, args, bounds)
-  local ok, err = rex.session.new_layer({
-    bounds = bounds,
-    focus = true,
-    layout = rex.layout.block({
-      flavor = "com.superlogical.terminal.shell",
-      options = { command = { "env", "SESH_REX_CLIENT=" .. (ctx.client_id or ""), sesh, unpack(args) } },
-    }),
-  })
-  if ok == nil then
-    error(err, 0)
-  end
-end
-
-rex.action({
-  name = "sesh_pick",
-  title = "Sesh Picker",
-  category = "Sessions",
-  run = function(ctx)
-    popup(ctx, { "picker" }, { 0.1, 0.1, 0.8, 0.8 })
-  end,
-})
-
-rex.action({
-  name = "sesh_url",
-  title = "Sesh Open URLs",
-  category = "Sessions",
-  run = function(ctx)
-    if run_sesh(ctx, { "url", "--list" }):match("^%s*$") then
-      error("No URLs in this pane", 0)
-    end
-    popup(ctx, { "url" }, { 0.25, 0.1, 0.5, 0.8 })
-  end,
-})
-
-rex.action({
-  name = "sesh_last",
-  title = "Sesh Last Session",
-  category = "Sessions",
-  run = function(ctx)
-    run_sesh(ctx, { "last" })
-  end,
-})
-
-rex.bind("cmd+k", "sesh_pick")
-rex.bind("cmd+l", "sesh_last")
-rex.bind("cmd+o", "sesh_url")
+```sh
+sesh rex install
 ```
 
-- 将 `sesh` 设置为 `which sesh` 输出的路径。Rex 运行 action 时不会使用你 shell 的 `PATH`，因此请使用完整路径。
-- `sesh_pick` 会在占窗口 80% 的图层中打开选择器。选中会话后会切换过去，弹窗随之关闭。可以照常传入参数，例如 `{ "picker", "--icons" }`。
-- `sesh_url` 会在一个较窄的弹窗中列出弹窗后面那个窗格中的链接。它会先运行 `sesh url --list` 检查，因此没有链接的窗格会显示“No URLs in this pane”提示，而不是闪一下空弹窗。在两处 `url` 调用中都加上 `"--history", "2000"` 即可同时搜索回滚历史。
-- `sesh_last` 和链接检查通过 `rex.exec` 运行，其环境变量几乎为空：`PATH` 必须包含 `rex` 可执行文件所在的目录（即 Rex Server 应用中的 `rex_dir`），`REX_BLOCK` 则告诉 sesh 它代表哪个窗格运行。
-- `bounds` 为 `{ x, y, 宽度, 高度 }`，取值是相对窗口的比例。
-- `SESH_REX_CLIENT` 告诉 sesh 是哪个 Rex 应用按下了快捷键，因此开启 `all_hosts` 后，即使多个应用显示同一个会话，切换也会发生在该应用中。
-- 切换会话需要开启 **Remote Control（远程控制）**（见上文）。
+它会在 Rex 的 `init.lua` 旁边写入一个小型加载器 `sesh.lua`，并在 `init.lua` 末尾添加以下带有建议快捷键的 `setup` 调用：
+
+```lua
+require("sesh").setup({
+  keys = {
+    picker = "cmd+k",
+    worktree_picker = "cmd+shift+k",
+    url = "cmd+o",
+    last = "cmd+l",
+    root = "cmd+9",
+    scripts = "cmd+r",
+  },
+})
+```
+
+它会先展示改动并询问确认（`--yes` 跳过询问），会跟随符号链接，并把改动前的 `init.lua` 备份为 `init.lua.bak`。然后运行 `rex config check`，检查失败时恢复原文件，最后运行 `rex config reload`。`init.lua` 的位置依次是 `$REX_CONFIG`、`$XDG_CONFIG_HOME/rex/init.lua`、`~/.config/rex/init.lua`。`sesh rex uninstall` 会删除该 `setup` 调用和加载器。
+
+每次加载配置时，加载器都会运行 `sesh rex lua`，它会输出内置在 sesh 二进制文件中的插件，因此插件始终与已安装的 sesh 版本一致。升级 sesh 后运行 `rex config reload` 即可。再次运行 `sesh rex install` 会更新加载器，但不会改动已有的 `require("sesh")` 调用以及你在其中设置的选项。
+
+| Action | `keys` 名称 | 作用 |
+| --- | --- | --- |
+| `sesh_picker` | `picker` | 从 `sesh list` 中选择会话并连接。在 `"ui"` 模式下，输入列表中没有的路径时，会相对当前窗格连接到该路径。 |
+| `sesh_worktree_picker` | `worktree_picker` | 从当前窗格所在仓库的 worktree 中选择一个，并运行 `sesh worktree connect`。 |
+| `sesh_url` | `url` | 选择当前窗格中的一个链接并打开。窗格中没有链接时显示提示。 |
+| `sesh_last` | `last` | 运行 `sesh last`。 |
+| `sesh_root` | `root` | 连接到当前窗格 git 根目录对应的会话。 |
+| `sesh_scripts` | `scripts` | 从当前会话的脚本中选择一个，并用 `sesh scripts run` 运行。会话中没有脚本时显示提示。 |
+
+插件只绑定 `keys` 中列出的快捷键，你可以修改或删除其中任意一个。`cmd+k` 会替换 Rex 自带的 Change Session。这些 action 名称是稳定的，因此也可以在 `init.lua` 的任意位置用 `rex.bind` 绑定它们，或用 `rex do sesh_picker` 运行。
+
+`sesh_picker` 接受可选的 `source` 参数，会传给 `sesh list --source`，因此可以让某个快捷键只显示一个来源：
+
+```lua
+rex.bind("cmd+e", "sesh_picker", { source = "running" })
+rex.bind("cmd+shift+r", "sesh_picker", { source = "zoxide" })
+```
+
+`keys.scripts_run` 把快捷键直接绑定到项目脚本，在当前会话中运行 `sesh scripts run`，不经过选择器。值可以是脚本名，也可以是脚本名加参数的列表。每一项对应一个 `sesh_scripts_run_<name>_<flags>` action，例如 `sesh_scripts_run_build_split`：
+
+```lua
+require("sesh").setup({
+  keys = {
+    scripts_run = {
+      ["cmd+b"] = "build",
+      ["cmd+shift+b"] = { "build", "--split" },
+      ["cmd+d"] = { "dev", "--window", "--keep" },
+    },
+  },
+})
+```
+
+未传 `--split`、`--window` 或 `--keep` 时，脚本在哪里运行、运行后是否保持打开，由 `sesh.toml` 中的 [`[scripts]`](#运行项目脚本) 决定。
+
+每个选择器有两种模式。`"terminal"` 是默认值，在由 `bounds` 定位的弹窗中打开 sesh TUI（`sesh picker`、`sesh worktree picker`、`sesh url`、`sesh scripts picker`），带有预览和 TUI 的快捷键。`"ui"` 是实验性的，使用 Rex 的命令面板。顶层的 `mode` 设置所有选择器，选择器自己的 `mode` 会覆盖它：
+
+```lua
+require("sesh").setup({
+  mode = "ui",
+  worktree_picker = { mode = "terminal" },
+  scripts = { mode = "terminal", bounds = { 0.2, 0.3, 0.6, 0.4 }, args = { "--window" } },
+})
+```
+
+`"ui"` 模式缺少 TUI 的部分功能。命令面板的宽度是固定的且无法调整，因此较长的行（例如 worktree 标题）会被截断，`bounds` 也不起作用。输入别名不会像 [`alias_auto_connect`](#会话别名) 那样自动连接。没有预览，也没有 TUI 的快捷键。使用其他模式名会在加载配置时报错。
+
+`args` 为每种模式运行的命令添加参数，并替换该模式的默认参数：
+
+| 选择器 | `"ui"` 运行 | `"terminal"` 运行 | `bounds` 默认值 |
+| --- | --- | --- | --- |
+| `picker` | `sesh list --json`（默认 `--hide-attached --hide-duplicates`） | `sesh picker`（默认 `--hide-attached --hide-duplicates --preview`） | `{ 0.05, 0.05, 0.9, 0.9 }` |
+| `worktree_picker` | `sesh worktree list --json` | `sesh worktree picker` | `{ 0, 0, 1, 1 }` |
+| `url` | `sesh url --list` | `sesh url` 及事先运行的 `--list` 检查 | `{ 0.25, 0.1, 0.5, 0.8 }` |
+| `scripts` | `sesh scripts run` | `sesh scripts picker` | `{ 0.2, 0.3, 0.6, 0.4 }` |
+
+`bounds` 以窗口比例 `{ x, y, 宽, 高 }` 指定弹窗位置。在 `url.args` 中设置 `{ "--history", "2000" }` 会在两种模式下都搜索回滚记录，在 `scripts.args` 中设置 `{ "--window" }` 会在两种模式下都在新窗口中运行脚本。
+
+- `cache` 默认开启，会保持一个 `rex do` 脚本在后台运行，在会话被创建、关闭、重命名或切换时调用 `sesh cache refresh`（参见[缓存多路复用器会话](#缓存多路复用器会话)）。设为 `false` 可跳过。
+- `bin` 是 sesh 的路径。默认情况下，加载器先使用 `$SESH_BIN`，然后依次查找 `/opt/homebrew/bin`、`/usr/local/bin`、`~/go/bin`、`~/.local/bin`、Nix profile 和 mise shims 中的第一个 `sesh`。Rex 运行命令时不会使用你 shell 的 `PATH`。
+
+加载器也位于本仓库的 `rex/lua/sesh/init.lua`，因此可以用 Rex 插件管理器加载它，而不必运行 `sesh rex install`。对于 [Amber](https://github.com/rawnly/amber)，使用 `{ "joshmedeski/sesh", main = "sesh", opts = { ... } }`。仍然需要安装 sesh 二进制文件。
+
+切换会话需要开启 **Remote Control**（见上文）。
 
 ### 自定义 frecency 后端（fasd、autojump 等）
 
-Sesh 默认使用 [zoxide](https://github.com/ajeetdsouza/zoxide) 作为基于 frecency 的目录跳转后端，但您可以通过在 `[frecency]` 表中覆盖命令，将其指向 [fasd](https://github.com/clvv/fasd)、[fasder](https://github.com/khwang0/fasder)、[autojump](https://github.com/wting/autojump) 或 [memy](https://github.com/xvello/memy) 等替代工具。这对于同时跟踪文件 _和_ 目录的工具很有用，而 zoxide 只跟踪目录。
+Sesh 使用其[内置 frecency 存储](#目录的-frecency-排名)对目录排名，但您可以通过在 `[frecency]` 表中覆盖命令，将其指向 [zoxide](https://github.com/ajeetdsouza/zoxide)、[fasd](https://github.com/clvv/fasd)、[fasder](https://github.com/khwang0/fasder)、[autojump](https://github.com/wting/autojump) 或 [memy](https://github.com/xvello/memy) 等外部工具。这对于同时跟踪文件 _和_ 目录的工具很有用，而 zoxide 只跟踪目录。
 
 ```toml
 [frecency]
@@ -1184,7 +1277,7 @@ remove_command = "fasd -D {}"    # 删除路径（选择器中的 ctrl+x）
 - `{}` 占位符会被替换为查询字符串（`query_command`）或路径（`add_command`、`remove_command`），与 `preview_command` 使用的替换方式相同。
 - `list_command` 的输出按每行一个路径解析，frecency 最高的在前。如果行首有数字分数会被自动识别（如 zoxide 的 `--score`）；否则分数为 `0`。
 - 每个命令都作为单个可执行文件运行（不经过 shell），因此不支持管道和重定向。
-- 省略的字段会回退到 zoxide 的默认值（`zoxide query --list --score`、`zoxide query {}`、`zoxide add {}`、`zoxide remove {}`），因此不配置 `[frecency]` 表时行为不变。
+- 设置任意一个命令都会从内置存储切换到外部后端。省略的字段会回退到 zoxide 的默认值（`zoxide query --list --score`、`zoxide query {}`、`zoxide add {}`、`zoxide remove {}`）。不配置或为空的 `[frecency]` 表使用内置存储。
 - `sesh list` 输出中的来源标签仍为 `zoxide`，因此读取 `--json` 输出的现有集成可以继续工作。
 
 ### Schema（编辑器自动补全）
@@ -1341,7 +1434,7 @@ sort_order = [
 `group_separator` 会在选择器中的各 `sort_order` 组之间绘制一条淡色分隔线：
 
 ```toml
-[tui]
+[picker]
 group_separator = true
 ```
 
@@ -1353,10 +1446,10 @@ group_separator = true
 > [!WARNING]
 > 此功能为实验性功能，可能无法按预期工作。
 
-Sesh 可以缓存会话列表以加快重复调用。缓存是可选的，默认禁用。启用后，sesh 会将较慢的数据源（zoxide 和[自定义来源](#自定义来源)）的结果存储在 `$XDG_CACHE_HOME/sesh/sessions.v2.gob`（默认为 `~/.cache/sesh/sessions.v2.gob`），并使用 TTL 为 5 秒的 stale-while-revalidate 策略：
+Sesh 可以缓存会话列表以加快重复调用。缓存是可选的，默认禁用。启用后，sesh 会将较慢的数据源（[自定义来源](#自定义来源)和外部 [frecency 后端](#自定义-frecency-后端fasdautojump-等)）的结果存储在 `$XDG_CACHE_HOME/sesh/sessions.v2.gob`（默认为 `~/.cache/sesh/sessions.v2.gob`），并使用 TTL 为 5 秒的 stale-while-revalidate 策略。内置 frecency 存储只需读取一个文件，与缓存一样快，因此始终实时列出：
 
-- **冷启动**：缓存不存在，获取 zoxide 和自定义来源并写入缓存
-- **新鲜命中**（5 秒内）：使用缓存的 zoxide 和自定义来源结果
+- **冷启动**：缓存不存在，获取较慢的数据源并写入缓存
+- **新鲜命中**（5 秒内）：使用缓存的结果
 - **过期命中**（5 秒后）：使用缓存的结果，并在后台刷新缓存
 
 缓存也会在 `sesh connect` 和 `sesh mkdir` 之后自动刷新。
@@ -1365,11 +1458,11 @@ Sesh 可以缓存会话列表以加快重复调用。缓存是可选的，默认
 cache = true
 ```
 
-tmux 会话从不缓存。列出它们只是一次通过本地套接字的调用，只需几毫秒，因此每次列表都显示实时会话，缓存不会保存过时或为空的 tmux 会话列表。来自 `[[session]]` 块的会话以及 `--panes` 的窗格同样实时列出。数据源顺序、黑名单、`--hide-attached`、`--hide-duplicates` 和格式化的行为与未启用缓存时相同。
+默认情况下，tmux 会话从不缓存。列出它们只是一次通过本地套接字的调用，只需几毫秒，因此每次列表都显示实时会话，缓存不会保存过时或为空的 tmux 会话列表。来自 `[[session]]` 块的会话以及 `--panes` 的窗格同样实时列出。数据源顺序、黑名单、`--hide-attached`、`--hide-duplicates` 和格式化的行为与未启用缓存时相同。
 
 其他对 zoxide 或自定义来源的更改，包括通过 `sesh picker` 连接时添加的 zoxide 条目，会在下一次过期命中刷新后出现。运行 `sesh cache refresh` 可立即重新获取它们并重写缓存；缓存禁用时它不执行任何操作。无需为 `session-created` 和 `session-closed` 设置 tmux 钩子。
 
-如需在单次运行中跳过缓存，请向 `sesh list` 或 `sesh picker` 传入 `--no-cache`。它会实时获取 zoxide 和自定义来源并将其写回缓存，因此下一次使用缓存的启动也是最新的。缓存禁用时它不执行任何操作。
+如需在单次运行中跳过缓存，请向 `sesh list` 或 `sesh picker` 传入 `--no-cache`。它会实时获取较慢的数据源并将其写回缓存，因此下一次使用缓存的启动也是最新的。缓存禁用时它不执行任何操作。
 
 ```sh
 sesh list --no-cache
@@ -1378,12 +1471,36 @@ sesh picker --no-cache
 
 fzf 选择器中的终止绑定（如上例中的 `ctrl-d`）无需 `sesh cache refresh`：下一次 `sesh list` 会实时读取 tmux 会话。
 
-### 选择器 TUI
+#### 缓存多路复用器会话
 
-选择器 TUI 可以通过一些选项进行配置，以自定义其行为，这个选择器是外部模糊选择器的一个有用替代品。
+设置 `cache_multiplexer = true` 可同时缓存多路复用器的会话（tmux 或 rex，取决于 sesh 当前驱动的是哪一个），这样列表或选择器打开时完全不需要询问多路复用器。它仅在 `cache = true` 时生效，默认关闭。
 
 ```toml
-[tui]
+cache = true
+cache_multiplexer = true
+```
+
+此时缓存为每个多路复用器使用单独的文件，即 `sessions.v2.tmux.gob` 或 `sessions.v2.rex.gob`，与 `sessions.v2.gob` 位于同一目录。会话保持实时列表给出的顺序：最近连接的在前，当前会话标记为已连接，供 `--hide-attached` 使用。`--no-cache` 仍会实时列出它们并写回缓存。在 `sesh picker` 中终止会话会刷新缓存；窗口名称（`show_windows`）仍然实时读取。
+
+每当会话被创建、关闭、重命名或切换时，运行 `sesh cache refresh` 以保持缓存最新。它会重新读取会话并重写缓存，并发运行会被串行化，因此一连串事件结束后磁盘上是最新的状态。没有钩子时，缓存仍会在下一次过期命中刷新时跟上。
+
+tmux，在 `tmux.conf` 中：
+
+```tmux
+set-hook -g session-created 'run-shell -b "sesh cache refresh"'
+set-hook -g session-closed 'run-shell -b "sesh cache refresh"'
+set-hook -g session-renamed 'run-shell -b "sesh cache refresh"'
+set-hook -g client-session-changed 'run-shell -b "sesh cache refresh"'
+```
+
+rex：[Rex 插件](#rex-插件)会自动执行这些刷新。
+
+### 选择器 TUI
+
+选择器 TUI 可以通过一些选项进行配置，以自定义其行为，这个选择器是外部模糊选择器的一个有用替代品。该表以前叫 `[tui]`。该名称已弃用，未来版本可能会移除，但在没有 `[picker]` 时仍然有效。
+
+```toml
+[picker]
 prompt = "> "
 placeholder = "Filter sessions... "
 show_icons = false
@@ -1417,6 +1534,28 @@ window_name_format = "#{?#{pane_title},#{pane_title},#{window_name}}"
 ```
 
 `alias_auto_connect_delay` 和 `alias_filter_prefix` 用于调整别名 —— 请参阅 [会话别名](#会话别名)。
+
+#### 选择器按键
+
+`[picker.keys]` 可以重新绑定所有 sesh 选择器的按键。每个操作接受一个按键列表，替换其默认按键，空列表则取消绑定。绑定到某个操作的按键会从默认拥有它的操作中移除。
+
+```toml
+[picker.keys]
+accept = ["enter"]
+cancel = ["esc", "ctrl+c"]
+up = ["up", "ctrl+k", "ctrl+p"]
+down = ["down", "ctrl+j", "ctrl+n"]
+half_page_up = ["ctrl+u"]
+half_page_down = ["ctrl+d"]
+mark = ["tab"]                      # 在允许的选择器中标记多行
+kill = ["ctrl+x"]
+preview = ["ctrl+o"]
+keep = ["ctrl+enter"]               # 仅用于 sesh scripts picker
+swap = ["shift+enter"]              # 仅用于 sesh scripts picker
+swap_keep = ["ctrl+shift+enter"]    # 仅用于 sesh scripts picker
+```
+
+带修饰键的 `enter`（如 `shift+enter`）只有在终端上报时才能传到选择器。Rex 和 kitty 会上报；tmux 需要 `set -s extended-keys on`。
 
 #### 自定义图标
 
@@ -1506,7 +1645,7 @@ bind-key "P" display-popup -h 90% -w 50% -E "sesh picker -q work/"
 
 只匹配到一个会话的查询不会自动连接；选择器会打开并高亮该行，等待您按 <kbd>enter</kbd>。在开启 `alias_auto_connect` 时完整拼出别名的查询也不会自动连接 —— 自动连接只奖励真正手动输入的情况，因此脚本化的 `--query` 永远不会连接到您没有看到的地方。
 
-此选项仅对单次调用有效，没有对应的 `[tui]` 配置：默认查询会在每次启动时悄悄隐藏会话。
+此选项仅对单次调用有效，没有对应的 `[picker]` 配置：默认查询会在每次启动时悄悄隐藏会话。
 
 #### 按编号跳转
 
@@ -1564,7 +1703,7 @@ filter: #
 
 允许终止您当前附加的会话：tmux 会将您的客户端移到另一个会话，如果这是最后一个会话则退出。选择器也会随之关闭，因为它就运行在那里。
 
-zoxide 移除默认运行 `zoxide remove {}`，或您设置的 `remove_command` —— 请参阅 [自定义 frecency 后端](#自定义-frecency-后端fasdautojump-等)。当 `cache = true` 时，移除 zoxide 条目之后还会重写缓存，因此下次启动时不会再列出刚刚移除的内容。终止 tmux 会话无需重写，因为 tmux 会话不会被缓存。
+zoxide 移除会从内置 frecency 存储中删除该目录，或运行您设置的 `remove_command` —— 请参阅 [自定义 frecency 后端](#自定义-frecency-后端fasdautojump-等)。当 `cache = true` 时，移除 zoxide 条目之后还会重写缓存，因此下次启动时不会再列出刚刚移除的内容。终止 tmux 会话无需重写，因为 tmux 会话不会被缓存。
 
 #### 预览窗格
 
@@ -1583,7 +1722,7 @@ zoxide 移除默认运行 `zoxide remove {}`，或您设置的 `remove_command` 
 `preview_border` 选择两个窗格之间的分隔线：`line`（默认）、`thick`、`double`，或 `none` 表示完全没有分隔线。关闭后，分隔线所占的列会让给预览文本：
 
 ```toml
-[tui]
+[picker]
 preview_border = "none"
 ```
 
@@ -1636,6 +1775,8 @@ preview_command = "bat --color=always ~/c/dotfiles/.config/tmux/tmux.conf"
 
 会话还可以设置 `icon` 来替换它在选择器中的来源图标 —— 请参阅 [自定义图标](#自定义图标)。
 
+会话还可以设置 `scripts` 来覆盖 `sesh scripts` 检测到的脚本 —— 请参阅 [运行项目脚本](#运行项目脚本)。
+
 ### 会话别名
 
 模糊匹配很适合发现会话，但 `wp` 的首个结果会随着会话的增减而变化，因此肌肉记忆始终难以形成。别名为会话提供一个简短、固定、始终可靠的名称：
@@ -1675,7 +1816,7 @@ filter: wp
 
 当 `alias_auto_connect = true` 时，输入完整别名会立即连接 —— 无需按 <kbd>Enter</kbd>。这是按会话选择开启的，因为它只对您经常跳转的少数几个会话才有价值。
 
-允许共享前缀的别名（`w` 和 `wp`）。`[tui] alias_auto_connect_delay`（默认 `150ms`）是自动连接触发前的宽限时间，留出时间输入较长的那个。如果您打字较慢可以调高它，或将其设为 `"0s"`，在别名完整输入的瞬间立即触发。
+允许共享前缀的别名（`w` 和 `wp`）。`[picker] alias_auto_connect_delay`（默认 `150ms`）是自动连接触发前的宽限时间，留出时间输入较长的那个。如果您打字较慢可以调高它，或将其设为 `"0s"`，在别名完整输入的瞬间立即触发。
 
 如需在单次调用中继续输入超出别名的内容，请使用 `--no-alias-auto` 运行选择器。
 
@@ -1698,7 +1839,7 @@ filter: /
 只有位于开头的 `/` 才生效，因此 `code/app` 会正常筛选。但以路径 *开头* 的查询 —— `/Users/you/code` —— 会进入别名模式，因此如果您习惯这样筛选，请选择其他前缀符号：
 
 ```toml
-[tui]
+[picker]
 alias_filter_prefix = "@"   # 或设为 "" 以关闭此模式
 ```
 
@@ -1941,8 +2082,9 @@ sesh worktree connect --clipboard   # 或：sesh wt c -l
 与 `--browser` 一样，URL 引用的 `org/repo` 会按 `repo` 与您的 `[[worktree]]` 条目匹配，
 `--repo` 会覆盖它。
 
-在 Linux 上，剪贴板在可用时通过 Wayland 的 data-control 协议读取，否则回退到 X11。
-在两者都不可用的会话中 —— 无头服务器，或没有 `DISPLAY` 的 SSH tmux —— `--clipboard` 会报错。
+在 Linux 上，`--clipboard` 在 Wayland 下通过 `wl-paste`（来自 `wl-clipboard`）读取，
+在 X11 下回退到 `xclip` 或 `xsel`；请安装其中之一。在没有剪贴板的会话中 —— 无头服务器，
+或没有 `DISPLAY` 的 SSH tmux —— `--clipboard` 会报错。
 
 #### 在浏览器中打开 worktree 的 issue 或 PR
 

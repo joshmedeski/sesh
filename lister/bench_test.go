@@ -45,6 +45,8 @@ type benchTmux struct {
 	windowNames map[string][]string
 }
 
+func (t *benchTmux) IsAttached() bool { return false }
+
 func (t *benchTmux) ListSessions() ([]*model.MuxSession, error) {
 	return t.sessions, nil
 }
@@ -202,7 +204,7 @@ func BenchmarkListBlacklist(b *testing.B) {
 func BenchmarkListShowWindows(b *testing.B) {
 	for _, n := range benchSizes {
 		b.Run(fmt.Sprintf("n=%d", n), func(b *testing.B) {
-			l := benchLister(n, func(c *model.Config) { c.TUI.ShowWindows = true })
+			l := benchLister(n, func(c *model.Config) { c.Picker.ShowWindows = true })
 			b.ReportAllocs()
 			for b.Loop() {
 				if _, err := l.List(ListOptions{}); err != nil {
@@ -255,6 +257,7 @@ type benchCache struct {
 
 func (c *benchCache) Read() (cache.CachedData, error) { return c.cached, nil }
 func (c *benchCache) Write(model.SeshSessions) error  { return nil }
+func (c *benchCache) Lock() (func(), error)            { return func() {}, nil }
 
 // BenchmarkCachingListerList is the steady-state path: a cache hit, which runs
 // on every invocation. The slow sources come from the snapshot and tmux is

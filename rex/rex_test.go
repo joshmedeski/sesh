@@ -115,7 +115,7 @@ func TestListClientsKeepsOnlyApps(t *testing.T) {
 func TestCapturePaneUsesTiledBlockNotFocusedLayer(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
-	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--format", "vt", "--trim").Return("screen", nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--format", "vt").Return("screen", nil)
 
 	out, err := New(oswrap.NewMockOs(t), sh, false).CapturePane("current:")
 
@@ -123,17 +123,43 @@ func TestCapturePaneUsesTiledBlockNotFocusedLayer(t *testing.T) {
 	assert.Equal(t, "screen", out)
 }
 
+func TestCapturePaneKeepsOnlyTheScreen(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").
+		Return(`{"sessions":[{"id":"session:c","label":"current","block_id":"block:base","rows":2}]}`, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--format", "vt").
+		Return("banner\r\nhist\r\nprompt\r\n\r", nil)
+
+	out, err := New(oswrap.NewMockOs(t), sh, false).CapturePane("current:")
+
+	require.NoError(t, err)
+	assert.Equal(t, "prompt\r\n\r", out)
+}
+
+func TestCapturePaneExpandsCursorForwardIntoUnstyledSpaces(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").
+		Return(`{"sessions":[{"id":"session:c","label":"current","block_id":"block:base","rows":2}]}`, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--format", "vt").
+		Return("\x1b[48;5;0m\u2588\x1b[3C\x1b[0m\x1b[1mClaude\x1b[1CCode\x1b[C!\x1b[0m\r\nplain\x1b[2Cgap", nil)
+
+	out, err := New(oswrap.NewMockOs(t), sh, false).CapturePane("current:")
+
+	require.NoError(t, err)
+	assert.Equal(t, "\x1b[48;5;0m\u2588\x1b[0m   \x1b[48;5;0m\x1b[0m\x1b[1mClaude\x1b[0m \x1b[1mCode\x1b[0m \x1b[1m!\x1b[0m\r\nplain  gap", out)
+}
+
 func TestCaptureCurrentPaneKeepsScreenPlusHistory(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "whoami", "--json").Return(`{"session_id":"session:c"}`, nil)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").
 		Return(`{"sessions":[{"id":"session:c","label":"current","cwd":"/cur","block_id":"block:base","rows":2}]}`, nil)
-	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--unwrap").Return("old\nolder\nhist\nscreen1\nscreen2\n", nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--unwrap").Return("old\nolder\nhist\nprompt\n", nil)
 
 	out, err := New(oswrap.NewMockOs(t), sh, false).CaptureCurrentPane(1)
 
 	require.NoError(t, err)
-	assert.Equal(t, "hist\nscreen1\nscreen2", out)
+	assert.Equal(t, "hist\nprompt\n", out)
 }
 
 func TestCurrentPanePathOutsideRexFails(t *testing.T) {
@@ -321,6 +347,30 @@ func TestSwitchFindsAppIDFromAnotherServer(t *testing.T) {
 	sh.EXPECT().CmdCapture("rex", "-C", "MacBook", "do", "session.select", "session_id=session:a").Return("", nil)
 
 	_, err := New(os, sh, true).SwitchClient("old")
+
+	require.NoError(t, err)
+}
+
+func TestSplitPaneAnchorsOnPopupOrigin(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	os := oswrap.NewMockOs(t)
+	os.EXPECT().Getenv("SESH_REX_BLOCK").Return("block:origin")
+	os.EXPECT().Getenv("REX_BLOCK").Return("block:picker")
+	sh.EXPECT().CmdCapture("rex", "split", "--json", "-b", "block:origin", "-c", "/p", "--", "sh", "-c", "npm test").Return(`{}`, nil)
+
+	_, err := New(os, sh, false).SplitPane(model.MuxPaneOpts{TargetWindow: "proj", StartDir: "/p", Command: "npm test"})
+
+	require.NoError(t, err)
+}
+
+func TestSplitPaneAnchorsOnOwnBlock(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	os := oswrap.NewMockOs(t)
+	os.EXPECT().Getenv("SESH_REX_BLOCK").Return("")
+	os.EXPECT().Getenv("REX_BLOCK").Return("block:self")
+	sh.EXPECT().CmdCapture("rex", "split", "--json", "-b", "block:self", "--", "sh", "-c", "npm test").Return(`{}`, nil)
+
+	_, err := New(os, sh, false).SplitPane(model.MuxPaneOpts{Command: "npm test"})
 
 	require.NoError(t, err)
 }

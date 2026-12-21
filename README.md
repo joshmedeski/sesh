@@ -22,10 +22,10 @@
 
 </div>
 
-Sesh is a CLI that helps you create and manage terminal multiplexer sessions quickly and easily using zoxide. It supports [tmux](https://github.com/tmux/tmux), [herdr](https://herdr.dev) (both its terminal UI and its desktop app), and [Rex](https://www.superlogical.com/rex).
+Sesh is a CLI that helps you create and manage terminal multiplexer sessions quickly and easily. It supports [tmux](https://github.com/tmux/tmux), [herdr](https://herdr.dev) (both its terminal UI and its desktop app), and [Rex](https://www.superlogical.com/rex).
 
 - **Smart session creation** - automatically names sessions based on git repo, git remote, or directory
-- **Zoxide integration** - jump to your most-used projects instantly
+- **Frecency ranking** - jump to your most-used projects instantly, with a built-in store that imports your zoxide history
 - **Session configuration** - define startup commands, windows, panes, and preview commands per project in `sesh.toml`
 - **Wildcard configs** - apply settings to all projects matching a glob pattern
 - **Built-in picker** - interactive session selector, or integrate with fzf, television, or gum
@@ -164,8 +164,8 @@ Add the sesh RPM repository so `dnf upgrade` keeps sesh current:
 sudo dnf config-manager addrepo --from-repofile=https://joshmedeski.github.io/sesh/rpm/sesh.repo
 sudo dnf install sesh
 
-# RHEL / Rocky / Alma 9+ (dnf4, zoxide comes from EPEL)
-sudo dnf install epel-release dnf-plugins-core
+# RHEL / Rocky / Alma 9+ (dnf4)
+sudo dnf install dnf-plugins-core
 sudo dnf config-manager --add-repo https://joshmedeski.github.io/sesh/rpm/sesh.repo
 sudo dnf install sesh
 ```
@@ -429,13 +429,42 @@ A terminal multiplexer lets you create and manage multiple terminal sessions. Se
 
 See [Multiplexers](#multiplexers) to choose one.
 
-### zoxide for directories
+### Frecency for directories
 
-[zoxide](https://github.com/ajeetdsouza/zoxide) is a blazing fast alternative to `cd` that tracks your most used directories. Sesh uses zoxide to manage your projects. You'll have to set up zoxide first, but once you do, you can use it to quickly jump to your most used directories.
+Sesh ranks the directories you use by frecency, how often and how recently you used them, and lists them after your sessions. The ranking lives in a plain text file at `$XDG_DATA_HOME/sesh/frecency.txt` (default `~/.local/share/sesh/frecency.txt`), in the same format and with the same scoring as [zoxide](https://github.com/ajeetdsouza/zoxide)'s `db.txt`. No other tool is needed, and listing or connecting starts no extra process.
+
+Sesh learns from the directories you connect to. Every `sesh connect` records a visit, so open directories through sesh instead of `cd`'ing into them: a directory you work in gets its own session, and coming back to it is one connect away. A new directory shows up in the list after the first time you connect to it, for example with `sesh connect ~/c/new-project`.
+
+To rank the directories you `cd` into as well, keep [zoxide as the backend](#migrating-from-zoxide). Its shell hook keeps learning, and sesh lists what it ranks.
+
+The rows keep the source label `zoxide` (in `-z`, `--json`, `sort_order`, icons and so on), so existing configs and scripts keep working.
+
+#### Migrating from zoxide
+
+The first time sesh needs the store and it doesn't exist yet, sesh imports zoxide's database and prints one line saying so. It reads zoxide's `db.txt` (zoxide 0.11 and later), or `db.zo` (0.10 and earlier), from `$_ZO_DATA_DIR` or zoxide's default data directory, so imported directories keep their exact ranks and scores. When neither file can be read, it imports the output of `zoxide query --list --score` instead, which keeps the order but not the exact scores.
+
+To bring in what zoxide learned since, run the import again:
+
+```sh
+sesh frecency import zoxide
+```
+
+It is safe to repeat: a directory in both keeps the larger rank and the newer timestamp, so running it twice changes nothing and the visits sesh recorded are kept.
+
+If you only used zoxide through sesh, you can remove `zoxide init` from your shell config. Otherwise its hook keeps recording visits in zoxide, not sesh.
+
+To keep using zoxide as the backend instead, set any `[frecency]` command, for example:
+
+```toml
+[frecency]
+list_command = "zoxide query --list --score"
+```
+
+The commands you leave out fall back to zoxide's. See [Custom Frecency Backend](#custom-frecency-backend-fasd-autojump-etc).
 
 ### Basic usage
 
-Once your multiplexer and zoxide are set up, `sesh list` will list all your sessions and zoxide results, and `sesh connect {session}` will connect to a session (automatically creating it if it doesn't exist yet). It is best used by integrating it into your shell and multiplexer. The examples below use tmux.
+Once your multiplexer is set up, `sesh list` will list all your sessions and zoxide results, and `sesh connect {session}` will connect to a session (automatically creating it if it doesn't exist yet). It is best used by integrating it into your shell and multiplexer. The examples below use tmux.
 
 #### fzf
 
@@ -527,7 +556,7 @@ Supported colors are `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan
 
 The active window names are fetched live in one tmux call and only when the format uses an active-window-name placeholder. A tmux lookup failure simply leaves the active-window-name placeholders empty. `--format` cannot be combined with `--json`.
 
-`sesh list --json` reports what connecting will actually use: each session's resolved `Icon` (the same one the picker shows), its `Alias`, `AliasAutoConnect`, and `Tmuxp`, the matching `Wildcard` pattern, and `StartupCommand`, `PreviewCommand`, `WindowNames`, and `WindowConfigs` with `[[wildcard]]` and `[default_session]` fallbacks applied. tmux sessions include their live `TmuxWindows` (`Name`, `Index`, `Path`, `Active`) whether or not `[tui] show_windows` is set. Sessions under a `[[worktree]]` root include `Worktree` (`Repo`, `Number`, `Title`, `State`, `Name`, `RefType`), with `Title` and `State` read from the issue cache that `sesh worktree list` fills. `RefType` reports the forge reference kind (`"issue"` or `"pull_request"`), and `Name` carries the worktree directory name in the forge-specific form: e.g., a GitLab merge request worktree reports `Number: 101` with `Name: "mr-101"` and `RefType: "pull_request"`, while a directory named `101` reports `Name: "101"` and `RefType: "issue"`. It is `null` for every other session.
+`sesh list --json` reports what connecting will actually use: each session's resolved `Icon` (the same one the picker shows), its `Alias`, `AliasAutoConnect`, and `Tmuxp`, the matching `Wildcard` pattern, and `StartupCommand`, `PreviewCommand`, `WindowNames`, and `WindowConfigs` with `[[wildcard]]` and `[default_session]` fallbacks applied. tmux sessions include their live `TmuxWindows` (`Name`, `Index`, `Path`, `Active`) whether or not `[picker] show_windows` is set. Sessions under a `[[worktree]]` root include `Worktree` (`Repo`, `Number`, `Title`, `State`, `Name`, `RefType`), with `Title` and `State` read from the issue cache that `sesh worktree list` fills. `RefType` reports the forge reference kind (`"issue"` or `"pull_request"`), and `Name` carries the worktree directory name in the forge-specific form: e.g., a GitLab merge request worktree reports `Number: 101` with `Name: "mr-101"` and `RefType: "pull_request"`, while a directory named `101` reports `Name: "101"` and `RefType: "issue"`. It is `null` for every other session.
 
 Arbitrary formatted rows are display output and are not parsed back by `sesh connect`. When using fzf, keep the raw session name in a hidden field and show only the formatted field:
 
@@ -917,6 +946,60 @@ Add the following to your `tmux.conf` to overwrite the default `last-session` co
 bind -N "last-session (via sesh) " L run-shell "sesh last"
 ```
 
+### Run project scripts
+
+`sesh scripts` finds the project scripts in the current session's directory and runs them there. It looks in these sources, in order:
+
+1. the session's `scripts` table in `sesh.toml`
+2. recipes in a `justfile` (run with `just`, skipping private recipes)
+3. targets in a `Makefile` (run with `make`)
+4. scripts in `package.json`, run with the package manager of the nearest lockfile in this folder or a parent (so a package in a monorepo uses the workspace's): `bun`, `pnpm`, `yarn` or `npm`, and `npm` when there's none
+
+When two sources have a script with the same name, the first source in this order wins, so a script in the session's `scripts` table replaces a detected one.
+
+```sh
+sesh scripts list            # script names, one per line
+sesh scripts list --json     # name, source, command and description of each
+sesh scripts picker          # pick one and run it
+sesh scripts run build       # run one by name
+sesh scripts run test -w -k  # run it in a new window, and keep it open
+```
+
+A script runs in a split pane beside the current one, or in a new window named after it with `--window` (`-w`). A multiplexer that can't split, like the Herdr desktop app, opens a window instead.
+
+A split or window closes when its script succeeds and stays open when it fails, so you can read the error. `--keep` (`-k`) keeps it open either way. On herdr the script is typed into the new pane's shell, so it always stays open.
+
+Set the defaults under `[scripts]`; `--split` (`-s`) and `--window` override `target`, and `--keep` turns keep on:
+
+```toml
+[scripts]
+target = "window"  # "split" (default) or "window"
+keep = true        # keep the split or window open after the script succeeds
+```
+
+In the picker, modifiers on <kbd>enter</kbd> flip those defaults for one run:
+
+| Key | Runs in | Output |
+|---|---|---|
+| <kbd>enter</kbd> | the default | the default |
+| <kbd>ctrl+enter</kbd> | the default | flipped |
+| <kbd>shift+enter</kbd> | the other one (split ↔ window) | the default |
+| <kbd>ctrl+shift+enter</kbd> | the other one | flipped |
+
+These keys can be changed in [`[picker.keys]`](#picker-keys), and only reach the picker when the terminal reports them.
+
+Extra arguments are passed to the script. Put `--` before any that start with `-`, so sesh doesn't read them as its own flags: `sesh scripts run dev -- --port 3000` runs `pnpm run dev -- --port 3000`.
+
+Bind it in your `tmux.conf`:
+
+```sh
+bind -N "scripts (via sesh)" R display-popup -E -w 60% -h 60% "sesh scripts picker"
+bind -N "build (via sesh)" b run-shell "sesh scripts run build"
+bind -N "dev server (via sesh)" D run-shell "sesh scripts run dev --window --keep"
+```
+
+In a Rex popup, set `SESH_REX_BLOCK` to the block the popup was opened from, so `--split` splits that block instead of the popup.
+
 ### Enrich session names with the GitHub issue title
 
 `sesh` can rename a session to include its branch's GitHub issue title, e.g.
@@ -944,6 +1027,7 @@ list (off by default). It shows GitHub issues and PRs (title,
 state and body) and other pages as markdown. sesh extracts the main content of
 the page itself; set `preview_command` or install
 [defuddle](https://github.com/kepano/defuddle) to use that instead.
+`sesh url <url>...` opens the given URLs straight away, with no pane or picker.
 
 Besides `http(s)`, `ftp` and `file` URLs it picks up bare `www.` domains, IP
 addresses, `git@` remotes, quoted `"org/repo"` strings, JS/TS `import` package
@@ -1096,93 +1180,102 @@ all_hosts = true
 Remote sessions show up as `<session>@<host>` (for example `api@Mini`). They're sorted alongside your local sessions by when the Rex app last showed them, so `sesh last` can jump between machines. Connecting asks your Rex app to show the remote session, so the app has to be connected to that host too. A host that can't be reached within 2 seconds is left out of the list.
 
 > [!NOTE]
-> Every remote machine needs sesh set up too, or the handoff between machines breaks. On each host, install sesh, set `all_hosts = true` in its `sesh.toml`, add your other machines to its `rex hosts`, and add the Rex actions from [Picker popup and keybindings](#picker-popup-and-keybindings) to its `init.lua`. Otherwise the picker and `sesh last` don't work while a session on that machine is in front.
+> Every remote machine needs sesh set up too, or the handoff between machines breaks. On each host, install sesh, set `all_hosts = true` in its `sesh.toml`, add your other machines to its `rex hosts`, and run `sesh rex install` there (see [Rex plugin](#rex-plugin)). Otherwise the picker and `sesh last` don't work while a session on that machine is in front.
 
-##### Picker popup and keybindings
+##### Rex plugin
 
-To open `sesh picker` (with your aliases, previews, and icons) and `sesh url` in a Rex popup, and jump back with `sesh last`, add these actions to Rex's `init.lua` (`~/.config/rex/init.lua`) and run `rex config reload`:
+Sesh ships a Rex plugin whose pickers open the sesh TUI in a terminal popup, or, experimentally, in Rex's own command palette. It also jumps back with `sesh last`, and more, and keeps the cache fresh. Install it with:
 
-```lua
-local home = os.getenv("HOME")
-local sesh = home .. "/go/bin/sesh"
-local rex_dir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
-
-local function run_sesh(ctx, args)
-  local r = rex.exec({ sesh, unpack(args) }, {
-    env = {
-      HOME = home,
-      PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. rex_dir,
-      REX_BLOCK = ctx.block_id or "rex",
-      SESH_REX_CLIENT = ctx.client_id or "",
-    },
-    timeout = 10,
-  })
-  if r == nil or not r.ok then
-    error(r and r.stderr or ("sesh " .. args[1] .. " failed"), 0)
-  end
-  return r.stdout
-end
-
-local function popup(ctx, args, bounds)
-  local ok, err = rex.session.new_layer({
-    bounds = bounds,
-    focus = true,
-    layout = rex.layout.block({
-      flavor = "com.superlogical.terminal.shell",
-      options = { command = { "env", "SESH_REX_CLIENT=" .. (ctx.client_id or ""), sesh, unpack(args) } },
-    }),
-  })
-  if ok == nil then
-    error(err, 0)
-  end
-end
-
-rex.action({
-  name = "sesh_pick",
-  title = "Sesh Picker",
-  category = "Sessions",
-  run = function(ctx)
-    popup(ctx, { "picker" }, { 0.1, 0.1, 0.8, 0.8 })
-  end,
-})
-
-rex.action({
-  name = "sesh_url",
-  title = "Sesh Open URLs",
-  category = "Sessions",
-  run = function(ctx)
-    if run_sesh(ctx, { "url", "--list" }):match("^%s*$") then
-      error("No URLs in this pane", 0)
-    end
-    popup(ctx, { "url" }, { 0.25, 0.1, 0.5, 0.8 })
-  end,
-})
-
-rex.action({
-  name = "sesh_last",
-  title = "Sesh Last Session",
-  category = "Sessions",
-  run = function(ctx)
-    run_sesh(ctx, { "last" })
-  end,
-})
-
-rex.bind("cmd+k", "sesh_pick")
-rex.bind("cmd+l", "sesh_last")
-rex.bind("cmd+o", "sesh_url")
+```sh
+sesh rex install
 ```
 
-- Set `sesh` to the path `which sesh` prints. Rex runs actions without your shell's `PATH`, so use a full path.
-- `sesh_pick` opens the picker in a layer covering 80% of the window. Choosing a session switches to it and the popup closes. Pass flags as usual, e.g. `{ "picker", "--icons" }`.
-- `sesh_url` lists the links in the pane behind the popup, in a narrower popup. It checks `sesh url --list` first, so a pane with no links shows a "No URLs in this pane" toast instead of flashing an empty popup. Add `"--history", "2000"` to both `url` calls to search scrollback too.
-- `sesh_last` and the URL check run through `rex.exec`, which starts with a bare environment: `PATH` has to include the folder holding the `rex` binary (`rex_dir`, inside the Rex Server app), and `REX_BLOCK` tells sesh which pane it is acting for.
-- `bounds` is `{ x, y, width, height }` as fractions of the window.
-- `SESH_REX_CLIENT` tells sesh which Rex app pressed the key, so with `all_hosts` on, the switch lands in that app even when several apps show the same session.
-- Switching sessions needs **Remote Control** turned on (see above).
+It writes a small loader, `sesh.lua`, next to Rex's `init.lua` and adds this `setup` call, with the suggested keys, to the end of `init.lua`:
+
+```lua
+require("sesh").setup({
+  keys = {
+    picker = "cmd+k",
+    worktree_picker = "cmd+shift+k",
+    url = "cmd+o",
+    last = "cmd+l",
+    root = "cmd+9",
+    scripts = "cmd+r",
+  },
+})
+```
+
+It shows the changes and asks first (`--yes` skips the question), follows symlinks, and backs up a changed `init.lua` to `init.lua.bak`. Then it runs `rex config check`, puts the old files back if the check fails, and runs `rex config reload`. `init.lua` is `$REX_CONFIG`, else `$XDG_CONFIG_HOME/rex/init.lua`, else `~/.config/rex/init.lua`. `sesh rex uninstall` removes the `setup` call and the loader.
+
+On every config load the loader runs `sesh rex lua`, which prints the plugin built into your sesh binary, so the plugin always matches the installed sesh. After upgrading sesh, run `rex config reload`. Running `sesh rex install` again refreshes the loader and leaves an existing `require("sesh")` call, and any options you put in it, alone.
+
+| Action | `keys` name | What it does |
+| --- | --- | --- |
+| `sesh_picker` | `picker` | Picks a session from `sesh list` and connects to it. In `"ui"` mode, typing a path that isn't listed connects to it, relative to the focused pane. |
+| `sesh_worktree_picker` | `worktree_picker` | Picks a worktree of the focused pane's repository and runs `sesh worktree connect`. |
+| `sesh_url` | `url` | Picks a link in the focused pane and opens it. A pane with no links shows a toast instead. |
+| `sesh_last` | `last` | Runs `sesh last`. |
+| `sesh_root` | `root` | Connects to the session for the focused pane's git root. |
+| `sesh_scripts` | `scripts` | Picks one of the current session's scripts and runs it with `sesh scripts run`. A session with no scripts shows a toast instead. |
+
+The plugin binds only the keys listed in `keys`, so change or delete any of them. `cmd+k` replaces Rex's own Change Session. The action names are stable, so you can also bind them anywhere in `init.lua` with `rex.bind` or run them with `rex do sesh_picker`.
+
+`sesh_picker` takes an optional `source`, passed to `sesh list --source`, so a key can open the picker on one source:
+
+```lua
+rex.bind("cmd+e", "sesh_picker", { source = "running" })
+rex.bind("cmd+shift+r", "sesh_picker", { source = "zoxide" })
+```
+
+`keys.scripts_run` binds a key straight to a project script, running `sesh scripts run` in the current session with no picker. Give it the script name, or a list of the name and flags. Each entry gets a `sesh_scripts_run_<name>_<flags>` action, such as `sesh_scripts_run_build_split`:
+
+```lua
+require("sesh").setup({
+  keys = {
+    scripts_run = {
+      ["cmd+b"] = "build",
+      ["cmd+shift+b"] = { "build", "--split" },
+      ["cmd+d"] = { "dev", "--window", "--keep" },
+    },
+  },
+})
+```
+
+Without `--split`, `--window` or `--keep`, where the script runs and whether it stays open comes from [`[scripts]`](#run-project-scripts) in `sesh.toml`.
+
+Each picker opens in one of two modes. `"terminal"`, the default, opens the sesh TUI (`sesh picker`, `sesh worktree picker`, `sesh url`, `sesh scripts picker`) in a popup placed by `bounds`, with previews and the TUI's keys. `"ui"` is experimental and uses Rex's command palette. The top-level `mode` sets every picker, and a picker's own `mode` overrides it:
+
+```lua
+require("sesh").setup({
+  mode = "ui",
+  worktree_picker = { mode = "terminal" },
+  scripts = { mode = "terminal", bounds = { 0.2, 0.3, 0.6, 0.4 }, args = { "--window" } },
+})
+```
+
+`"ui"` mode lacks some of the TUI's features. The palette has a fixed width you can't change, so long rows such as worktree titles get cut off and `bounds` does nothing. Typing an alias doesn't connect on its own the way [`alias_auto_connect`](#session-aliases) does. There are no previews, and none of the TUI's keys. Any other mode name is an error when the config loads.
+
+`args` adds flags to the command each mode runs, and replaces that mode's defaults:
+
+| Picker | `"ui"` runs | `"terminal"` runs | `bounds` default |
+| --- | --- | --- | --- |
+| `picker` | `sesh list --json` (default `--hide-attached --hide-duplicates`) | `sesh picker` (default `--hide-attached --hide-duplicates --preview`) | `{ 0.05, 0.05, 0.9, 0.9 }` |
+| `worktree_picker` | `sesh worktree list --json` | `sesh worktree picker` | `{ 0, 0, 1, 1 }` |
+| `url` | `sesh url --list` | `sesh url`, and its `--list` check | `{ 0.25, 0.1, 0.5, 0.8 }` |
+| `scripts` | `sesh scripts run` | `sesh scripts picker` | `{ 0.2, 0.3, 0.6, 0.4 }` |
+
+`bounds` places the popup as `{ x, y, width, height }` fractions of the window. `{ "--history", "2000" }` in `url.args` searches scrollback in both modes, and `{ "--window" }` in `scripts.args` runs the script in a new window in both.
+
+- `cache`, on by default, keeps a `rex do` script running that calls `sesh cache refresh` whenever a session is created, closed, renamed or switched to (see [Caching multiplexer sessions](#caching-multiplexer-sessions)). Set it to `false` to skip it.
+- `bin` is the path to sesh. By default the loader uses `$SESH_BIN`, then the first `sesh` in `/opt/homebrew/bin`, `/usr/local/bin`, `~/go/bin`, `~/.local/bin`, the Nix profiles, and the mise shims. Rex doesn't run commands with your shell's `PATH`.
+
+The loader also lives at `rex/lua/sesh/init.lua` in this repository, so a Rex plugin manager can load it instead of `sesh rex install`. For [Amber](https://github.com/rawnly/amber), use `{ "joshmedeski/sesh", main = "sesh", opts = { ... } }`. The sesh binary still has to be installed.
+
+Switching sessions needs **Remote Control** turned on (see above).
 
 ### Custom Frecency Backend (fasd, autojump, etc.)
 
-Sesh uses [zoxide](https://github.com/ajeetdsouza/zoxide) as its default frecency directory-jumping backend, but you can point it at an alternative such as [fasd](https://github.com/clvv/fasd), [fasder](https://github.com/khwang0/fasder), [autojump](https://github.com/wting/autojump), or [memy](https://github.com/xvello/memy) by overriding the commands in a `[frecency]` table. This is useful for tools that track files _and_ directories, unlike zoxide which tracks directories only.
+Sesh ranks directories with its [built-in frecency store](#frecency-for-directories), but you can point it at an external tool such as [zoxide](https://github.com/ajeetdsouza/zoxide), [fasd](https://github.com/clvv/fasd), [fasder](https://github.com/khwang0/fasder), [autojump](https://github.com/wting/autojump), or [memy](https://github.com/xvello/memy) by overriding the commands in a `[frecency]` table. This is useful for tools that track files _and_ directories, unlike zoxide which tracks directories only.
 
 ```toml
 [frecency]
@@ -1195,7 +1288,7 @@ remove_command = "fasd -D {}"    # remove a path (picker ctrl+x)
 - The `{}` placeholder is replaced with the query string (`query_command`) or the path (`add_command`, `remove_command`), the same substitution used by `preview_command`.
 - `list_command` output is parsed one path per line, most-frecent first. A leading numeric score is detected automatically when present (as with zoxide's `--score`); otherwise the score is `0`.
 - Any command runs as a single binary (no shell), so pipes/redirects aren't supported.
-- Any field you omit falls back to its zoxide default (`zoxide query --list --score`, `zoxide query {}`, `zoxide add {}`, `zoxide remove {}`), so an absent `[frecency]` table leaves behavior unchanged.
+- Setting any command switches from the built-in store to the external backend. Any field you omit falls back to its zoxide default (`zoxide query --list --score`, `zoxide query {}`, `zoxide add {}`, `zoxide remove {}`). An absent or empty `[frecency]` table uses the built-in store.
 - The source label in `sesh list` output stays `zoxide`, so existing integrations that read the `--json` output keep working.
 
 ### Schema (Editor Autocomplete)
@@ -1363,7 +1456,7 @@ everywhere else stops being obvious from position alone. `group_separator` draws
 a gray rule between the `sort_order` groups in the picker:
 
 ```toml
-[tui]
+[picker]
 group_separator = true
 ```
 
@@ -1376,10 +1469,10 @@ and the groups no longer line up with contiguous ranges.
 > [!WARNING]
 > This feature is experimental and may not work as expected.
 
-Sesh can cache session lists to speed up repeated calls. Caching is opt-in and disabled by default. When enabled, sesh stores the results of the slow sources, zoxide and the [custom sources](#custom-sources), at `$XDG_CACHE_HOME/sesh/sessions.v2.gob` (default `~/.cache/sesh/sessions.v2.gob`) and uses a stale-while-revalidate strategy with a 5-second TTL:
+Sesh can cache session lists to speed up repeated calls. Caching is opt-in and disabled by default. When enabled, sesh stores the results of the slow sources, the [custom sources](#custom-sources) and an external [frecency backend](#custom-frecency-backend-fasd-autojump-etc), at `$XDG_CACHE_HOME/sesh/sessions.v2.gob` (default `~/.cache/sesh/sessions.v2.gob`) and uses a stale-while-revalidate strategy with a 5-second TTL. The built-in frecency store is one file read, as fast as the cache, so it is always listed live:
 
-- **Cold start**: no cache exists, fetches zoxide and the custom sources and writes the cache
-- **Fresh hit** (within 5s): uses the cached zoxide and custom source results
+- **Cold start**: no cache exists, fetches the slow sources and writes the cache
+- **Fresh hit** (within 5s): uses the cached results
 - **Stale hit** (after 5s): uses the cached results and refreshes the cache in the background
 
 The cache is also refreshed automatically after `sesh connect` and `sesh mkdir`.
@@ -1388,11 +1481,11 @@ The cache is also refreshed automatically after `sesh connect` and `sesh mkdir`.
 cache = true
 ```
 
-tmux sessions are never cached. Listing them is a single call over a local socket and takes milliseconds, so every list shows the live sessions, and the cache cannot hold an out-of-date or empty tmux session list. Sessions from `[[session]]` blocks and the panes of `--panes` are listed live too. Source order, the blacklist, `--hide-attached`, `--hide-duplicates` and formatting work as they do without the cache.
+By default, tmux sessions are never cached. Listing them is a single call over a local socket and takes milliseconds, so every list shows the live sessions, and the cache cannot hold an out-of-date or empty tmux session list. Sessions from `[[session]]` blocks and the panes of `--panes` are listed live too. Source order, the blacklist, `--hide-attached`, `--hide-duplicates` and formatting work as they do without the cache.
 
 Other changes to zoxide or a custom source, including the zoxide entry a connect from `sesh picker` adds, show up after the next stale-hit refresh. Run `sesh cache refresh` to refetch them and rewrite the cache right away; it does nothing when the cache is disabled. tmux hooks on `session-created` and `session-closed` are not needed.
 
-To skip the cache for a single run, pass `--no-cache` to `sesh list` or `sesh picker`. It fetches zoxide and the custom sources live and writes them back to the cache, so the next cached launch is current too. It does nothing when the cache is disabled.
+To skip the cache for a single run, pass `--no-cache` to `sesh list` or `sesh picker`. It fetches the slow sources live and writes them back to the cache, so the next cached launch is current too. It does nothing when the cache is disabled.
 
 ```sh
 sesh list --no-cache
@@ -1401,12 +1494,36 @@ sesh picker --no-cache
 
 A kill binding in an fzf picker (like `ctrl-d` in the example above) needs no `sesh cache refresh`: the next `sesh list` reads the tmux sessions live.
 
-### Picker TUI
+#### Caching multiplexer sessions
 
-The Picker TUI can be configured with some options that help you customize it's behaviour, this picker is a useful replacement to external fuzzy pickers.
+Set `cache_multiplexer = true` to cache the multiplexer's sessions too (tmux or rex, whichever sesh is driving), so a list or picker open doesn't ask the multiplexer at all. It only has an effect when `cache = true`, and it is off by default.
 
 ```toml
-[tui]
+cache = true
+cache_multiplexer = true
+```
+
+The cache then lives in its own file per multiplexer, `sessions.v2.tmux.gob` or `sessions.v2.rex.gob`, next to `sessions.v2.gob`. The sessions keep the order a live list gives them: last attached first, with the current session marked attached for `--hide-attached`. `--no-cache` still lists them live and writes them back. Killing a session from `sesh picker` refreshes the cache; window names (`show_windows`) are still read live.
+
+Keep the cache fresh by running `sesh cache refresh` whenever a session is created, closed, renamed or switched to. It re-reads the sessions and rewrites the cache, and concurrent runs are serialized, so a burst of events ends with the latest state on disk. Without hooks, the cache still catches up on the next stale-hit refresh.
+
+tmux, in `tmux.conf`:
+
+```tmux
+set-hook -g session-created 'run-shell -b "sesh cache refresh"'
+set-hook -g session-closed 'run-shell -b "sesh cache refresh"'
+set-hook -g session-renamed 'run-shell -b "sesh cache refresh"'
+set-hook -g client-session-changed 'run-shell -b "sesh cache refresh"'
+```
+
+rex: the [Rex plugin](#rex-plugin) runs these refreshes for you.
+
+### Picker TUI
+
+The Picker TUI can be configured with some options that help you customize it's behaviour, this picker is a useful replacement to external fuzzy pickers. The table was called `[tui]` before. That name is deprecated and may be removed in a future release, but it still works when there's no `[picker]`.
+
+```toml
+[picker]
 prompt = "> "
 pointer = "> "
 placeholder = "Filter sessions... "
@@ -1445,6 +1562,28 @@ window_name_format = "#{?#{pane_title},#{pane_title},#{window_name}}"
 ```
 
 `alias_auto_connect_delay` and `alias_filter_prefix` tune aliases — see [Session Aliases](#session-aliases).
+
+#### Picker keys
+
+`[picker.keys]` rebinds the keys of every sesh picker. Each action takes a list of keys that replaces its defaults, and an empty list unbinds it. A key you bind to one action is taken from whichever action had it by default.
+
+```toml
+[picker.keys]
+accept = ["enter"]
+cancel = ["esc", "ctrl+c"]
+up = ["up", "ctrl+k", "ctrl+p"]
+down = ["down", "ctrl+j", "ctrl+n"]
+half_page_up = ["ctrl+u"]
+half_page_down = ["ctrl+d"]
+mark = ["tab"]                      # mark several rows, where the picker allows it
+kill = ["ctrl+x"]
+preview = ["ctrl+o"]
+keep = ["ctrl+enter"]               # sesh scripts picker only
+swap = ["shift+enter"]              # sesh scripts picker only
+swap_keep = ["ctrl+shift+enter"]    # sesh scripts picker only
+```
+
+Keys with a modifier on `enter`, such as `shift+enter`, only reach the picker when the terminal reports them. Rex and kitty do; tmux needs `set -s extended-keys on`.
 
 #### Custom icons
 
@@ -1534,7 +1673,7 @@ The query goes in exactly as if you'd typed it, so the list is narrowed the mome
 
 A query that matches a single session doesn't connect on its own; the picker opens with that row highlighted and waits for <kbd>enter</kbd>. Neither does a query that spells out an alias with `alias_auto_connect` on — auto-connect stays a reward for actually typing it, so a scripted `--query` never connects somewhere you didn't look.
 
-This is per-invocation only, with no `[tui]` equivalent: a default query would silently hide sessions on every launch.
+This is per-invocation only, with no `[picker]` equivalent: a default query would silently hide sessions on every launch.
 
 #### Jumping by number
 
@@ -1592,7 +1731,7 @@ Only tmux and zoxide rows can be removed — a `[[session]]` block or a custom s
 
 Killing the session you are attached to is allowed: tmux moves your client to another session, or exits if that was the last one. The picker goes with it, since it was running there.
 
-The zoxide removal runs `zoxide remove {}` by default, or whatever `remove_command` you set — see [Custom Frecency Backend](#custom-frecency-backend-fasd-autojump-etc). With `cache = true`, removing a zoxide entry also rewrites the cache so the next launch doesn't list what just went away. Killing a tmux session needs no rewrite because tmux sessions are not cached.
+The zoxide removal deletes the directory from the built-in frecency store, or runs the `remove_command` you set — see [Custom Frecency Backend](#custom-frecency-backend-fasd-autojump-etc). With `cache = true`, removing a zoxide entry also rewrites the cache so the next launch doesn't list what just went away. Killing a tmux session needs no rewrite because tmux sessions are not cached.
 
 #### Preview pane
 
@@ -1611,7 +1750,7 @@ The pane is off by default, and `ctrl+o` toggles it at any time.
 `preview_border` picks the divider between the two panes: `line` (default), `thick`, `double`, or `none` for no divider at all. Turning it off gives the divider's column to the preview text:
 
 ```toml
-[tui]
+[picker]
 preview_border = "none"
 ```
 
@@ -1664,6 +1803,8 @@ preview_command = "bat --color=always ~/c/dotfiles/.config/tmux/tmux.conf"
 
 A session can also set `icon` to replace the source glyph it gets in the picker — see [Custom icons](#custom-icons).
 
+A session can also set `scripts` to override the scripts `sesh scripts` detects — see [Run project scripts](#run-project-scripts).
+
 ### Session Aliases
 
 Fuzzy matching is great for discovery, but the top result for `wp` shifts as sessions come and go, so muscle memory never quite forms. An alias gives a session a short, fixed name you can always count on:
@@ -1703,7 +1844,7 @@ Anything short of an exact alias is fuzzy-matched as usual, so `w` and `wpx` beh
 
 With `alias_auto_connect = true`, typing the full alias connects immediately — no <kbd>Enter</kbd>. It is opt-in per session because it is only worth it for the handful you jump to constantly.
 
-Aliases that share a prefix (`w` and `wp`) are allowed. `[tui] alias_auto_connect_delay` (default `150ms`) is the grace period before auto-connect fires, which leaves room to finish typing the longer one. Raise it if you type slowly, or lower it to `"0s"` to fire the instant the alias is complete.
+Aliases that share a prefix (`w` and `wp`) are allowed. `[picker] alias_auto_connect_delay` (default `150ms`) is the grace period before auto-connect fires, which leaves room to finish typing the longer one. Raise it if you type slowly, or lower it to `"0s"` to fire the instant the alias is complete.
 
 To keep typing past an alias in a one-off invocation, run the picker with `--no-alias-auto`.
 
@@ -1726,7 +1867,7 @@ Completing an alias in this mode connects immediately, whether or not it set `al
 Only a leading `/` counts, so `code/app` filters normally. But a query that *starts* with a path — `/Users/you/code` — would enter alias mode instead, so pick a different sigil if you filter that way:
 
 ```toml
-[tui]
+[picker]
 alias_filter_prefix = "@"   # or "" to turn the mode off
 ```
 
@@ -1984,9 +2125,10 @@ sesh worktree connect --clipboard   # or: sesh wt c -l
 Like with `--browser`, a URL reference's `org/repo` is matched against your
 `[[worktree]]` entries by `repo`, and `--repo` overrides it.
 
-On Linux, the clipboard is read through Wayland's data-control protocol when available,
-falling back to X11. In a session with neither — a headless server, or tmux over SSH
-with no `DISPLAY` — `--clipboard` fails with an error.
+On Linux, `--clipboard` reads through `wl-paste` (from `wl-clipboard`) under Wayland,
+falling back to `xclip` or `xsel` under X11; install one of them. In a session with no
+clipboard — a headless server, or tmux over SSH with no `DISPLAY` — `--clipboard` fails
+with an error.
 
 #### Opening a worktree's issue or PR in the browser
 

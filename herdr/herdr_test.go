@@ -340,3 +340,16 @@ func TestSocketPath(t *testing.T) {
 		assert.Equal(t, filepath.FromSlash("/Users/dev/.config/herdr/herdr.sock"), SocketPath(os))
 	})
 }
+
+func TestSplitPane(t *testing.T) {
+	h, client, _, _ := newTestHerdr(t)
+	client.EXPECT().Call("pane.split", map[string]any{"direction": "right", "focus": true, "cwd": "/Users/dev/notes"}).
+		Return(json.RawMessage(`{"type":"pane_created","pane":{"pane_id":"wK:p4"}}`), nil)
+	client.EXPECT().Call("pane.send_text", map[string]any{"pane_id": "wK:p4", "text": "just test\n"}).
+		Return(ok(), nil)
+
+	pane, err := h.SplitPane(model.MuxPaneOpts{StartDir: "/Users/dev/notes", Command: "just test"})
+
+	require.NoError(t, err)
+	assert.Equal(t, "wK:p4", pane)
+}

@@ -109,7 +109,7 @@ func (l *RealLister) ListWith(opts ListOptions, fetched SourceResults) (model.Se
 	// session.
 	var windowNames map[string][]string
 	var windowsWg sync.WaitGroup
-	if l.config.TUI.ShowWindows && slices.Contains(srcsOrderedIndex, "running") {
+	if l.config.Picker.ShowWindows && slices.Contains(srcsOrderedIndex, "running") {
 		windowsWg.Add(1)
 		go func() {
 			defer windowsWg.Done()
@@ -170,7 +170,7 @@ func (l *RealLister) ListWith(opts ListOptions, fetched SourceResults) (model.Se
 	}
 
 	if opts.HideAttached {
-		if attached, ok := GetAttachedMuxSession(l); ok {
+		if attached, ok := l.attachedSession(fetched); ok {
 			fullOrderedIndex = slices.DeleteFunc(fullOrderedIndex, func(index string) bool {
 				s := fullDirectory[index]
 				if s.Src == "running" {
@@ -195,6 +195,21 @@ func (l *RealLister) ListWith(opts ListOptions, fetched SourceResults) (model.Se
 	attachWindowNames(sessions, windowNames)
 
 	return l.Format(sessions, opts)
+}
+
+// attachedSession finds the attached session in fetched, or asks the mux when
+// fetched holds no mux sessions.
+func (l *RealLister) attachedSession(fetched SourceResults) (model.SeshSession, bool) {
+	running, ok := fetched["running"]
+	if !ok {
+		return GetAttachedMuxSession(l)
+	}
+	for _, key := range running.OrderedIndex {
+		if session := running.Directory[key]; session.Attached != 0 {
+			return session, true
+		}
+	}
+	return model.SeshSession{}, false
 }
 
 // groupOrder lays out one sort_order group's sessions. A group of one keeps the

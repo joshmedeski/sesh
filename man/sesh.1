@@ -1,10 +1,10 @@
-.TH SESH 1 "2026-12-08" "sesh" "Smart session manager for the terminal"
+.TH SESH 1 "2026-12-20" "sesh" "Smart session manager for the terminal"
 .SH NAME
 sesh - Smart session manager for the terminal
 .SH SYNOPSIS
 \fBsesh\fP [\fIoptions\&.\&.\&.\fP] [\fIargument\&.\&.\&.\fP]
 .SH DESCRIPTION
-Sesh is a smart terminal session manager that helps you create and manage tmux sessions quickly and easily using zoxide\&.
+Sesh is a smart terminal session manager that helps you create and manage tmux sessions quickly and easily, ranking directories by frecency\&.
 .SH OPTIONS
 .TP
 \fB-C, --config\fP
@@ -129,6 +129,19 @@ Switch the session (rather than attach)\&. This is useful for actions triggered 
 .TP
 \fB-T, --tmuxinator\fP
 deprecated, has no effect
+.RE
+.TP
+\fBfrecency\fP
+.RS 4
+Manage the directories sesh ranks by frecency
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBimport\fP zoxide
+.RS 4
+Import zoxide's directories into the built-in frecency store
+.RE
 .RE
 .TP
 \fBhelp\fP [command]
@@ -309,12 +322,100 @@ Rename a tmux session, optionally enriching it with its issue title
 Rename the session to include its issue title
 .RE
 .TP
+\fBrex\fP
+.RS 4
+Set up the sesh plugin for Rex
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBinstall\fP
+.RS 4
+Add the sesh plugin to Rex's init\&.lua
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-y, --yes\fP
+apply the changes without asking
+.RE
+.TP
+\fBlua\fP
+.RS 4
+Print the Rex plugin module
+.RE
+.TP
+\fBuninstall\fP
+.RS 4
+Remove the sesh plugin from Rex's init\&.lua
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-y, --yes\fP
+apply the changes without asking
+.RE
+.RE
+.TP
 \fBroot\fP
 .RS 4
 Show the root from the active session
 .RE
 .TP
-\fBurl\fP
+\fBscripts\fP
+.RS 4
+List, pick, and run the current session's project scripts
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBlist\fP
+.RS 4
+List the current session's project scripts
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-j, --json\fP
+output as json
+.RE
+.TP
+\fBpicker\fP
+.RS 4
+Pick a project script and run it in the current session
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-k, --keep\fP
+keep the split or window open after the script succeeds (it always stays open on failure)
+.TP
+\fB-s, --split\fP
+run the script in a split pane (the default unless [scripts] target says otherwise)
+.TP
+\fB-w, --window\fP
+run the script in a new window named after it
+.RE
+.TP
+\fBrun\fP <script> [args\&.\&.\&.]
+.RS 4
+Run a project script, like build or dev, in the current session
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-k, --keep\fP
+keep the split or window open after the script succeeds (it always stays open on failure)
+.TP
+\fB-s, --split\fP
+run the script in a split pane (the default unless [scripts] target says otherwise)
+.TP
+\fB-w, --window\fP
+run the script in a new window named after it
+.RE
+.RE
+.TP
+\fBurl\fP [url\&.\&.\&.]
 .RS 4
 Pick URLs from the current pane and open them in the browser
 .RE

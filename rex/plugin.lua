@@ -1,0 +1,468 @@
+local M = {}
+
+local terminal = "com.superlogical.terminal"
+
+M.actions = {
+	picker = "sesh_picker",
+	worktree_picker = "sesh_worktree_picker",
+	last = "sesh_last",
+	url = "sesh_url",
+	root = "sesh_root",
+	scripts = "sesh_scripts",
+}
+
+M.pickers = { "picker", "worktree_picker", "url", "scripts" }
+
+local defaults = {
+	keys = {},
+	mode = "terminal",
+	picker = { bounds = { 0.05, 0.05, 0.9, 0.9 } },
+	worktree_picker = { bounds = { 0, 0, 1, 1 } },
+	url = { bounds = { 0.25, 0.1, 0.5, 0.8 } },
+	scripts = { bounds = { 0.2, 0.3, 0.6, 0.4 } },
+	cache = true,
+}
+
+local default_args = {
+	picker = {
+		ui = { "--hide-attached", "--hide-duplicates" },
+		terminal = { "--hide-attached", "--hide-duplicates", "--preview" },
+	},
+}
+
+local modes = { ui = true, terminal = true }
+
+local function fail(ctx, msg)
+	if ctx.client_id then
+		rex.exec.start(
+			{ "sh", "-c", 'sleep 3; rex -C "$1" do client.notice.dismiss', "sh", ctx.client_id },
+			{ detach = true, env = { PATH = PATH } }
+		)
+	end
+	local lines = {}
+	for line in (msg or ""):gmatch("[^\n]+") do
+		line = line:match("^%s*(.-)%s*$")
+		if line ~= "" and line ~= "ERROR" then
+			lines[#lines + 1] = line
+		end
+	end
+	error(#lines > 0 and table.concat(lines, " ") or "sesh failed", 0)
+end
+
+local function check(ctx, result, err)
+	if result == nil then
+		fail(ctx, err)
+	end
+	return result
+end
+
+local function pane_cwd(ctx)
+	if ctx.block_id == nil then
+		return nil
+	end
+	local p = rex.block.call(terminal, "process", { block_id = ctx.block_id })
+	if p and p.foreground and p.foreground.cwd then
+		return p.foreground.cwd
+	end
+	local r = rex.block.call(terminal, "pwd", { block_id = ctx.block_id })
+	local path = r and r.pwd and r.pwd:match("^file://[^/]*(/.*)$")
+	return path and path:gsub("%%(%x%x)", function(h)
+		return string.char(tonumber(h, 16))
+	end) or nil
+end
+
+local function append(list, items)
+	for _, item in ipairs(items) do
+		list[#list + 1] = item
+	end
+	return list
+end
+
+local function run(ctx, args, cwd)
+	local r = check(
+		ctx,
+		rex.exec(append({ SESH_BIN }, args), {
+			cwd = cwd,
+			env = { PATH = PATH, REX_BLOCK = ctx.block_id or "rex", SESH_REX_CLIENT = ctx.client_id or "" },
+			timeout = 10,
+		})
+	)
+	if not r.ok then
+		fail(ctx, r.stderr)
+	end
+	return r.stdout
+end
+
+local function command(ctx, args)
+	return append({
+		"/usr/bin/env",
+		"PATH=" .. PATH,
+		"SESH_REX_CLIENT=" .. (ctx.client_id or ""),
+		"SESH_REX_BLOCK=" .. (ctx.block_id or ""),
+	}, args)
+end
+
+local function popup(ctx, bounds, cwd, argv)
+	check(
+		ctx,
+		rex.session.new_layer({
+			bounds = bounds,
+			focus = true,
+			layout = rex.layout.block({
+				flavor = terminal .. ".shell",
+				options = { command = argv, cwd = cwd, shell = "none" },
+			}),
+		})
+	)
+end
+
+local function active_window(ctx)
+	local view = check(ctx, rex.session.view({ session_id = ctx.session_id }))
+	for _, w in ipairs(view.windows or {}) do
+		if w.window_id == view.active_window_id then
+			return w.window_id, w.label
+		end
+	end
+	return view.active_window_id, nil
+end
+
+local restore_label =
+	[[s=$1 w=$2 l=$3; shift 3; trap 'rex window rename -s "$s" "$w" "$l" >/dev/null' EXIT HUP TERM; "$@"]]
+
+local function run_json(ctx, args, cwd)
+	local value, err = rex.json.decode(run(ctx, args, cwd))
+	if value == nil and err then
+		fail(ctx, err)
+	end
+	return value or {}
+end
+
+local function pick(ctx, title, placeholder, items, allow_other)
+	local choice, why = rex.ui.pick({
+		title = title,
+		placeholder = placeholder,
+		items = items,
+		allow_other = allow_other,
+	})
+	if choice == nil and why ~= "cancelled" then
+		fail(ctx, "Sesh: " .. tostring(why))
+	end
+	if type(choice) == "table" then
+		return choice.text
+	end
+	return choice
+end
+
+local icons = { rex = "terminal", zoxide = "folder", config = "gear", tmuxinator = "package" }
+
+local running = { running = true, tmux = true }
+
+local home = os.getenv("HOME") or ""
+
+local function tilde(path)
+	if home ~= "" and path:sub(1, #home) == home then
+		return "~" .. path:sub(#home + 1)
+	end
+	return path
+end
+
+local max_items = 2000
+
+function M.session_items(sessions)
+	local items, seen = {}, {}
+	for _, s in ipairs(sessions) do
+		if #items == max_items then
+			break
+		end
+		if s.Name and not seen[s.Name] then
+			seen[s.Name] = true
+			local path = s.Path and tilde(s.Path)
+			local src = running[s.Src] and "rex" or s.Src
+			items[#items + 1] = {
+				id = s.Name,
+				title = s.Name,
+				subtitle = path ~= s.Name and path or nil,
+				icon = icons[src] or "tag",
+				detail = src,
+			}
+		end
+	end
+	return items
+end
+
+function M.worktree_items(entries)
+	local items, kinds = {}, {}
+	for _, w in ipairs(entries) do
+		local id = tostring(w.Number)
+		if #items < max_items and not kinds[id] then
+			kinds[id] = w.RefType
+			items[#items + 1] = {
+				id = id,
+				title = "#" .. id .. " " .. (w.Title or w.Name or ""),
+				subtitle = w.Path and tilde(w.Path),
+				icon = w.RefType == "pull_request" and "branch" or "tag",
+				detail = w.State and w.State:lower(),
+			}
+		end
+	end
+	return items, kinds
+end
+
+function M.url_items(text)
+	local items, seen = {}, {}
+	for line in text:gmatch("[^\n]+") do
+		local url = line:match("^%s*(.-)%s*$")
+		if url ~= "" and not seen[url] and #items < max_items then
+			seen[url] = true
+			items[#items + 1] = { id = url, icon = "link" }
+		end
+	end
+	return items
+end
+
+function M.script_items(scripts)
+	local items = {}
+	for _, s in ipairs(scripts) do
+		if #items == max_items then
+			break
+		end
+		local description = s.description ~= "" and s.description or nil
+		items[#items + 1] = {
+			id = s.name,
+			subtitle = description or s.command,
+			icon = "terminal",
+			detail = s.source,
+		}
+	end
+	return items
+end
+
+local function run_action(argv)
+	local name = table.concat(argv, " "):gsub("[^%w_]+", "_"):gsub("^_", ""):gsub("_$", "")
+	return "sesh_scripts_run_" .. name
+end
+
+local function register(opts)
+	rex.action({
+		name = M.actions.picker,
+		title = "Sesh Picker…",
+		category = "Sessions",
+		args = { source = "string?" },
+		run = function(ctx, args)
+			local cwd = pane_cwd(ctx)
+			if opts.picker.mode == "terminal" then
+				local window_id, label = active_window(ctx)
+				check(
+					ctx,
+					rex.session.set_window_label({
+						session_id = ctx.session_id,
+						window_id = window_id,
+						label = "Sesh picker",
+					})
+				)
+				local argv = command(ctx, {
+					"/bin/sh",
+					"-c",
+					restore_label,
+					"sh",
+					ctx.session_id,
+					window_id,
+					label or "",
+					SESH_BIN,
+					"picker",
+				})
+				append(argv, opts.picker.args)
+				if args and args.source then
+					append(argv, { "--source", args.source })
+				end
+				return popup(ctx, opts.picker.bounds, cwd, argv)
+			end
+			local list = append({ "list", "--json" }, opts.picker.args)
+			if args and args.source then
+				append(list, { "--source", args.source })
+			end
+			local name = pick(
+				ctx,
+				"Sesh",
+				"Filter sessions or type a path",
+				M.session_items(run_json(ctx, list, cwd)),
+				true
+			)
+			if name then
+				run(ctx, { "connect", "--", name }, cwd)
+			end
+		end,
+	})
+
+	rex.action({
+		name = M.actions.worktree_picker,
+		title = "Sesh Worktree Picker…",
+		category = "Sessions",
+		run = function(ctx)
+			local cwd = pane_cwd(ctx)
+			if opts.worktree_picker.mode == "terminal" then
+				run(ctx, { "worktree", "list" }, cwd)
+				local argv = command(ctx, { SESH_BIN, "worktree", "picker" })
+				return popup(ctx, opts.worktree_picker.bounds, cwd, append(argv, opts.worktree_picker.args))
+			end
+			local list = append({ "worktree", "list", "--json" }, opts.worktree_picker.args)
+			local items, kinds = M.worktree_items(run_json(ctx, list, cwd))
+			if #items == 0 then
+				fail(ctx, "No worktrees for this repository")
+			end
+			local number = pick(ctx, "Sesh worktrees", "Filter by number or title", items)
+			if number then
+				local connect = { "worktree", "connect", number }
+				if kinds[number] == "pull_request" then
+					append(connect, { "--pr" })
+				end
+				run(ctx, connect, cwd)
+			end
+		end,
+	})
+
+	rex.action({
+		name = M.actions.url,
+		title = "Sesh Open URLs…",
+		category = "Sessions",
+		run = function(ctx)
+			local items = M.url_items(run(ctx, append({ "url", "--list" }, opts.url.args)))
+			if #items == 0 then
+				fail(ctx, "No URLs in this pane")
+			end
+			if opts.url.mode == "terminal" then
+				local argv = command(ctx, { SESH_BIN, "url" })
+				return popup(ctx, opts.url.bounds, pane_cwd(ctx), append(argv, opts.url.args))
+			end
+			local url = pick(ctx, "Sesh URLs", "Filter URLs", items)
+			if url then
+				run(ctx, { "url", "--", url })
+			end
+		end,
+	})
+
+	rex.action({
+		name = M.actions.scripts,
+		title = "Sesh Scripts…",
+		category = "Sessions",
+		run = function(ctx)
+			local items = M.script_items(run_json(ctx, { "scripts", "list", "--json" }))
+			if #items == 0 then
+				fail(ctx, "No scripts in this session")
+			end
+			if opts.scripts.mode == "terminal" then
+				local argv = command(ctx, { SESH_BIN, "scripts", "picker" })
+				return popup(ctx, opts.scripts.bounds, pane_cwd(ctx), append(argv, opts.scripts.args))
+			end
+			local name = pick(ctx, "Sesh scripts", "Filter scripts", items)
+			if name then
+				run(ctx, append({ "scripts", "run", name }, opts.scripts.args))
+			end
+		end,
+	})
+
+	rex.action({
+		name = M.actions.last,
+		title = "Sesh Last Session",
+		category = "Sessions",
+		run = function(ctx)
+			run(ctx, { "last" })
+		end,
+	})
+
+	rex.action({
+		name = M.actions.root,
+		title = "Sesh Git Root Session",
+		category = "Sessions",
+		run = function(ctx)
+			local cwd = pane_cwd(ctx)
+			local r = cwd and rex.exec({ "git", "-C", cwd, "rev-parse", "--show-toplevel" }, { env = { PATH = PATH } })
+			if r == nil or not r.ok then
+				fail(ctx, "Not in a git repository")
+			end
+			run(ctx, { "connect", (r.stdout:gsub("%s+$", "")) })
+		end,
+	})
+end
+
+local function start_cache_listener()
+	local running = rex.exec({ "pgrep", "-f", CACHE_TAG }, { env = { PATH = PATH } })
+	if running ~= nil and not running.ok then
+		rex.exec.start(
+			{ "rex", "do", "-", "--all", CACHE_TAG },
+			{ detach = true, stdin = CACHE_SCRIPT, env = { PATH = PATH } }
+		)
+	end
+end
+
+local function merge(base, over)
+	local out = {}
+	for k, v in pairs(base) do
+		out[k] = v
+	end
+	for k, v in pairs(type(over) == "table" and over or {}) do
+		out[k] = v
+	end
+	return out
+end
+
+local function check_mode(mode, where)
+	if not modes[mode] then
+		error("sesh: " .. where .. ' must be "ui" or "terminal", got ' .. tostring(mode), 0)
+	end
+end
+
+function M.options(user)
+	user = user or {}
+	local opts = {}
+	for name, value in pairs(defaults) do
+		if type(value) == "table" then
+			opts[name] = merge(value, user[name])
+		elseif user[name] ~= nil then
+			opts[name] = user[name]
+		else
+			opts[name] = value
+		end
+	end
+	check_mode(opts.mode, "mode")
+	for _, name in ipairs(M.pickers) do
+		local picker = opts[name]
+		picker.mode = picker.mode or opts.mode
+		check_mode(picker.mode, name .. ".mode")
+		picker.args = picker.args or (default_args[name] or {})[picker.mode] or {}
+	end
+	return opts
+end
+
+function M.setup(user)
+	local opts = M.options(user)
+
+	register(opts)
+
+	for name, key in pairs(opts.keys) do
+		if key and M.actions[name] then
+			rex.bind(key, M.actions[name])
+		end
+	end
+
+	for key, spec in pairs(opts.keys.scripts_run or {}) do
+		local argv = type(spec) == "table" and spec or { spec }
+		local name = run_action(argv)
+		rex.action({
+			name = name,
+			title = "Sesh Run " .. table.concat(argv, " "),
+			category = "Sessions",
+			run = function(ctx)
+				run(ctx, append({ "scripts", "run" }, argv))
+			end,
+		})
+		rex.bind(key, name)
+	end
+
+	if opts.cache then
+		start_cache_listener()
+	end
+	return M
+end
+
+return M

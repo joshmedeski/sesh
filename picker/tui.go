@@ -174,9 +174,12 @@ type Options struct {
 	// contiguous ranges.
 	GroupSeparator bool
 	// Remove drops an entry from the frecency backend, and Kill ends a live
-	// tmux session. Nil leaves ctrl+x inert on the rows it would have owned.
+	// session. Nil leaves ctrl+x inert on the rows it would have owned.
 	Remove RemoveFunc
 	Kill   KillFunc
+	// MuxName names the active multiplexer in confirmation and status copy.
+	// Empty falls back to generic session wording.
+	MuxName string
 	// PreviewFormat rewraps a fetched preview to the width of the pane it is
 	// drawn in. Nil shows previews as fetched.
 	PreviewFormat func(content string, width int) string
@@ -189,6 +192,10 @@ type Options struct {
 	NumberJump bool
 	// UpdateNotice reports a newer sesh release, or "" for none.
 	UpdateNotice func() string
+	// Keys overrides model.DefaultPickerKeys per action.
+	Keys map[string][]string
+	// ScriptActions turns on the keep, swap, and swap_keep actions.
+	ScriptActions bool
 }
 
 type Model struct {
@@ -239,11 +246,12 @@ type Model struct {
 	aliasSeq int
 
 	// removeFunc drops an entry from the frecency backend and killFunc ends a
-	// live tmux session; confirm is the dialog guarding both — non-nil only
-	// while it is open, so its presence is the mode. status is a one-line
-	// message under the filter input, cleared by the next keypress.
+	// live session; confirm is the dialog guarding both — non-nil only while
+	// it is open, so its presence is the mode. status is a one-line message
+	// under the filter input, cleared by the next keypress.
 	removeFunc RemoveFunc
 	killFunc   KillFunc
+	muxName    string
 	confirm    *confirmState
 	status     string
 
@@ -275,6 +283,10 @@ type Model struct {
 	numberJump  bool
 	marked      map[string]bool
 	chosenAll   []string
+
+	keymap        map[string]string
+	scriptActions bool
+	action        string
 }
 
 // iconCell renders the icon column for a row: the icon configured for the
@@ -513,6 +525,7 @@ func New(fetchFunc FetchFunc, opts Options) Model {
 		disableAliasAutoConnect: opts.DisableAliasAutoConnect,
 		removeFunc:              opts.Remove,
 		killFunc:                opts.Kill,
+		muxName:                 opts.MuxName,
 		previewFunc:             opts.PreviewFunc,
 		previewOn:               opts.Preview,
 		previewWidthPct:         previewWidth(opts.PreviewWidth),
@@ -525,6 +538,8 @@ func New(fetchFunc FetchFunc, opts Options) Model {
 		numberJump:              opts.NumberJump,
 		marked:                  map[string]bool{},
 		updateNoticeFunc:        opts.UpdateNotice,
+		keymap:                  model.PickerKeymap(opts.Keys),
+		scriptActions:           opts.ScriptActions,
 	}
 	m.focusCmd = m.filterInput.Focus()
 	return m
@@ -688,10 +703,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// retires it.
 		m.status = ""
 
-		switch msg.String() {
-		case "enter":
+		action := m.keymap[msg.String()]
+		if !m.scriptActions && (action == model.PickerKeep || action == model.PickerSwap || action == model.PickerSwapKeep) {
+			action = ""
+		}
+		switch action {
+		case model.PickerAccept, model.PickerKeep, model.PickerSwap, model.PickerSwapKeep:
 			if m.loading {
 				return m, nil
+			}
+			if action != model.PickerAccept {
+				m.action = action
 			}
 			if len(m.filtered) > 0 {
 				selected := m.filtered[m.cursor]
@@ -703,27 +725,27 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, tea.Quit
 
-		case "esc", "ctrl+c":
+		case model.PickerCancel:
 			m.quit = true
 			return m, tea.Quit
 
-		case "up", "ctrl+k", "ctrl+p":
+		case model.PickerUp:
 			m.cursorUp(1)
 			return m, m.schedulePreview()
 
-		case "down", "ctrl+j", "ctrl+n":
+		case model.PickerDown:
 			m.cursorDown(1)
 			return m, m.schedulePreview()
 
-		case "ctrl+u":
+		case model.PickerHalfPageUp:
 			m.cursorUp(m.visibleCount() / 2)
 			return m, m.schedulePreview()
 
-		case "ctrl+d":
+		case model.PickerHalfPageDown:
 			m.cursorDown(m.visibleCount() / 2)
 			return m, m.schedulePreview()
 
-		case "tab":
+		case model.PickerMark:
 			if !m.multiSelect {
 				break
 			}
@@ -733,10 +755,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.cursorDown(1)
 			return m, m.schedulePreview()
 
-		case "ctrl+x":
+		case model.PickerKill:
 			return m.startRemove()
 
-		case "ctrl+o":
+		case model.PickerPreview:
 			// Toggling stays allowed on a narrow terminal: the pane is gated on
 			// width at render time, so it appears once the window has room.
 			if m.previewFunc == nil {
@@ -1044,7 +1066,7 @@ func (m *Model) filterSessions(pattern string) []filteredItem {
 		pattern = normalizeSeparators(pattern)
 	}
 
-	matches := rankMatches(fuzzy.FindFromNoSort(pattern, m.allItems))
+	matches := rankMatches(pattern, fuzzy.FindFromNoSort(pattern, m.allItems))
 	filtered := make([]filteredItem, len(matches))
 	for i, match := range matches {
 		item := m.allItems[match.Index]
@@ -1093,21 +1115,53 @@ const maxUnmatchedCharPenalty = 5
 // session-list order. The sort is stable, so equally scored matches keep that
 // order — which is the order the picker shows with an empty query, tmux
 // sessions first.
-func rankMatches(matches fuzzy.Matches) fuzzy.Matches {
+func rankMatches(pattern string, matches fuzzy.Matches) fuzzy.Matches {
 	ranked := make([]struct {
 		match fuzzy.Match
+		run   bool
 		score int
 	}, len(matches))
 	for i, match := range matches {
 		penalty := len(match.MatchedIndexes) - len(match.Str)
 		ranked[i].match = match
 		ranked[i].score = match.Score - penalty + max(penalty, -maxUnmatchedCharPenalty)
+		if start, ok := wordRun(match.Str, pattern); ok {
+			ranked[i].run = true
+			ranked[i].match.MatchedIndexes = runIndexes(match.Str, start, len(pattern))
+		}
 	}
-	sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].score > ranked[j].score })
+	sort.SliceStable(ranked, func(i, j int) bool {
+		if ranked[i].run != ranked[j].run {
+			return ranked[i].run
+		}
+		return ranked[i].score > ranked[j].score
+	})
 	for i, r := range ranked {
 		matches[i] = r.match
 	}
 	return matches
+}
+
+const wordSeparators = "/-_ .\\"
+
+func wordRun(s, pattern string) (int, bool) {
+	for i := range s {
+		if i > 0 && strings.IndexByte(wordSeparators, s[i-1]) < 0 {
+			continue
+		}
+		if i+len(pattern) <= len(s) && strings.EqualFold(s[i:i+len(pattern)], pattern) {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+func runIndexes(s string, start, length int) []int {
+	indexes := make([]int, 0, length)
+	for i := range s[start : start+length] {
+		indexes = append(indexes, start+i)
+	}
+	return indexes
 }
 
 func (m *Model) cursorUp(n int) {
@@ -1188,6 +1242,24 @@ func previewBorderStyle(name string) (lipgloss.Border, bool) {
 	}
 }
 
+func joinSeparatorsToDivider(content string, separatorLines []int, borderName string) string {
+	border, drawn := previewBorderStyle(borderName)
+	if !drawn || len(separatorLines) == 0 {
+		return content
+	}
+	junction := map[string]string{"│": "┤", "┃": "┨", "║": "╢"}[border.Left]
+	if junction == "" {
+		return content
+	}
+	lines := strings.Split(content, "\n")
+	for _, i := range separatorLines {
+		if i < len(lines) {
+			lines[i] = strings.Replace(lines[i], border.Left, junction, 1)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 // previewChrome is how much of the pane's width goes to the divider and the
 // padding after it, leaving the text that much less room. Without a divider
 // only the padding is charged, so disabling it gives that column to the text.
@@ -1259,6 +1331,7 @@ func (m Model) View() tea.View {
 	b.WriteString("\n")
 
 	visible := m.visibleCount()
+	var separatorLines []int
 
 	if m.loading {
 		loadingStyle := lipgloss.NewStyle().Faint(true)
@@ -1295,8 +1368,17 @@ func (m Model) View() tea.View {
 		numberWidth := len(strconv.Itoa(len(m.allItems)))
 		cursorPrefixStyle := lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(2)).Bold(true)
 
+		nameStyle, titleStyle, nameColumn := normalStyle, normalStyle, 0
+		if m.scriptActions {
+			nameStyle, titleStyle = normalStyle.Bold(true), windowStyle
+			for _, item := range m.allItems {
+				nameColumn = max(nameColumn, lipgloss.Width(item.name)+1)
+			}
+		}
+
 		for r := m.offset; r < end; r++ {
 			if m.rows[r].separator {
+				separatorLines = append(separatorLines, strings.Count(b.String(), "\n"))
 				b.WriteString(m.separatorRule())
 				b.WriteString("\n")
 				continue
@@ -1323,12 +1405,15 @@ func (m Model) View() tea.View {
 			}
 			chip := m.aliasChip(item.item.name, item.chipMatchLen)
 			nameMatches, titleMatches := splitMatches(item.matchedIndexes, item.item.name, item.item.title)
-			name := highlightMatches(item.item.name, nameMatches, matchStyle, normalStyle)
-			used := lipgloss.Width(prefix) + lipgloss.Width(tag) + lipgloss.Width(chip) + lipgloss.Width(item.item.name)
+			name := highlightMatches(item.item.name, nameMatches, matchStyle, nameStyle)
+			if item.item.title != "" {
+				name += strings.Repeat(" ", max(nameColumn-lipgloss.Width(item.item.name), 0))
+			}
+			used := lipgloss.Width(prefix) + lipgloss.Width(tag) + lipgloss.Width(chip) + lipgloss.Width(name)
 
 			var title string
 			if budget := m.contentWidth() - used; item.item.title != "" && budget > len(titleGap) {
-				title = ansi.Truncate(titleGap+highlightMatches(item.item.title, titleMatches, matchStyle, normalStyle), budget, "…")
+				title = ansi.Truncate(titleGap+highlightMatches(item.item.title, titleMatches, matchStyle, titleStyle), budget, "…")
 				used += lipgloss.Width(title)
 			}
 
@@ -1361,6 +1446,7 @@ func (m Model) View() tea.View {
 			MaxWidth(m.contentWidth()).
 			Render(content)
 		content = lipgloss.JoinHorizontal(lipgloss.Top, list, m.previewView(cols, visible))
+		content = joinSeparatorsToDivider(content, separatorLines, m.previewBorderName)
 	}
 
 	if m.confirm != nil {
@@ -1436,7 +1522,8 @@ func (m Model) previewView(cols, rows int) string {
 	}
 
 	// The divider and padding live inside Width, so the text gets less room.
-	body = clipLines(body, cols-m.previewChrome(), rows)
+	height := m.headerHeight() + rows
+	body = clipLines(body, cols-m.previewChrome(), height)
 
 	border, drawn := previewBorderStyle(m.previewBorderName)
 
@@ -1444,9 +1531,8 @@ func (m Model) previewView(cols, rows int) string {
 		Border(border, false, false, false, drawn).
 		BorderForeground(lipgloss.ANSIColor(8)).
 		PaddingLeft(previewPadding).
-		PaddingTop(m.headerHeight()).
 		Width(cols).
-		Height(m.headerHeight() + rows).
+		Height(height).
 		Render(body)
 }
 
@@ -1553,6 +1639,10 @@ func highlightMatches(s string, indexes []int, matchStyle, normalStyle lipgloss.
 }
 
 func (m Model) Chosen() string { return m.chosen }
+
+// Action is the action that chose the row: model.PickerKeep,
+// model.PickerSwap, or model.PickerSwapKeep, or "" for accept.
+func (m Model) Action() string { return m.action }
 
 // ChosenAll returns the marked rows in list order, or the highlighted row when
 // none were marked.

@@ -202,7 +202,7 @@ func BenchmarkRankMatches(b *testing.B) {
 				b.ReportAllocs()
 				for b.Loop() {
 					copy(scratch, base)
-					rankMatches(scratch)
+					rankMatches(query, scratch)
 				}
 			})
 		}
