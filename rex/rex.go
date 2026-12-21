@@ -45,6 +45,7 @@ type Rex struct {
 	allHosts bool
 	server   string
 	hosts    func() []string
+	ids      map[string]string
 }
 
 var (
@@ -54,10 +55,11 @@ var (
 	_ mux.CurrentSessionGetter = (*Rex)(nil)
 	_ mux.PaneReader           = (*Rex)(nil)
 	_ mux.Splitter             = (*Rex)(nil)
+	_ mux.TargetedLister       = (*Rex)(nil)
 )
 
 func New(os oswrap.Os, shell shell.Shell, allHosts bool) *Rex {
-	r := &Rex{os: os, shell: shell, bin: resolveBin(homeDir(), exec.LookPath), allHosts: allHosts}
+	r := &Rex{os: os, shell: shell, bin: resolveBin(homeDir(), exec.LookPath), allHosts: allHosts, ids: map[string]string{}}
 	r.hosts = sync.OnceValue(r.listHosts)
 	return r
 }
@@ -257,6 +259,9 @@ func (r *Rex) ListSessionsFor(target string) ([]*model.MuxSession, error) {
 	}
 	for i := range snap.Sessions {
 		snap.Sessions[i].Label = scoped.qualify(snap.Sessions[i].Label)
+		if _, seen := r.ids[snap.Sessions[i].Label]; !seen {
+			r.ids[snap.Sessions[i].Label] = snap.Sessions[i].ID
+		}
 	}
 	return toMuxSessions(snap.Sessions), nil
 }
@@ -290,6 +295,9 @@ func toMuxSessions(snaps []snapshotSession) []*model.MuxSession {
 }
 
 func (r *Rex) sessionID(name string) (string, error) {
+	if id, ok := r.ids[r.qualify(name)]; ok {
+		return id, nil
+	}
 	out, err := r.run("--autostart=false", "session", "ls", "--json", "--short=false")
 	if err != nil {
 		return "", err

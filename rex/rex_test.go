@@ -398,3 +398,40 @@ func TestListSessionsForRemoteNameAsksOnlyThatHost(t *testing.T) {
 	require.Len(t, sessions, 1)
 	assert.Equal(t, "remote@mini", sessions[0].Name)
 }
+
+func TestSwitchAfterLookupReusesTheSnapshotID(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("env", "-u", "REX_BLOCK", "rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "client", "ls", "--json").
+		Return(`{"clients":[{"client_id":"client:x","info":{"kind":"app","label":"MacBook"}}]}`, nil)
+	sh.EXPECT().CmdCapture("rex", "do", "session.select", "session_id=session:a").Return("", nil)
+	os := oswrap.NewMockOs(t)
+	os.EXPECT().Getenv("SESH_REX_CLIENT").Return("")
+	r := New(os, sh, false)
+
+	_, err := r.ListSessionsFor("old")
+	require.NoError(t, err)
+	_, err = r.SwitchOrAttach("old", model.ConnectOpts{})
+
+	require.NoError(t, err)
+}
+
+func TestSwitchToRemoteAfterLookupReusesTheSnapshotID(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	os := oswrap.NewMockOs(t)
+	os.EXPECT().Getenv("SESH_REX_CLIENT").Return("")
+	os.EXPECT().Getenv("REX_BLOCK").Return("block:me")
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "hosts", "--json").Return(hostsJSON, nil)
+	sh.EXPECT().CmdCapture("env", "-u", "REX_BLOCK", "rex", "-S", "mini", "--timeout", "2s", "--autostart=false", "do", "-e", snapshotScript, "--json").
+		Return(`{"sessions":[{"id":"session:r","label":"remote"}]}`, nil)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "client", "ls", "--json", "-s", "block:me").
+		Return(`{"clients":[{"client_id":"client:app","info":{"kind":"app","label":"MacBook"}}]}`, nil)
+	sh.EXPECT().CmdCapture("rex", "-S", "mini", "-C", "MacBook", "do", "session.select", "session_id=session:r").Return("", nil)
+	r := New(os, sh, true)
+
+	_, err := r.ListSessionsFor("remote@mini")
+	require.NoError(t, err)
+	_, err = r.SwitchOrAttach("remote@mini", model.ConnectOpts{})
+
+	require.NoError(t, err)
+}
