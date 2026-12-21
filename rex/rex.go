@@ -234,6 +234,22 @@ func (r *Rex) ListSessions() ([]*model.MuxSession, error) {
 	if err != nil {
 		return nil, err
 	}
+	return toMuxSessions(snaps), nil
+}
+
+func (r *Rex) ListSessionsFor(target string) ([]*model.MuxSession, error) {
+	scoped, _ := r.at(target)
+	snap, err := scoped.snapshot()
+	if err != nil {
+		return nil, err
+	}
+	for i := range snap.Sessions {
+		snap.Sessions[i].Label = scoped.qualify(snap.Sessions[i].Label)
+	}
+	return toMuxSessions(snap.Sessions), nil
+}
+
+func toMuxSessions(snaps []snapshotSession) []*model.MuxSession {
 	sessions := make([]*model.MuxSession, 0, len(snaps))
 	for _, s := range snaps {
 		sessions = append(sessions, &model.MuxSession{
@@ -258,7 +274,7 @@ func (r *Rex) ListSessions() ([]*model.MuxSession, error) {
 	if len(sessions) > 0 && sessions[0].LastAttached != nil {
 		sessions[0].Attached = 1
 	}
-	return sessions, nil
+	return sessions
 }
 
 func (r *Rex) sessionID(name string) (string, error) {

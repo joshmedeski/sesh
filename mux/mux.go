@@ -100,6 +100,12 @@ type SessionKiller interface {
 	KillSession(target string) (string, error)
 }
 
+// TargetedLister lists only the sessions on the host a target names, so a
+// lookup of one session doesn't wait on every host.
+type TargetedLister interface {
+	ListSessionsFor(target string) ([]*model.MuxSession, error)
+}
+
 type CurrentSessionGetter interface {
 	GetCurrentSession() (string, error)
 }

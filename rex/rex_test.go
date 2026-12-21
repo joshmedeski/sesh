@@ -374,3 +374,27 @@ func TestSplitPaneAnchorsOnOwnBlock(t *testing.T) {
 
 	require.NoError(t, err)
 }
+
+func TestListSessionsForLocalNameSkipsRemoteHosts(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
+
+	sessions, err := New(oswrap.NewMockOs(t), sh, true).ListSessionsFor("old")
+
+	require.NoError(t, err)
+	assert.Len(t, sessions, 3)
+	assert.Equal(t, "current", sessions[0].Name)
+}
+
+func TestListSessionsForRemoteNameAsksOnlyThatHost(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().CmdCapture("rex", "--autostart=false", "hosts", "--json").Return(hostsJSON, nil)
+	sh.EXPECT().CmdCapture("rex", "-S", "mini", "--autostart=false", "do", "-e", snapshotScript, "--json").
+		Return(`{"sessions":[{"id":"session:r","label":"remote"}]}`, nil)
+
+	sessions, err := New(oswrap.NewMockOs(t), sh, true).ListSessionsFor("remote@mini")
+
+	require.NoError(t, err)
+	require.Len(t, sessions, 1)
+	assert.Equal(t, "remote@mini", sessions[0].Name)
+}
