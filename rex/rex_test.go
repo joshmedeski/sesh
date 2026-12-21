@@ -23,7 +23,7 @@ const lsJSON = `{"sessions":[{"session_id":"session:c","label":"current"},{"sess
 
 func TestListSessionsSortsByShownAndMarksCurrent(t *testing.T) {
 	sh := shell.NewMockShell(t)
-	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
+	sh.EXPECT().CmdCapture("env", "-u", "REX_BLOCK", "rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
 
 	sessions, err := New(oswrap.NewMockOs(t), sh, false).ListSessions()
 
@@ -114,7 +114,7 @@ func TestListClientsKeepsOnlyApps(t *testing.T) {
 
 func TestCapturePaneUsesTiledBlockNotFocusedLayer(t *testing.T) {
 	sh := shell.NewMockShell(t)
-	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
+	sh.EXPECT().CmdCapture("env", "-u", "REX_BLOCK", "rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--format", "vt").Return("screen", nil)
 
 	out, err := New(oswrap.NewMockOs(t), sh, false).CapturePane("current:")
@@ -125,7 +125,7 @@ func TestCapturePaneUsesTiledBlockNotFocusedLayer(t *testing.T) {
 
 func TestCapturePaneKeepsOnlyTheScreen(t *testing.T) {
 	sh := shell.NewMockShell(t)
-	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").
+	sh.EXPECT().CmdCapture("env", "-u", "REX_BLOCK", "rex", "--autostart=false", "do", "-e", snapshotScript, "--json").
 		Return(`{"sessions":[{"id":"session:c","label":"current","block_id":"block:base","rows":2}]}`, nil)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--format", "vt").
 		Return("banner\r\nhist\r\nprompt\r\n\r", nil)
@@ -138,7 +138,7 @@ func TestCapturePaneKeepsOnlyTheScreen(t *testing.T) {
 
 func TestCapturePaneExpandsCursorForwardIntoUnstyledSpaces(t *testing.T) {
 	sh := shell.NewMockShell(t)
-	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").
+	sh.EXPECT().CmdCapture("env", "-u", "REX_BLOCK", "rex", "--autostart=false", "do", "-e", snapshotScript, "--json").
 		Return(`{"sessions":[{"id":"session:c","label":"current","block_id":"block:base","rows":2}]}`, nil)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--format", "vt").
 		Return("\x1b[48;5;0m\u2588\x1b[3C\x1b[0m\x1b[1mClaude\x1b[1CCode\x1b[C!\x1b[0m\r\nplain\x1b[2Cgap", nil)
@@ -152,7 +152,7 @@ func TestCapturePaneExpandsCursorForwardIntoUnstyledSpaces(t *testing.T) {
 func TestCaptureCurrentPaneKeepsScreenPlusHistory(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "whoami", "--json").Return(`{"session_id":"session:c"}`, nil)
-	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").
+	sh.EXPECT().CmdCapture("env", "-u", "REX_BLOCK", "rex", "--autostart=false", "do", "-e", snapshotScript, "--json").
 		Return(`{"sessions":[{"id":"session:c","label":"current","cwd":"/cur","block_id":"block:base","rows":2}]}`, nil)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "capture", "-s", "session:c", "-b", "block:base", "--unwrap").Return("old\nolder\nhist\nprompt\n", nil)
 
@@ -204,7 +204,7 @@ func TestListWindowsUsesOneBasedPositions(t *testing.T) {
 
 func TestListAllWindowsReadsSnapshot(t *testing.T) {
 	sh := shell.NewMockShell(t)
-	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
+	sh.EXPECT().CmdCapture("env", "-u", "REX_BLOCK", "rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
 
 	all, err := New(oswrap.NewMockOs(t), sh, false).ListAllWindows()
 
@@ -253,9 +253,9 @@ const hostsJSON = `{"hosts":[{"host":{"label":"mini"}}]}`
 
 func TestListSessionsAllHostsMergesRemoteByShown(t *testing.T) {
 	sh := shell.NewMockShell(t)
-	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
+	sh.EXPECT().CmdCapture("env", "-u", "REX_BLOCK", "rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "hosts", "--json").Return(hostsJSON, nil)
-	sh.EXPECT().CmdCapture("rex", "-S", "mini", "--autostart=false", "do", "-e", snapshotScript, "--json").
+	sh.EXPECT().CmdCapture("env", "-u", "REX_BLOCK", "rex", "-S", "mini", "--timeout", "2s", "--autostart=false", "do", "-e", snapshotScript, "--json").
 		Return(`{"sessions":[{"id":"session:r","label":"remote","shown_at":"2026-12-02T15:30:00Z"}]}`, nil)
 
 	sessions, err := New(oswrap.NewMockOs(t), sh, true).ListSessions()
@@ -270,9 +270,9 @@ func TestListSessionsAllHostsMergesRemoteByShown(t *testing.T) {
 
 func TestListSessionsAllHostsSkipsFailingHost(t *testing.T) {
 	sh := shell.NewMockShell(t)
-	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
+	sh.EXPECT().CmdCapture("env", "-u", "REX_BLOCK", "rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "hosts", "--json").Return(hostsJSON, nil)
-	sh.EXPECT().CmdCapture("rex", "-S", "mini", "--autostart=false", "do", "-e", snapshotScript, "--json").Return("", errors.New("offline"))
+	sh.EXPECT().CmdCapture("env", "-u", "REX_BLOCK", "rex", "-S", "mini", "--timeout", "2s", "--autostart=false", "do", "-e", snapshotScript, "--json").Return("", errors.New("offline"))
 
 	sessions, err := New(oswrap.NewMockOs(t), sh, true).ListSessions()
 
@@ -377,7 +377,7 @@ func TestSplitPaneAnchorsOnOwnBlock(t *testing.T) {
 
 func TestListSessionsForLocalNameSkipsRemoteHosts(t *testing.T) {
 	sh := shell.NewMockShell(t)
-	sh.EXPECT().CmdCapture("rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
+	sh.EXPECT().CmdCapture("env", "-u", "REX_BLOCK", "rex", "--autostart=false", "do", "-e", snapshotScript, "--json").Return(snapshotJSON, nil)
 
 	sessions, err := New(oswrap.NewMockOs(t), sh, true).ListSessionsFor("old")
 
@@ -389,7 +389,7 @@ func TestListSessionsForLocalNameSkipsRemoteHosts(t *testing.T) {
 func TestListSessionsForRemoteNameAsksOnlyThatHost(t *testing.T) {
 	sh := shell.NewMockShell(t)
 	sh.EXPECT().CmdCapture("rex", "--autostart=false", "hosts", "--json").Return(hostsJSON, nil)
-	sh.EXPECT().CmdCapture("rex", "-S", "mini", "--autostart=false", "do", "-e", snapshotScript, "--json").
+	sh.EXPECT().CmdCapture("env", "-u", "REX_BLOCK", "rex", "-S", "mini", "--timeout", "2s", "--autostart=false", "do", "-e", snapshotScript, "--json").
 		Return(`{"sessions":[{"id":"session:r","label":"remote"}]}`, nil)
 
 	sessions, err := New(oswrap.NewMockOs(t), sh, true).ListSessionsFor("remote@mini")

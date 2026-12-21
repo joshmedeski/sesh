@@ -85,10 +85,18 @@ func resolveBin(home string, lookPath func(string) (string, error)) string {
 func (r *Rex) Name() string { return Name }
 
 func (r *Rex) run(args ...string) (string, error) {
-	if r.server != "" {
-		args = append([]string{"-S", r.server}, args...)
+	return r.shell.CmdCapture(r.bin, r.serverArgs(args)...)
+}
+
+func (r *Rex) runOutsidePane(args ...string) (string, error) {
+	return r.shell.CmdCapture("env", append([]string{"-u", "REX_BLOCK", r.bin}, r.serverArgs(args)...)...)
+}
+
+func (r *Rex) serverArgs(args []string) []string {
+	if r.server == "" {
+		return args
 	}
-	return r.shell.CmdCapture(r.bin, args...)
+	return append([]string{"-S", r.server}, args...)
 }
 
 func (r *Rex) on(server string) *Rex {
@@ -219,7 +227,11 @@ type snapshot struct {
 
 func (r *Rex) snapshot() (snapshot, error) {
 	var snap snapshot
-	out, err := r.run("--autostart=false", "do", "-e", snapshotScript, "--json")
+	args := []string{"--autostart=false", "do", "-e", snapshotScript, "--json"}
+	if r.server != "" {
+		args = append([]string{"--timeout", remoteTimeout.String()}, args...)
+	}
+	out, err := r.runOutsidePane(args...)
 	if err != nil {
 		return snap, err
 	}
