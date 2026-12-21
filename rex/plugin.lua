@@ -3,8 +3,8 @@ local M = {}
 local terminal = "com.superlogical.terminal"
 
 M.actions = {
-	pick = "sesh_pick",
-	worktree_pick = "sesh_worktree_pick",
+	picker = "sesh_picker",
+	worktree_picker = "sesh_worktree_picker",
 	last = "sesh_last",
 	url = "sesh_url",
 	root = "sesh_root",
@@ -12,11 +12,11 @@ M.actions = {
 
 local defaults = {
 	keys = {},
-	pick = {
+	picker = {
 		bounds = { 0.05, 0.05, 0.9, 0.9 },
 		args = { "--hide-attached", "--hide-duplicates", "--preview" },
 	},
-	worktree_pick = { bounds = { 0, 0, 1, 1 }, args = {} },
+	worktree_picker = { bounds = { 0, 0, 1, 1 }, args = {} },
 	url = { bounds = { 0.25, 0.1, 0.5, 0.8 }, args = {} },
 	cache = true,
 }
@@ -115,7 +115,7 @@ local restore_label =
 
 local function register(opts)
 	rex.action({
-		name = M.actions.pick,
+		name = M.actions.picker,
 		title = "Sesh Picker",
 		category = "Sessions",
 		run = function(ctx)
@@ -139,19 +139,19 @@ local function register(opts)
 				SESH_BIN,
 				"picker",
 			})
-			popup(ctx, opts.pick.bounds, pane_cwd(ctx), append(argv, opts.pick.args))
+			popup(ctx, opts.picker.bounds, pane_cwd(ctx), append(argv, opts.picker.args))
 		end,
 	})
 
 	rex.action({
-		name = M.actions.worktree_pick,
+		name = M.actions.worktree_picker,
 		title = "Sesh Worktree Picker",
 		category = "Sessions",
 		run = function(ctx)
 			local cwd = pane_cwd(ctx)
 			run(ctx, { "worktree", "list" }, cwd)
 			local argv = command(ctx, { SESH_BIN, "worktree", "picker" })
-			popup(ctx, opts.worktree_pick.bounds, cwd, append(argv, opts.worktree_pick.args))
+			popup(ctx, opts.worktree_picker.bounds, cwd, append(argv, opts.worktree_picker.args))
 		end,
 	})
 

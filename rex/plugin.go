@@ -25,10 +25,19 @@ var PluginLoader string
 
 const (
 	cacheTag    = "sesh_cache=1"
-	blockStart  = "-- >>> sesh >>>"
-	blockEnd    = "-- <<< sesh <<<"
-	pluginBlock = blockStart + "\nrequire(\"sesh\").setup()\n" + blockEnd + "\n"
+	requireSesh = `require("sesh")`
+	setupCall   = requireSesh + `.setup(`
 	loaderMark  = `{ bin, "rex", "lua" }`
+	pluginSetup = `require("sesh").setup({
+	keys = {
+		picker = "cmd+k",
+		worktree_picker = "cmd+shift+k",
+		url = "cmd+o",
+		last = "cmd+l",
+		root = "cmd+9",
+	},
+})
+`
 )
 
 func PluginLua(seshBin, path string) string {
@@ -110,7 +119,7 @@ type pluginFile struct {
 	existed bool
 	new     string
 	remove  bool
-	isInit  bool
+	diff    string
 }
 
 func readPluginFile(path string) (*pluginFile, error) {
@@ -129,14 +138,13 @@ func readPluginFile(path string) (*pluginFile, error) {
 }
 
 func (f *pluginFile) changed() bool {
-	return f.remove && f.existed || !f.remove && (!f.existed || f.new != f.old)
+	return f.remove && f.existed || !f.remove && f.new != f.old
 }
 
 func (p PluginInstaller) files() (initFile, loader *pluginFile, err error) {
 	if initFile, err = readPluginFile(p.Config); err != nil {
 		return nil, nil, err
 	}
-	initFile.isInit = true
 	loader, err = readPluginFile(filepath.Join(filepath.Dir(p.Config), "sesh.lua"))
 	return initFile, loader, err
 }
@@ -146,8 +154,9 @@ func (p PluginInstaller) Install() error {
 	if err != nil {
 		return err
 	}
-	if !strings.Contains(initFile.old, blockStart) {
-		initFile.new = withBlock(initFile.old)
+	if !strings.Contains(initFile.old, requireSesh) {
+		initFile.new = withSetup(initFile.old)
+		initFile.diff = signed("+ ", pluginSetup)
 	}
 	loader.new = PluginLoader
 	return p.apply("Install the sesh Rex plugin?", initFile, loader)
@@ -158,48 +167,91 @@ func (p PluginInstaller) Uninstall() error {
 	if err != nil {
 		return err
 	}
-	if initFile.new, err = withoutBlock(initFile.old); err != nil {
+	var removed string
+	if initFile.new, removed, err = withoutSetup(initFile.old); err != nil {
 		return fmt.Errorf("%s: %w", initFile.path, err)
 	}
+	initFile.diff = signed("- ", removed)
 	loader.remove = strings.Contains(loader.old, loaderMark)
 	return p.apply("Uninstall the sesh Rex plugin?", initFile, loader)
 }
 
-func withBlock(content string) string {
+func withSetup(content string) string {
 	switch {
 	case content == "":
-		return pluginBlock
+		return pluginSetup
 	case strings.HasSuffix(content, "\n\n"):
-		return content + pluginBlock
+		return content + pluginSetup
 	case strings.HasSuffix(content, "\n"):
-		return content + "\n" + pluginBlock
+		return content + "\n" + pluginSetup
 	default:
-		return content + "\n\n" + pluginBlock
+		return content + "\n\n" + pluginSetup
 	}
 }
 
-func withoutBlock(content string) (string, error) {
-	start := strings.Index(content, blockStart)
+func withoutSetup(content string) (string, string, error) {
+	start := strings.Index(content, setupCall)
 	if start < 0 {
-		return content, nil
+		if strings.Contains(content, requireSesh) {
+			return "", "", fmt.Errorf("remove %s by hand, it isn't a %s...) call", requireSesh, setupCall)
+		}
+		return content, "", nil
 	}
-	end := strings.Index(content[start:], blockEnd)
+	end := closingParen(content, start+len(setupCall))
 	if end < 0 {
-		return "", fmt.Errorf("found %q without %q", blockStart, blockEnd)
+		return "", "", fmt.Errorf("can't find the end of %s...)", setupCall)
 	}
-	end += start + len(blockEnd)
 	if end < len(content) && content[end] == '\n' {
 		end++
 	}
+	removed := content[start:end]
 	before := strings.TrimRight(content[:start], "\n")
-	after := content[end:]
-	if before == "" {
-		return strings.TrimLeft(after, "\n"), nil
+	after := strings.TrimLeft(content[end:], "\n")
+	if strings.Contains(before+after, requireSesh) {
+		return "", "", fmt.Errorf("found more than one %s, remove them by hand", requireSesh)
 	}
-	if after == "" {
-		return before + "\n", nil
+	switch {
+	case before == "":
+		return after, removed, nil
+	case after == "":
+		return before + "\n", removed, nil
+	default:
+		return before + "\n\n" + after, removed, nil
 	}
-	return before + "\n\n" + strings.TrimLeft(after, "\n"), nil
+}
+
+func closingParen(s string, i int) int {
+	depth := 1
+	for ; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '"' || c == '\'':
+			for i++; i < len(s) && s[i] != c; i++ {
+				if s[i] == '\\' {
+					i++
+				}
+			}
+		case c == '-' && strings.HasPrefix(s[i:], "--"):
+			for i < len(s) && s[i] != '\n' {
+				i++
+			}
+		case c == '(':
+			depth++
+		case c == ')':
+			depth--
+			if depth == 0 {
+				return i + 1
+			}
+		}
+	}
+	return -1
+}
+
+func signed(sign, text string) string {
+	var b strings.Builder
+	for line := range strings.SplitSeq(strings.TrimSuffix(text, "\n"), "\n") {
+		b.WriteString(sign + line + "\n")
+	}
+	return b.String()
 }
 
 func (p PluginInstaller) apply(question string, files ...*pluginFile) error {
@@ -224,9 +276,7 @@ func (p PluginInstaller) apply(question string, files ...*pluginFile) error {
 		default:
 			_, _ = fmt.Fprintf(p.Out, "update %s\n", f.path)
 		}
-		if f.isInit {
-			printBlockChange(p.Out, f)
-		}
+		_, _ = fmt.Fprint(p.Out, f.diff)
 	}
 	if !p.Yes && !p.confirm(question) {
 		return errors.New("cancelled, nothing changed (pass --yes to skip the question)")
@@ -250,21 +300,6 @@ func (p PluginInstaller) apply(question string, files ...*pluginFile) error {
 	return nil
 }
 
-func printBlockChange(w io.Writer, f *pluginFile) {
-	sign, block := "+ ", f.new
-	if !strings.Contains(f.new, blockStart) {
-		sign, block = "- ", f.old
-	}
-	start := strings.Index(block, blockStart)
-	end := strings.Index(block, blockEnd)
-	if start < 0 || end < start {
-		return
-	}
-	for line := range strings.SplitSeq(block[start:end+len(blockEnd)], "\n") {
-		_, _ = fmt.Fprintln(w, sign+line)
-	}
-}
-
 func (p PluginInstaller) confirm(question string) bool {
 	_, _ = fmt.Fprintf(p.Out, "%s [y/N] ", question)
 	answer, _ := bufio.NewReader(p.In).ReadString('\n')
@@ -273,7 +308,7 @@ func (p PluginInstaller) confirm(question string) bool {
 }
 
 func (f *pluginFile) backup() bool {
-	return f.existed && (f.isInit || !strings.Contains(f.old, loaderMark))
+	return f.existed && !strings.Contains(f.old, loaderMark)
 }
 
 func (f *pluginFile) write() error {

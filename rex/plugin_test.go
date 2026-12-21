@@ -38,24 +38,34 @@ func TestPluginPathPutsSeshFirstWithoutDuplicates(t *testing.T) {
 	}
 }
 
-func TestBlockRoundTrip(t *testing.T) {
+func TestSetupRoundTrip(t *testing.T) {
 	for _, content := range []string{"", "rex.bind(\"cmd+d\", \"pane.split\")\n", "a()", "a()\n\n"} {
-		added := withBlock(content)
-		assert.Contains(t, added, pluginBlock)
-		removed, err := withoutBlock(added)
+		added := withSetup(content)
+		assert.Contains(t, added, pluginSetup)
+		removed, call, err := withoutSetup(added)
 		require.NoError(t, err)
+		assert.Equal(t, pluginSetup, call)
 		assert.Equal(t, strings.TrimRight(content, "\n"), strings.TrimRight(removed, "\n"))
 	}
 }
 
-func TestWithoutBlockKeepsCustomSetupAndSurroundingLines(t *testing.T) {
-	content := "a()\n\n" + blockStart + "\nrequire(\"sesh\").setup({\n  keys = { url = false },\n})\n" + blockEnd + "\n\nrex.bind(\"cmd+l\", \"x\")\n"
-	out, err := withoutBlock(content)
+func TestWithoutSetupFindsTheEndOfACustomCall(t *testing.T) {
+	call := "require(\"sesh\").setup({\n  keys = { last = \"cmd+)\" }, -- (\n  picker = { args = { \"--icons\" } },\n})\n"
+	out, removed, err := withoutSetup("a()\n\n" + call + "\nrex.bind(\"cmd+l\", \"x\")\n")
 	require.NoError(t, err)
 	assert.Equal(t, "a()\n\nrex.bind(\"cmd+l\", \"x\")\n", out)
+	assert.Equal(t, call, removed)
+}
 
-	_, err = withoutBlock(blockStart + "\nrequire(\"sesh\").setup()\n")
-	assert.Error(t, err)
+func TestWithoutSetupRefusesWhatItCantRemove(t *testing.T) {
+	for _, content := range []string{
+		"local sesh = require(\"sesh\")\nsesh.setup()\n",
+		"require(\"sesh\").setup({\n",
+		"require(\"sesh\").setup()\nrequire(\"sesh\").setup()\n",
+	} {
+		_, _, err := withoutSetup(content)
+		assert.Error(t, err, content)
+	}
 }
 
 type fakeRex struct {
@@ -95,14 +105,14 @@ func TestInstallAndUninstall(t *testing.T) {
 
 	p, fake, out := newInstaller(t, config, "y\n", false)
 	require.NoError(t, p.Install())
-	assert.Equal(t, "rex.bind(\"cmd+d\", \"pane.split\")\n\n"+pluginBlock, read(t, config))
+	assert.Equal(t, "rex.bind(\"cmd+d\", \"pane.split\")\n\n"+pluginSetup, read(t, config))
 	assert.Equal(t, PluginLoader, read(t, loader))
 	assert.Equal(t, "rex.bind(\"cmd+d\", \"pane.split\")\n", read(t, config+".bak"))
 	assert.NoFileExists(t, loader+".bak")
-	assert.Contains(t, out.String(), "+ require(\"sesh\").setup()")
+	assert.Contains(t, out.String(), "+ require(\"sesh\").setup({\n+ \tkeys = {")
 	assert.Equal(t, []string{"rex config check " + config, "pkill -f " + cacheTag, "rex config reload"}, fake.calls)
 
-	custom := strings.Replace(read(t, config), "setup()", "setup({ keys = false })", 1)
+	custom := strings.Replace(read(t, config), "cmd+9", "cmd+0", 1)
 	require.NoError(t, os.WriteFile(config, []byte(custom), 0o644))
 	p, fake, out = newInstaller(t, config, "", false)
 	require.NoError(t, p.Install())
@@ -120,7 +130,7 @@ func TestInstallCreatesMissingConfig(t *testing.T) {
 	config := filepath.Join(t.TempDir(), "rex", "init.lua")
 	p, _, _ := newInstaller(t, config, "", true)
 	require.NoError(t, p.Install())
-	assert.Equal(t, pluginBlock, read(t, config))
+	assert.Equal(t, pluginSetup, read(t, config))
 	assert.NoFileExists(t, config+".bak")
 }
 
@@ -178,7 +188,7 @@ func TestInstallWritesThroughSymlink(t *testing.T) {
 	info, err := os.Lstat(config)
 	require.NoError(t, err)
 	assert.Equal(t, os.ModeSymlink, info.Mode()&os.ModeSymlink)
-	assert.Contains(t, read(t, real), pluginBlock)
+	assert.Contains(t, read(t, real), pluginSetup)
 }
 
 func TestConfigPath(t *testing.T) {
@@ -190,4 +200,15 @@ func TestConfigPath(t *testing.T) {
 	assert.Equal(t, filepath.Join(home, "xdg", "rex", "init.lua"), ConfigPath(getenv, home))
 	env["REX_CONFIG"] = "custom.lua"
 	assert.Equal(t, "custom.lua", ConfigPath(getenv, home))
+}
+
+func TestUninstallWithoutPluginChangesNothing(t *testing.T) {
+	dir := t.TempDir()
+	config := filepath.Join(dir, "init.lua")
+	require.NoError(t, os.WriteFile(config, []byte("rex.bind(\"cmd+d\", \"pane.split\")\n"), 0o644))
+	p, fake, out := newInstaller(t, config, "", true)
+	require.NoError(t, p.Uninstall())
+	assert.Contains(t, out.String(), "Nothing to change")
+	assert.NoFileExists(t, filepath.Join(dir, "sesh.lua"))
+	assert.Empty(t, fake.calls)
 }

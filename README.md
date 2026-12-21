@@ -1101,55 +1101,43 @@ Sesh ships a Rex plugin with actions that open `sesh picker` in a popup, jump ba
 sesh rex install
 ```
 
-It writes a small loader, `sesh.lua`, next to Rex's `init.lua` and adds this block to `init.lua`:
+It writes a small loader, `sesh.lua`, next to Rex's `init.lua` and adds this `setup` call, with the suggested keys, to the end of `init.lua`:
 
 ```lua
--- >>> sesh >>>
-require("sesh").setup()
--- <<< sesh <<<
-```
-
-It shows the changes and asks first (`--yes` skips the question), follows symlinks, and backs up a changed `init.lua` to `init.lua.bak`. Then it runs `rex config check`, puts the old files back if the check fails, and runs `rex config reload`. `init.lua` is `$REX_CONFIG`, else `$XDG_CONFIG_HOME/rex/init.lua`, else `~/.config/rex/init.lua`. `sesh rex uninstall` removes the block and the loader.
-
-On every config load the loader runs `sesh rex lua`, which prints the plugin built into your sesh binary, so the plugin always matches the installed sesh. After upgrading sesh, run `rex config reload`. Running `sesh rex install` again refreshes the loader and leaves the block, and any options you put in it, alone.
-
-| Action | `keys` name | What it does |
-| --- | --- | --- |
-| `sesh_pick` | `pick` | Opens `sesh picker` in a popup. |
-| `sesh_worktree_pick` | `worktree_pick` | Opens `sesh worktree picker` for the focused pane's repository. |
-| `sesh_url` | `url` | Opens `sesh url` for the focused pane. A pane with no links shows a toast instead. |
-| `sesh_last` | `last` | Runs `sesh last`. |
-| `sesh_root` | `root` | Connects to the session for the focused pane's git root. |
-
-The plugin binds no keys on its own. Pick the ones you want in `keys`:
-
-```lua
--- >>> sesh >>>
 require("sesh").setup({
   keys = {
-    pick = "cmd+k",
-    worktree_pick = "cmd+shift+k",
+    picker = "cmd+k",
+    worktree_picker = "cmd+shift+k",
     url = "cmd+o",
     last = "cmd+l",
     root = "cmd+9",
   },
 })
--- <<< sesh <<<
 ```
 
-`cmd+k` replaces Rex's own Change Session. The action names are stable, so you can also bind them anywhere in `init.lua` with `rex.bind` or run them with `rex do sesh_pick`.
+It shows the changes and asks first (`--yes` skips the question), follows symlinks, and backs up a changed `init.lua` to `init.lua.bak`. Then it runs `rex config check`, puts the old files back if the check fails, and runs `rex config reload`. `init.lua` is `$REX_CONFIG`, else `$XDG_CONFIG_HOME/rex/init.lua`, else `~/.config/rex/init.lua`. `sesh rex uninstall` removes the `setup` call and the loader.
+
+On every config load the loader runs `sesh rex lua`, which prints the plugin built into your sesh binary, so the plugin always matches the installed sesh. After upgrading sesh, run `rex config reload`. Running `sesh rex install` again refreshes the loader and leaves an existing `require("sesh")` call, and any options you put in it, alone.
+
+| Action | `keys` name | What it does |
+| --- | --- | --- |
+| `sesh_picker` | `picker` | Opens `sesh picker` in a popup. |
+| `sesh_worktree_picker` | `worktree_picker` | Opens `sesh worktree picker` for the focused pane's repository. |
+| `sesh_url` | `url` | Opens `sesh url` for the focused pane. A pane with no links shows a toast instead. |
+| `sesh_last` | `last` | Runs `sesh last`. |
+| `sesh_root` | `root` | Connects to the session for the focused pane's git root. |
+
+The plugin binds only the keys listed in `keys`, so change or delete any of them. `cmd+k` replaces Rex's own Change Session. The action names are stable, so you can also bind them anywhere in `init.lua` with `rex.bind` or run them with `rex do sesh_picker`.
 
 The other options, with their defaults:
 
 ```lua
--- >>> sesh >>>
 require("sesh").setup({
-  pick = { bounds = { 0.05, 0.05, 0.9, 0.9 }, args = { "--hide-attached", "--hide-duplicates", "--preview" } },
-  worktree_pick = { bounds = { 0, 0, 1, 1 }, args = {} },
+  picker = { bounds = { 0.05, 0.05, 0.9, 0.9 }, args = { "--hide-attached", "--hide-duplicates", "--preview" } },
+  worktree_picker = { bounds = { 0, 0, 1, 1 }, args = {} },
   url = { bounds = { 0.25, 0.1, 0.5, 0.8 }, args = {} },
   cache = true,
 })
--- <<< sesh <<<
 ```
 
 - `bounds` places the popup as `{ x, y, width, height }` fractions of the window. `args` adds flags to the command and replaces the defaults shown above. `url.args` also applies to the `sesh url --list` check that runs first, so `{ "--history", "2000" }` searches scrollback in both.

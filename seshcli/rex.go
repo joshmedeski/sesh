@@ -68,13 +68,14 @@ func newRexInstallCommand() *cobra.Command {
 		Use:   "install",
 		Short: "Add the sesh plugin to Rex's init.lua",
 		Long: `Write the sesh loader (sesh.lua) next to Rex's init.lua and add a
-require("sesh").setup() block to init.lua, then check the config and reload
-Rex. init.lua is $REX_CONFIG, else $XDG_CONFIG_HOME/rex/init.lua, else
-~/.config/rex/init.lua. Symlinks are followed, changed files are backed up
-to .bak, and a config that fails 'rex config check' is put back.
+require("sesh").setup() call with the suggested keys to init.lua, then check
+the config and reload Rex. init.lua is $REX_CONFIG, else
+$XDG_CONFIG_HOME/rex/init.lua, else ~/.config/rex/init.lua. Symlinks are
+followed, changed files are backed up to .bak, and a config that fails
+'rex config check' is put back.
 
-Running it again refreshes the loader and leaves an existing block alone, so
-options you pass to setup() are kept.`,
+Running it again refreshes the loader and leaves an existing require("sesh")
+alone, so the keys and options you set in setup() are kept.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			installer, err := rexInstaller(cmd)

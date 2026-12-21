@@ -1090,55 +1090,43 @@ sesh 自带一个 Rex 插件，提供在弹窗中打开 `sesh picker`、用 `ses
 sesh rex install
 ```
 
-它会在 Rex 的 `init.lua` 旁边写入一个小型加载器 `sesh.lua`，并在 `init.lua` 中添加以下代码块：
+它会在 Rex 的 `init.lua` 旁边写入一个小型加载器 `sesh.lua`，并在 `init.lua` 末尾添加以下带有建议快捷键的 `setup` 调用：
 
 ```lua
--- >>> sesh >>>
-require("sesh").setup()
--- <<< sesh <<<
-```
-
-它会先展示改动并询问确认（`--yes` 跳过询问），会跟随符号链接，并把改动前的 `init.lua` 备份为 `init.lua.bak`。然后运行 `rex config check`，检查失败时恢复原文件，最后运行 `rex config reload`。`init.lua` 的位置依次是 `$REX_CONFIG`、`$XDG_CONFIG_HOME/rex/init.lua`、`~/.config/rex/init.lua`。`sesh rex uninstall` 会删除该代码块和加载器。
-
-每次加载配置时，加载器都会运行 `sesh rex lua`，它会输出内置在 sesh 二进制文件中的插件，因此插件始终与已安装的 sesh 版本一致。升级 sesh 后运行 `rex config reload` 即可。再次运行 `sesh rex install` 会更新加载器，但不会改动该代码块以及你在其中设置的选项。
-
-| Action | `keys` 名称 | 作用 |
-| --- | --- | --- |
-| `sesh_pick` | `pick` | 在弹窗中打开 `sesh picker`。 |
-| `sesh_worktree_pick` | `worktree_pick` | 为当前窗格所在的仓库打开 `sesh worktree picker`。 |
-| `sesh_url` | `url` | 为当前窗格打开 `sesh url`。窗格中没有链接时显示提示。 |
-| `sesh_last` | `last` | 运行 `sesh last`。 |
-| `sesh_root` | `root` | 连接到当前窗格 git 根目录对应的会话。 |
-
-插件本身不绑定任何快捷键。在 `keys` 中选择你需要的：
-
-```lua
--- >>> sesh >>>
 require("sesh").setup({
   keys = {
-    pick = "cmd+k",
-    worktree_pick = "cmd+shift+k",
+    picker = "cmd+k",
+    worktree_picker = "cmd+shift+k",
     url = "cmd+o",
     last = "cmd+l",
     root = "cmd+9",
   },
 })
--- <<< sesh <<<
 ```
 
-`cmd+k` 会替换 Rex 自带的 Change Session。这些 action 名称是稳定的，因此也可以在 `init.lua` 的任意位置用 `rex.bind` 绑定它们，或用 `rex do sesh_pick` 运行。
+它会先展示改动并询问确认（`--yes` 跳过询问），会跟随符号链接，并把改动前的 `init.lua` 备份为 `init.lua.bak`。然后运行 `rex config check`，检查失败时恢复原文件，最后运行 `rex config reload`。`init.lua` 的位置依次是 `$REX_CONFIG`、`$XDG_CONFIG_HOME/rex/init.lua`、`~/.config/rex/init.lua`。`sesh rex uninstall` 会删除该 `setup` 调用和加载器。
+
+每次加载配置时，加载器都会运行 `sesh rex lua`，它会输出内置在 sesh 二进制文件中的插件，因此插件始终与已安装的 sesh 版本一致。升级 sesh 后运行 `rex config reload` 即可。再次运行 `sesh rex install` 会更新加载器，但不会改动已有的 `require("sesh")` 调用以及你在其中设置的选项。
+
+| Action | `keys` 名称 | 作用 |
+| --- | --- | --- |
+| `sesh_picker` | `picker` | 在弹窗中打开 `sesh picker`。 |
+| `sesh_worktree_picker` | `worktree_picker` | 为当前窗格所在的仓库打开 `sesh worktree picker`。 |
+| `sesh_url` | `url` | 为当前窗格打开 `sesh url`。窗格中没有链接时显示提示。 |
+| `sesh_last` | `last` | 运行 `sesh last`。 |
+| `sesh_root` | `root` | 连接到当前窗格 git 根目录对应的会话。 |
+
+插件只绑定 `keys` 中列出的快捷键，你可以修改或删除其中任意一个。`cmd+k` 会替换 Rex 自带的 Change Session。这些 action 名称是稳定的，因此也可以在 `init.lua` 的任意位置用 `rex.bind` 绑定它们，或用 `rex do sesh_picker` 运行。
 
 其他选项及其默认值：
 
 ```lua
--- >>> sesh >>>
 require("sesh").setup({
-  pick = { bounds = { 0.05, 0.05, 0.9, 0.9 }, args = { "--hide-attached", "--hide-duplicates", "--preview" } },
-  worktree_pick = { bounds = { 0, 0, 1, 1 }, args = {} },
+  picker = { bounds = { 0.05, 0.05, 0.9, 0.9 }, args = { "--hide-attached", "--hide-duplicates", "--preview" } },
+  worktree_picker = { bounds = { 0, 0, 1, 1 }, args = {} },
   url = { bounds = { 0.25, 0.1, 0.5, 0.8 }, args = {} },
   cache = true,
 })
--- <<< sesh <<<
 ```
 
 - `bounds` 以窗口比例 `{ x, y, 宽, 高 }` 指定弹窗位置。`args` 为命令添加参数，并替换上面列出的默认参数。`url.args` 也会用于事先运行的 `sesh url --list` 检查，因此 `{ "--history", "2000" }` 会让两者都搜索回滚记录。
