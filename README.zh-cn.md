@@ -966,6 +966,8 @@ sesh scripts run test -w -k  # 在新窗口中运行，并保持打开
 
 分屏或窗口在脚本成功时关闭，失败时保持打开，以便您查看错误。`--keep`（`-k`）则无论如何都保持打开。在 herdr 中，脚本会输入到新窗格的 shell 中，因此总是保持打开。
 
+`--foreground`（`-f`）则在当前终端中、在会话目录下运行脚本，并等待它结束。失败时同样会暂停，因此运行它的弹窗或快捷键不会在您看到错误之前就消失。
+
 默认值在 `[scripts]` 中设置；`--split`（`-s`）和 `--window` 会覆盖 `target`，`--keep` 会开启保持打开：
 
 ```toml
@@ -1225,12 +1227,15 @@ require("sesh").setup({
       ["cmd+b"] = "build",
       ["cmd+shift+b"] = { "build", "--split" },
       ["cmd+d"] = { "dev", "--window", "--keep" },
+      ["cmd+h"] = { "hud", popup = { 0.1, 0.1, 0.8, 0.8 } },
     },
   },
 })
 ```
 
 未传 `--split`、`--window` 或 `--keep` 时，脚本在哪里运行、运行后是否保持打开，由 `sesh.toml` 中的 [`[scripts]`](#运行项目脚本) 决定。
+
+`popup` 则改为在 Rex 弹窗中通过 `sesh scripts run --foreground` 运行脚本。它的值就是弹窗的 `bounds`，即以窗口比例表示的 `{ x, y, width, height }`，因此 `{ 0.1, 0.1, 0.8, 0.8 }` 会居中并占满窗口的 80%。脚本退出时弹窗随之关闭；当前会话没有该脚本时，会显示提示而不是打开弹窗。
 
 每个选择器有两种模式。`"terminal"` 是默认值，在由 `bounds` 定位的弹窗中打开 sesh TUI（`sesh picker`、`sesh worktree picker`、`sesh url`、`sesh scripts picker`），带有预览和 TUI 的快捷键。`"ui"` 是实验性的，使用 Rex 的命令面板。顶层的 `mode` 设置所有选择器，选择器自己的 `mode` 会覆盖它：
 

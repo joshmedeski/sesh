@@ -969,6 +969,8 @@ A script runs in a split pane beside the current one, or in a new window named a
 
 A split or window closes when its script succeeds and stays open when it fails, so you can read the error. `--keep` (`-k`) keeps it open either way. On herdr the script is typed into the new pane's shell, so it always stays open.
 
+`--foreground` (`-f`) runs the script in the current terminal instead, in the session's directory, and waits for it to finish. It pauses on failure the same way, so a popup or a key binding that runs it doesn't vanish before you can read the error.
+
 Set the defaults under `[scripts]`; `--split` (`-s`) and `--window` override `target`, and `--keep` turns keep on:
 
 ```toml
@@ -1236,12 +1238,15 @@ require("sesh").setup({
       ["cmd+b"] = "build",
       ["cmd+shift+b"] = { "build", "--split" },
       ["cmd+d"] = { "dev", "--window", "--keep" },
+      ["cmd+h"] = { "hud", popup = { 0.1, 0.1, 0.8, 0.8 } },
     },
   },
 })
 ```
 
 Without `--split`, `--window` or `--keep`, where the script runs and whether it stays open comes from [`[scripts]`](#run-project-scripts) in `sesh.toml`.
+
+`popup` runs the script in a Rex popup instead, with `sesh scripts run --foreground`. Its value is the popup's `bounds`, `{ x, y, width, height }` as fractions of the window, so `{ 0.1, 0.1, 0.8, 0.8 }` is centered and fills 80% of it. The popup closes when the script exits, and a session without that script shows a toast instead of opening one.
 
 Each picker opens in one of two modes. `"terminal"`, the default, opens the sesh TUI (`sesh picker`, `sesh worktree picker`, `sesh url`, `sesh scripts picker`) in a popup placed by `bounds`, with previews and the TUI's keys. `"ui"` is experimental and uses Rex's command palette. The top-level `mode` sets every picker, and a picker's own `mode` overrides it:
 

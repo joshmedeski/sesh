@@ -49,6 +49,9 @@ func NewScriptsCommand(base *BaseDeps) *cobra.Command {
 }
 
 func runScript(deps *Deps, session model.SeshSession, script model.Script, command string, target string, keep bool) error {
+	if target == model.ScriptForeground {
+		return deps.Shell.ShellRun(session.Path, holdOutput(command, keep))
+	}
 	if target == model.ScriptSplit {
 		if splitter, ok := deps.Mux.(mux.Splitter); ok {
 			_, err := splitter.SplitPane(model.MuxPaneOpts{
@@ -91,6 +94,9 @@ func addScriptTargetFlags(cmd *cobra.Command) *cobra.Command {
 func scriptTarget(cmd *cobra.Command, config model.ScriptsConfig) (string, bool) {
 	keep, _ := cmd.Flags().GetBool("keep")
 	keep = keep || config.Keep
+	if foreground, _ := cmd.Flags().GetBool("foreground"); foreground {
+		return model.ScriptForeground, keep
+	}
 	if window, _ := cmd.Flags().GetBool("window"); window {
 		return model.ScriptWindow, keep
 	}
@@ -111,7 +117,7 @@ func applyPickerAction(action, target string, keep bool) (string, bool) {
 }
 
 func newScriptsRunCommand(base *BaseDeps) *cobra.Command {
-	return addScriptTargetFlags(&cobra.Command{
+	cmd := addScriptTargetFlags(&cobra.Command{
 		Use:   "run <script> [args...]",
 		Short: "Run a project script, like build or dev, in the current session",
 		Args:  cobra.MinimumNArgs(1),
@@ -128,6 +134,10 @@ func newScriptsRunCommand(base *BaseDeps) *cobra.Command {
 			return runScript(deps, session, scripts[i], scriptWithArgs(scripts[i], args[1:]), target, keep)
 		},
 	})
+	cmd.Flags().BoolP("foreground", "f", false, "run the script in this terminal instead of a split or window")
+	cmd.MarkFlagsMutuallyExclusive("foreground", "split")
+	cmd.MarkFlagsMutuallyExclusive("foreground", "window")
+	return cmd
 }
 
 func newScriptsListCommand(base *BaseDeps) *cobra.Command {

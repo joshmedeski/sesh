@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -211,6 +210,15 @@ func TestRunScriptInWindow(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestRunScriptInForeground(t *testing.T) {
+	sh := shell.NewMockShell(t)
+	sh.EXPECT().ShellRun("/proj", holdOutput("just 'hud'", true)).Return(nil)
+
+	err := runScript(&Deps{BaseDeps: BaseDeps{Shell: sh}}, model.SeshSession{Name: "proj", Path: "/proj"}, model.Script{Name: "hud"}, "just 'hud'", model.ScriptForeground, true)
+
+	require.NoError(t, err)
+}
+
 type fakeSplitter struct {
 	mux.Mux
 	opts model.MuxPaneOpts
@@ -259,10 +267,11 @@ func TestScriptTarget(t *testing.T) {
 		{name: "window flag", args: []string{"-w"}, wantTarget: model.ScriptWindow},
 		{name: "keep flag", args: []string{"-k"}, wantTarget: model.ScriptSplit, wantKeep: true},
 		{name: "keep config", config: model.ScriptsConfig{Keep: true}, wantTarget: model.ScriptSplit, wantKeep: true},
+		{name: "foreground flag beats config", args: []string{"-f", "-k"}, config: model.ScriptsConfig{Target: model.ScriptWindow}, wantTarget: model.ScriptForeground, wantKeep: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cmd := addScriptTargetFlags(&cobra.Command{})
+			cmd := newScriptsRunCommand(nil)
 			require.NoError(t, cmd.ParseFlags(tt.args))
 			target, keep := scriptTarget(cmd, tt.config)
 			assert.Equal(t, tt.wantTarget, target)

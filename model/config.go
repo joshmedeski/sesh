@@ -53,8 +53,9 @@ const (
 )
 
 const (
-	ScriptSplit  = "split"
-	ScriptWindow = "window"
+	ScriptSplit      = "split"
+	ScriptWindow     = "window"
+	ScriptForeground = "foreground"
 )
 
 // Forge selects the git forge backend in a [[worktree]] config.

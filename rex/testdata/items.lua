@@ -33,3 +33,23 @@ assert(not ok and err:find("scripts.mode"), err)
 ok, err = pcall(M.options, { mode = "popup" })
 assert(not ok and err:find("^sesh: mode"), err)
 print("options ok")
+
+local actions, layer = {}, nil
+local listed = '[{"name":"hud"}]'
+rex = {
+  exec = function() return { ok = true, stdout = listed } end,
+  json = { decode = function(s) return s == "[]" and {} or { { name = "hud" } } end },
+  action = function(a) actions[a.name] = a end,
+  bind = function() end,
+  layout = { block = function(b) return b end },
+  session = { new_layer = function(l) layer = l return true end },
+}
+M.setup({ cache = false, keys = { scripts_run = { ["cmd+h"] = { "hud", popup = { 0.1, 0.1, 0.8, 0.8 } } } } })
+actions.sesh_scripts_run_hud.run({ client_id = "c", block_id = nil })
+local argv = layer.layout.options.command
+assert(layer.bounds[3] == 0.8 and layer.focus)
+assert(table.concat(argv, " "):find("scripts run %-%-foreground hud$"), table.concat(argv, " "))
+listed, layer = "[]", nil
+ok, err = pcall(actions.sesh_scripts_run_hud.run, {})
+assert(not ok and err:find("No hud script") and layer == nil, err)
+print("scripts_run popup ok")
