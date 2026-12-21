@@ -950,12 +950,22 @@ bind -N "last-session (via sesh) " L run-shell "sesh last"
 
 `sesh scripts` finds the project scripts in the current session's directory and runs them there. It looks in these sources, in order:
 
-1. the session's `scripts` table in `sesh.toml`
+1. the `scripts` table in `sesh.toml` of the `[[session]]` with the session's name (or, failing that, its directory as `path`), on top of the `scripts` of a `[[worktree]]` block whose repo or worktree directory holds the session, which a session script with the same name replaces
 2. recipes in a `justfile` (run with `just`, skipping private recipes)
 3. targets in a `Makefile` (run with `make`)
 4. scripts in `package.json`, run with the package manager of the nearest lockfile in this folder or a parent (so a package in a monorepo uses the workspace's): `bun`, `pnpm`, `yarn` or `npm`, and `npm` when there's none
 
 When two sources have a script with the same name, the first source in this order wins, so a script in the session's `scripts` table replaces a detected one.
+
+Scripts on a `[[worktree]]` block follow the repo into every worktree, so they don't have to be repeated per session:
+
+```toml
+[[worktree]]
+repo = "joshmedeski/sesh"
+path = "~/c/sesh"
+worktree_dir = "w"
+scripts = { hud = "hud --no-pages --page sesh && exit" }
+```
 
 ```sh
 sesh scripts list            # script names, one per line
@@ -968,6 +978,8 @@ sesh scripts run test -w -k  # run it in a new window, and keep it open
 A script runs in a split pane beside the current one, or in a new window named after it with `--window` (`-w`). A multiplexer that can't split, like the Herdr desktop app, opens a window instead.
 
 A split or window closes when its script succeeds and stays open when it fails, so you can read the error. `--keep` (`-k`) keeps it open either way. On herdr the script is typed into the new pane's shell, so it always stays open.
+
+`--foreground` (`-f`) runs the script in the current terminal instead, in the session's directory, and waits for it to finish. It pauses on failure the same way, so a popup or a key binding that runs it doesn't vanish before you can read the error.
 
 Set the defaults under `[scripts]`; `--split` (`-s`) and `--window` override `target`, and `--keep` turns keep on:
 
@@ -1236,12 +1248,15 @@ require("sesh").setup({
       ["cmd+b"] = "build",
       ["cmd+shift+b"] = { "build", "--split" },
       ["cmd+d"] = { "dev", "--window", "--keep" },
+      ["cmd+h"] = { "hud", popup = { 0.1, 0.1, 0.8, 0.8 } },
     },
   },
 })
 ```
 
 Without `--split`, `--window` or `--keep`, where the script runs and whether it stays open comes from [`[scripts]`](#run-project-scripts) in `sesh.toml`.
+
+`popup` runs the script in a Rex popup instead, with `sesh scripts run --foreground`. Its value is the popup's `bounds`, `{ x, y, width, height }` as fractions of the window, so `{ 0.1, 0.1, 0.8, 0.8 }` is centered and fills 80% of it. The popup closes when the script exits, and a session without that script shows a toast instead of opening one.
 
 Each picker opens in one of two modes. `"terminal"`, the default, opens the sesh TUI (`sesh picker`, `sesh worktree picker`, `sesh url`, `sesh scripts picker`) in a popup placed by `bounds`, with previews and the TUI's keys. `"ui"` is experimental and uses Rex's command palette. The top-level `mode` sets every picker, and a picker's own `mode` overrides it:
 

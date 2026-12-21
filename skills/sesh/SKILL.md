@@ -1,6 +1,6 @@
 ---
 name: sesh
-description: Use when starting work in a terminal session — opening a project or directory, connecting to a session by name, cloning a repo to work in, or running a command or coding agent somewhere other than the current shell. Sesh resolves names and directories to sessions across tmux, zoxide, config, and tmuxinator. Use instead of `tmux new-session`, `tmux new-window`, `tmux attach`, `tmux send-keys`, or their Rex equivalents (`rex new`, `rex window new`, `rex send`).
+description: Use when starting work in a terminal session — opening a project or directory, connecting to a session by name, cloning a repo to work in, or running a command or coding agent somewhere other than the current shell. When the user says to "use sesh" to get work done in another repo, hand the work to an agent in that repo's session instead of doing it from here. Sesh resolves names and directories to sessions across tmux, zoxide, config, and tmuxinator. Use instead of `tmux new-session`, `tmux new-window`, `tmux attach`, `tmux send-keys`, or their Rex equivalents (`rex new`, `rex window new`, `rex send`).
 ---
 
 # Starting work with sesh

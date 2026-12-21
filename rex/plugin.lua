@@ -453,6 +453,17 @@ function M.setup(user)
 			title = "Sesh Run " .. table.concat(argv, " "),
 			category = "Sessions",
 			run = function(ctx)
+				if argv.popup then
+					local found = false
+					for _, s in ipairs(run_json(ctx, { "scripts", "list", "--json" })) do
+						found = found or s.name == argv[1]
+					end
+					if not found then
+						fail(ctx, "No " .. argv[1] .. " script in this session")
+					end
+					local cmd = command(ctx, append({ SESH_BIN, "scripts", "run", "--foreground" }, argv))
+					return popup(ctx, argv.popup, pane_cwd(ctx), cmd)
+				end
 				run(ctx, append({ "scripts", "run" }, argv))
 			end,
 		})
