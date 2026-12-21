@@ -1791,6 +1791,13 @@ startup_command = "nvim -c ':Telescope find_files'"
 preview_command = "eza --all --git --icons --color=always {}"
 ```
 
+To preview a project's README when it has one, and list the directory when it doesn't, render it with [glow](https://github.com/charmbracelet/glow) and fall back to `ls`:
+
+```toml
+[default_session]
+preview_command = "glow -s dark {}/README.md 2>/dev/null || ls {}"
+```
+
 If you want to disable the default start command on a specific session, you can set `disable_startup_command = true`.
 
 ### Session Configuration
