@@ -83,7 +83,7 @@ func TestConnectIssueWithRepoOverride(t *testing.T) {
 		Return("", nil)
 
 	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
-	_, err := w.Connect(model.WorktreeConnectOpts{Number: 2345, Repo: "nutiliti/nutiliti", Switch: true})
+	_, err := w.Connect(model.WorktreeConnectOpts{Number: 2345, Repo: "Nutiliti/Nutiliti", Switch: true})
 	require.NoError(t, err)
 }
 

@@ -10,6 +10,11 @@
       "description": "Enable caching for improved performance",
       "default": false
     },
+    "cache_multiplexer": {
+      "type": "boolean",
+      "description": "Also cache the multiplexer's sessions (tmux or rex). Only applies when cache is true. Keep the cache fresh with `sesh cache refresh` from multiplexer hooks",
+      "default": false
+    },
     "strict_mode": {
       "type": "boolean",
       "description": "Disallow unknown fields in the configuration file",
@@ -194,7 +199,7 @@
     },
     "frecency": {
       "type": "object",
-      "description": "Override the frecency directory-jumping backend commands to use an alternative to zoxide (e.g. fasd, autojump, memy). Empty fields fall back to the zoxide defaults.",
+      "description": "Use an external frecency backend (e.g. zoxide, fasd, autojump, memy) instead of the built-in store. Setting any command switches to the external backend, and the commands left empty fall back to the zoxide defaults.",
       "properties": {
         "list_command": {
           "type": "string",

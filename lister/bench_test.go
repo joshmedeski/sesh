@@ -257,6 +257,7 @@ type benchCache struct {
 
 func (c *benchCache) Read() (cache.CachedData, error) { return c.cached, nil }
 func (c *benchCache) Write(model.SeshSessions) error  { return nil }
+func (c *benchCache) Lock() (func(), error)            { return func() {}, nil }
 
 // BenchmarkCachingListerList is the steady-state path: a cache hit, which runs
 // on every invocation. The slow sources come from the snapshot and tmux is

@@ -13,7 +13,14 @@ import (
 const softTTL = 5 * time.Second
 
 func (cl *CachingLister) cachedSources() []string {
-	return append(cl.inner.CustomSources(), "zoxide")
+	sources := cl.inner.CustomSources()
+	if !cl.liveZoxide {
+		sources = append(sources, "zoxide")
+	}
+	if cl.cacheMux {
+		sources = append(sources, "running")
+	}
+	return sources
 }
 
 // CachingLister wraps a SourceLister with stale-while-revalidate caching of the
@@ -21,10 +28,12 @@ func (cl *CachingLister) cachedSources() []string {
 // cache and lists everything else live, and all other methods delegate to the
 // inner lister.
 type CachingLister struct {
-	inner    SourceLister
-	cache    cache.Cache
-	wg       sync.WaitGroup
-	skipRead bool
+	inner      SourceLister
+	cache      cache.Cache
+	wg         sync.WaitGroup
+	skipRead   bool
+	cacheMux   bool
+	liveZoxide bool
 }
 
 // NewCachingLister creates a CachingLister that decorates inner with file-based caching.
@@ -71,8 +80,7 @@ func (cl *CachingLister) List(opts ListOptions) (model.SeshSessions, error) {
 
 // listLive fetches the cached sources, writes them to the cache and lists with them.
 func (cl *CachingLister) listLive(opts ListOptions) (model.SeshSessions, error) {
-	cachedSources := cl.cachedSources()
-	fetched, err := cl.inner.ListSources(cachedSources)
+	fetched, err := cl.fetchAndStore()
 	if err != nil {
 		if cl.requestsEveryCachedSource(opts) {
 			return model.SeshSessions{}, err
@@ -84,10 +92,37 @@ func (cl *CachingLister) listLive(opts ListOptions) (model.SeshSessions, error) 
 		slog.Debug("cache: fetching the cached sources failed, listing uncached", "error", err)
 		return cl.inner.ListWith(opts, nil)
 	}
-	if writeErr := cl.cache.Write(flatten(fetched, cachedSources)); writeErr != nil {
-		slog.Warn("cache: write failed", "error", writeErr)
-	}
 	return cl.inner.ListWith(opts, fetched)
+}
+
+// fetchAndStore fetches the cached sources and writes them to the cache under
+// the cache lock.
+func (cl *CachingLister) fetchAndStore() (SourceResults, error) {
+	if unlock, err := cl.cache.Lock(); err != nil {
+		slog.Warn("cache: lock failed", "error", err)
+	} else {
+		defer unlock()
+	}
+	cachedSources := cl.cachedSources()
+	fetched, err := cl.inner.ListSources(cachedSources)
+	if err != nil {
+		return nil, err
+	}
+	if err := cl.cache.Write(flatten(fetched, cachedSources)); err != nil {
+		slog.Warn("cache: write failed", "error", err)
+	}
+	return fetched, nil
+}
+
+// CacheMux makes the cache also hold the multiplexer's sessions.
+func (cl *CachingLister) CacheMux() {
+	cl.cacheMux = true
+}
+
+// ListZoxideLive leaves zoxide out of the cache, for the built-in frecency
+// store, which is a file read and as fast as the cache itself.
+func (cl *CachingLister) ListZoxideLive() {
+	cl.liveZoxide = true
 }
 
 // SkipRead makes List always fetch live data, still writing it to the cache.
@@ -156,14 +191,8 @@ func splitBySource(stored model.SeshSessions, cachedSources []string) SourceResu
 
 // revalidate fetches the cached sources and writes them to the cache.
 func (cl *CachingLister) revalidate() {
-	cachedSources := cl.cachedSources()
-	fetched, err := cl.inner.ListSources(cachedSources)
-	if err != nil {
+	if _, err := cl.fetchAndStore(); err != nil {
 		slog.Warn("cache: background revalidation fetch failed", "error", err)
-		return
-	}
-	if err := cl.cache.Write(flatten(fetched, cachedSources)); err != nil {
-		slog.Warn("cache: background revalidation write failed", "error", err)
 	}
 }
 

@@ -1841,6 +1841,15 @@ func TestPreview_ViewFitsTerminalWidth(t *testing.T) {
 	}
 }
 
+func TestPreview_StartsOnTheTopRow(t *testing.T) {
+	m, _ := previewModel()
+	result, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+	m = loadPreview(t, result.(Model), cmd)
+
+	first := strings.Split(m.View().Content, "\n")[0]
+	assert.Contains(t, first, "preview of dotfiles")
+}
+
 func TestPreview_LongContentIsClipped(t *testing.T) {
 	m, _ := previewModel(func(o *Options) {
 		o.PreviewFunc = func(string) (string, error) {
@@ -2124,6 +2133,35 @@ func TestGroupSeparator_DrawnBetweenGroups(t *testing.T) {
 	assert.Contains(t, lines[3], "notes")
 	assert.Contains(t, lines[4], "─")
 	assert.Contains(t, lines[5], "dotfiles")
+}
+
+func TestGroupSeparator_JoinsThePreviewDivider(t *testing.T) {
+	tests := []struct {
+		border, divider, junction string
+	}{
+		{model.PreviewBorderLine, "│", "┤"},
+		{model.PreviewBorderThick, "┃", "┨"},
+		{model.PreviewBorderDouble, "║", "╢"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.border, func(t *testing.T) {
+			sessions := groupedSessions()
+			m := New(testFetchFunc(sessions), testOptionsWith(func(o *Options) {
+				o.GroupSeparator = true
+				o.Preview = true
+				o.PreviewFunc = testPreviewFunc(&[]string{})
+				o.PreviewBorder = tt.border
+			}))
+			result, _ := m.Update(sessionsLoadedMsg{sessions: sessions})
+			m = result.(Model)
+			m.width, m.height = 120, 24
+
+			lines := strings.Split(ansi.Strip(m.View().Content), "\n")
+			assert.Contains(t, lines[4], "─"+tt.junction)
+			assert.NotContains(t, lines[4], tt.divider)
+			assert.Contains(t, lines[3], tt.divider)
+		})
+	}
 }
 
 func TestGroupSeparator_OffByDefault(t *testing.T) {

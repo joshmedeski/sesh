@@ -174,9 +174,12 @@ type Options struct {
 	// contiguous ranges.
 	GroupSeparator bool
 	// Remove drops an entry from the frecency backend, and Kill ends a live
-	// tmux session. Nil leaves ctrl+x inert on the rows it would have owned.
+	// session. Nil leaves ctrl+x inert on the rows it would have owned.
 	Remove RemoveFunc
 	Kill   KillFunc
+	// MuxName names the active multiplexer in confirmation and status copy.
+	// Empty falls back to generic session wording.
+	MuxName string
 	// PreviewFormat rewraps a fetched preview to the width of the pane it is
 	// drawn in. Nil shows previews as fetched.
 	PreviewFormat func(content string, width int) string
@@ -243,11 +246,12 @@ type Model struct {
 	aliasSeq int
 
 	// removeFunc drops an entry from the frecency backend and killFunc ends a
-	// live tmux session; confirm is the dialog guarding both — non-nil only
-	// while it is open, so its presence is the mode. status is a one-line
-	// message under the filter input, cleared by the next keypress.
+	// live session; confirm is the dialog guarding both — non-nil only while
+	// it is open, so its presence is the mode. status is a one-line message
+	// under the filter input, cleared by the next keypress.
 	removeFunc RemoveFunc
 	killFunc   KillFunc
+	muxName    string
 	confirm    *confirmState
 	status     string
 
@@ -521,6 +525,7 @@ func New(fetchFunc FetchFunc, opts Options) Model {
 		disableAliasAutoConnect: opts.DisableAliasAutoConnect,
 		removeFunc:              opts.Remove,
 		killFunc:                opts.Kill,
+		muxName:                 opts.MuxName,
 		previewFunc:             opts.PreviewFunc,
 		previewOn:               opts.Preview,
 		previewWidthPct:         previewWidth(opts.PreviewWidth),
@@ -1205,6 +1210,24 @@ func previewBorderStyle(name string) (lipgloss.Border, bool) {
 	}
 }
 
+func joinSeparatorsToDivider(content string, separatorLines []int, borderName string) string {
+	border, drawn := previewBorderStyle(borderName)
+	if !drawn || len(separatorLines) == 0 {
+		return content
+	}
+	junction := map[string]string{"│": "┤", "┃": "┨", "║": "╢"}[border.Left]
+	if junction == "" {
+		return content
+	}
+	lines := strings.Split(content, "\n")
+	for _, i := range separatorLines {
+		if i < len(lines) {
+			lines[i] = strings.Replace(lines[i], border.Left, junction, 1)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 // previewChrome is how much of the pane's width goes to the divider and the
 // padding after it, leaving the text that much less room. Without a divider
 // only the padding is charged, so disabling it gives that column to the text.
@@ -1276,6 +1299,7 @@ func (m Model) View() tea.View {
 	b.WriteString("\n")
 
 	visible := m.visibleCount()
+	var separatorLines []int
 
 	if m.loading {
 		loadingStyle := lipgloss.NewStyle().Faint(true)
@@ -1322,6 +1346,7 @@ func (m Model) View() tea.View {
 
 		for r := m.offset; r < end; r++ {
 			if m.rows[r].separator {
+				separatorLines = append(separatorLines, strings.Count(b.String(), "\n"))
 				b.WriteString(m.separatorRule())
 				b.WriteString("\n")
 				continue
@@ -1389,6 +1414,7 @@ func (m Model) View() tea.View {
 			MaxWidth(m.contentWidth()).
 			Render(content)
 		content = lipgloss.JoinHorizontal(lipgloss.Top, list, m.previewView(cols, visible))
+		content = joinSeparatorsToDivider(content, separatorLines, m.previewBorderName)
 	}
 
 	if m.confirm != nil {
@@ -1464,7 +1490,8 @@ func (m Model) previewView(cols, rows int) string {
 	}
 
 	// The divider and padding live inside Width, so the text gets less room.
-	body = clipLines(body, cols-m.previewChrome(), rows)
+	height := m.headerHeight() + rows
+	body = clipLines(body, cols-m.previewChrome(), height)
 
 	border, drawn := previewBorderStyle(m.previewBorderName)
 
@@ -1472,9 +1499,8 @@ func (m Model) previewView(cols, rows int) string {
 		Border(border, false, false, false, drawn).
 		BorderForeground(lipgloss.ANSIColor(8)).
 		PaddingLeft(previewPadding).
-		PaddingTop(m.headerHeight()).
 		Width(cols).
-		Height(m.headerHeight() + rows).
+		Height(height).
 		Render(body)
 }
 

@@ -72,6 +72,21 @@ func TestCachingLister_CacheKeepsOnlyTheSlowSources(t *testing.T) {
 	assert.ElementsMatch(t, []string{"tmuxinator", "zoxide"}, sources(stored.Sessions))
 }
 
+func TestCachingLister_ListZoxideLiveKeepsZoxideOutOfTheCache(t *testing.T) {
+	f := newFixture(t, nil)
+	cl, fc := f.cached()
+	cl.ListZoxideLive()
+
+	listNames(t, cl, lister.ListOptions{})
+	listNames(t, cl, lister.ListOptions{})
+
+	stored, err := fc.Read()
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{"tmuxinator"}, sources(stored.Sessions))
+	assert.EqualValues(t, 2, f.zoxide.calls.Load())
+	assert.EqualValues(t, 1, f.tmuxinator.calls.Load())
+}
+
 func TestCachingLister_FreshHitRunsNoSlowSource(t *testing.T) {
 	f := newFixture(t, nil)
 	cl, _ := f.cached()

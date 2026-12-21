@@ -21,7 +21,7 @@ const (
 // unavailable.
 type RemoveFunc func(path string) error
 
-// KillFunc kills a live tmux session by name. Nil means killing is unavailable.
+// KillFunc kills a live session by name. Nil means killing is unavailable.
 type KillFunc func(name string) error
 
 // confirmAction is which of the two things ctrl+x does on the highlighted row.
@@ -70,7 +70,7 @@ func (m Model) startRemove() (tea.Model, tea.Cmd) {
 	item := m.filtered[m.cursor].item
 	action, ok := m.actionFor(item.src)
 	if !ok {
-		m.status = "Only tmux sessions and zoxide entries can be removed"
+		m.status = unremovableStatus(m.muxName)
 		return m, nil
 	}
 	m.confirm = &confirmState{action: action, name: item.name, path: item.session.Path, yes: true}
@@ -198,7 +198,7 @@ func (m Model) confirmView() string {
 	faint := center.Faint(true)
 
 	lines := []string{
-		center.Render(confirmPrompt(c.action)),
+		center.Render(confirmPrompt(c.action, m.muxName)),
 		"",
 		center.Bold(true).Render(truncate(c.name, inner)),
 	}
@@ -217,11 +217,22 @@ func (m Model) confirmView() string {
 		Render(strings.Join(lines, "\n"))
 }
 
+// unremovableStatus explains why ctrl+x did not open the confirmation dialog.
+func unremovableStatus(muxName string) string {
+	if muxName == "" {
+		return "Only running sessions and zoxide entries can be removed"
+	}
+	return fmt.Sprintf("Only %s sessions and zoxide entries can be removed", muxName)
+}
+
 // confirmPrompt is the question the dialog asks, which has to name what is
 // about to happen: one forgets a directory, the other ends a running session.
-func confirmPrompt(action confirmAction) string {
+func confirmPrompt(action confirmAction, muxName string) string {
 	if action == actionKill {
-		return "Do you want to kill this tmux session?"
+		if muxName == "" {
+			return "Do you want to kill this session?"
+		}
+		return fmt.Sprintf("Do you want to kill this %s session?", muxName)
 	}
 	return "Do you want to remove this directory from zoxide?"
 }
