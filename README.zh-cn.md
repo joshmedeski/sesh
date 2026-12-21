@@ -1763,6 +1763,13 @@ startup_command = "nvim -c ':Telescope find_files'"
 preview_command = "eza --all --git --icons --color=always {}"
 ```
 
+若要在项目有 README 时预览它，没有时列出目录内容，可以用 [glow](https://github.com/charmbracelet/glow) 渲染 README，并回退到 `ls`：
+
+```toml
+[default_session]
+preview_command = "glow -s dark {}/README.md 2>/dev/null || ls {}"
+```
+
 如果要在特定会话上禁用默认启动命令，可以设置 `disable_startup_command = true`。
 
 ### 会话配置
