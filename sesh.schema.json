@@ -308,6 +308,10 @@
             "type": "string",
             "description": "Used when connect_command is empty: sesh creates the session and runs this command in it. {} is replaced with the session name"
           },
+          "preview_command": {
+            "type": "string",
+            "description": "Shell command whose output `sesh preview` and the picker show for a session from this source. {} is replaced with the session name"
+          },
           "mux": {
             "type": "string",
             "description": "Only enable the source under this multiplexer. Empty means every multiplexer",

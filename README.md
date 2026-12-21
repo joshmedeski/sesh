@@ -679,6 +679,7 @@ color = "cyan"
 | `list_command` | yes | A shell command whose output lists the sessions. |
 | `connect_command` | no | A shell command that creates the session. `{}` is replaced with the session name. sesh switches to the session afterwards: the one named on the command's last line of output, or `{}`. |
 | `startup_command` | no | Used when `connect_command` is empty. sesh creates the session and runs this in it, like a `[[session]]` startup command. `{}` is the session name. |
+| `preview_command` | no | A shell command whose output `sesh preview` and the picker show for the source's sessions. `{}` is the session name. A running session with the same name previews its pane instead. |
 | `mux` | no | Only enable the source under this [multiplexer](#multiplexers): `tmux`, `herdr`, `herdr-app` or `rex`. Empty means all of them. |
 
 `{}` is replaced shell-quoted, so a name with spaces or quotes stays one argument.
@@ -722,7 +723,9 @@ connect_command = "tmuxinator start --no-attach --name {} {}"
 
 #### Recipes
 
-**tmuxifier.** tmuxifier switches to the session itself and has no way to skip attaching, so this works inside tmux only. Each layout's `initialize_session` name has to match the layout's file name, since that is the name sesh looks for after loading it.
+##### tmuxifier
+
+tmuxifier switches to the session itself and has no way to skip attaching, so this works inside tmux only. Each layout's `initialize_session` name has to match the layout's file name, since that is the name sesh looks for after loading it.
 
 ```toml
 [[source]]
@@ -732,16 +735,35 @@ list_command = "tmuxifier list-sessions"
 connect_command = "tmuxifier load-session {}"
 ```
 
-**SSH hosts.** One session per host in `~/.ssh/config`, which opens with an SSH connection:
+##### SSH hosts
+
+One session per host in `~/.ssh/config`, which opens with an SSH connection and previews the host's settings from `ssh -G`. It lists every alias on a `Host` line, skips wildcard and negated patterns like `*.internal` and `!bastion`, and follows `Include` lines, nested ones too. It's one awk program, so it works whatever your `$SHELL` is:
 
 ```toml
 [[source]]
 name = "ssh"
-list_command = "awk '$1 == \"Host\" && $2 !~ /[*?]/ {print $2}' ~/.ssh/config"
+list_command = '''cd ~/.ssh && awk '
+  function scan(file,   line, f, n, i, k, cmd, inc) {
+    while ((getline line < file) > 0) {
+      n = split(line, f); k = tolower(f[1])
+      if (k == "host") for (i = 2; i <= n; i++) { if (f[i] !~ /[*?!]/) print f[i] }
+      else if (k == "include") for (i = 2; i <= n; i++) {
+        cmd = "ls -dp " f[i] " 2>/dev/null"
+        while ((cmd | getline inc) > 0) if (inc !~ /\/$/) scan(inc)
+        close(cmd)
+      }
+    }
+    close(file)
+  }
+  BEGIN { scan("config") }
+' '''
 startup_command = "ssh {}"
+preview_command = "ssh -G {}"
 ```
 
-**Tailscale machines.** One session per machine online in your tailnet, which opens with an SSH connection:
+##### Tailscale machines
+
+One session per machine online in your tailnet, which opens with an SSH connection:
 
 ```toml
 [[source]]
@@ -750,7 +772,9 @@ list_command = "tailscale status --json | jq -r '(.Peer // {})[] | select(.Onlin
 startup_command = "ssh {}"
 ```
 
-**Rex hosts.** One row per machine in `rex hosts`. Picking one starts a new session on that machine, like Rex's own New Session, and switches to it. Rex gives the session a random label, so picking a host twice opens a second session. The last line the command prints, `<label>@<host>`, is the session sesh switches to, and `all_hosts = true` lets sesh see it. The command runs under `sh`, so it works whatever your `$SHELL` is:
+##### Rex hosts
+
+One row per machine in `rex hosts`. Picking one starts a new session on that machine, like Rex's own New Session, and switches to it. Rex gives the session a random label, so picking a host twice opens a second session. The last line the command prints, `<label>@<host>`, is the session sesh switches to, and `all_hosts = true` lets sesh see it. The command runs under `sh`, so it works whatever your `$SHELL` is:
 
 ```toml
 [rex]
@@ -767,7 +791,9 @@ connect_command = '''env SESH_REX_HOST={} sh -c '
 ' '''
 ```
 
-**Kubernetes contexts.** One session per kubeconfig context, which opens [k9s](https://k9scli.io) on it:
+##### Kubernetes contexts
+
+One session per kubeconfig context, which opens [k9s](https://k9scli.io) on it:
 
 ```toml
 [[source]]
@@ -776,7 +802,9 @@ list_command = "kubectl config get-contexts -o name"
 startup_command = "k9s --context {}"
 ```
 
-**A different tmuxinator project list.** Replace the built-in with your own command, for example to read the project files directly:
+##### A different tmuxinator project list
+
+Replace the built-in with your own command, for example to read the project files directly:
 
 ```toml
 [[source]]
@@ -786,7 +814,9 @@ list_command = "ls ~/.config/tmuxinator | sed 's/\\.yml$//'"
 connect_command = "tmuxinator start --no-attach --name {} {}"
 ```
 
-**A project folder.** One session per directory in `~/code`, listed before zoxide has learned them. Printing JSON gives each session its directory. Sessions start there, and the preview shows it:
+##### A project folder
+
+One session per directory in `~/code`, listed before zoxide has learned them. Printing JSON gives each session its directory. Sessions start there, and the preview shows it:
 
 ```toml
 [[source]]
@@ -795,7 +825,9 @@ list_command = "find ~/code -mindepth 1 -maxdepth 1 -type d | jq -R '{name: (spl
 startup_command = "nvim"
 ```
 
-**Neovim sessions.** One session per file saved with `:mksession ~/.local/share/nvim/session/<name>.vim`, which reopens it:
+##### Neovim sessions
+
+One session per file saved with `:mksession ~/.local/share/nvim/session/<name>.vim`, which reopens it:
 
 ```toml
 [[source]]
@@ -804,7 +836,9 @@ list_command = "ls ~/.local/share/nvim/session | sed 's/\\.vim$//'"
 startup_command = "nvim -S ~/.local/share/nvim/session/{}.vim"
 ```
 
-**An fzf binding per source.** Reload the list with one source:
+##### An fzf binding per source
+
+Reload the list with one source:
 
 ```sh
 --bind 'ctrl-s:change-prompt(󰒋  )+reload(sesh list --source devbox --icons)'

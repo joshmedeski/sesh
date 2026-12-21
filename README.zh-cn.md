@@ -676,6 +676,7 @@ color = "cyan"
 | `list_command` | 是 | 一条 shell 命令，其输出列出会话。 |
 | `connect_command` | 否 | 创建会话的 shell 命令。`{}` 会被替换为会话名称。sesh 随后会切换到该会话：命令输出最后一行所指的会话，否则为 `{}`。 |
 | `startup_command` | 否 | 在 `connect_command` 为空时使用。sesh 创建会话并在其中运行此命令，与 `[[session]]` 的启动命令相同。`{}` 是会话名称。 |
+| `preview_command` | 否 | 一个 shell 命令，`sesh preview` 和选择器会为该来源的会话显示其输出。`{}` 为会话名称。如果同名会话正在运行，则改为预览它的窗格。 |
 | `mux` | 否 | 仅在此[多路复用器](#多路复用器)下启用该来源：`tmux`、`herdr`、`herdr-app` 或 `rex`。为空表示全部启用。 |
 
 `{}` 会以 shell 引号形式替换，因此包含空格或引号的名称仍然是一个参数。
@@ -719,7 +720,9 @@ connect_command = "tmuxinator start --no-attach --name {} {}"
 
 #### 配方
 
-**tmuxifier。** tmuxifier 会自行切换到会话，且无法跳过附加，因此只能在 tmux 内部使用。每个布局中 `initialize_session` 的名称必须与布局文件名一致，因为 sesh 在加载后会按该名称查找会话。
+##### tmuxifier
+
+tmuxifier 会自行切换到会话，且无法跳过附加，因此只能在 tmux 内部使用。每个布局中 `initialize_session` 的名称必须与布局文件名一致，因为 sesh 在加载后会按该名称查找会话。
 
 ```toml
 [[source]]
@@ -729,16 +732,35 @@ list_command = "tmuxifier list-sessions"
 connect_command = "tmuxifier load-session {}"
 ```
 
-**SSH 主机。** 为 `~/.ssh/config` 中的每个主机创建一个会话，打开时建立 SSH 连接：
+##### SSH 主机
+
+为 `~/.ssh/config` 中的每个主机创建一个会话，打开时建立 SSH 连接，并用 `ssh -G` 预览该主机的设置。它会列出 `Host` 行上的每个别名，跳过 `*.internal`、`!bastion` 这类通配和否定模式，并跟随 `Include` 行（包括嵌套的）。它是一个 awk 程序，因此无论您的 `$SHELL` 是什么都能工作：
 
 ```toml
 [[source]]
 name = "ssh"
-list_command = "awk '$1 == \"Host\" && $2 !~ /[*?]/ {print $2}' ~/.ssh/config"
+list_command = '''cd ~/.ssh && awk '
+  function scan(file,   line, f, n, i, k, cmd, inc) {
+    while ((getline line < file) > 0) {
+      n = split(line, f); k = tolower(f[1])
+      if (k == "host") for (i = 2; i <= n; i++) { if (f[i] !~ /[*?!]/) print f[i] }
+      else if (k == "include") for (i = 2; i <= n; i++) {
+        cmd = "ls -dp " f[i] " 2>/dev/null"
+        while ((cmd | getline inc) > 0) if (inc !~ /\/$/) scan(inc)
+        close(cmd)
+      }
+    }
+    close(file)
+  }
+  BEGIN { scan("config") }
+' '''
 startup_command = "ssh {}"
+preview_command = "ssh -G {}"
 ```
 
-**Tailscale 机器。** 为您 tailnet 中每台在线的机器创建一个会话，打开时建立 SSH 连接：
+##### Tailscale 机器
+
+为您 tailnet 中每台在线的机器创建一个会话，打开时建立 SSH 连接：
 
 ```toml
 [[source]]
@@ -747,7 +769,9 @@ list_command = "tailscale status --json | jq -r '(.Peer // {})[] | select(.Onlin
 startup_command = "ssh {}"
 ```
 
-**Rex 主机。** 为 `rex hosts` 中的每台机器显示一行。选择一行会在该机器上新建一个会话（与 Rex 自带的 New Session 相同）并切换过去。Rex 会为会话分配一个随机标签，因此两次选择同一主机会打开第二个会话。命令输出的最后一行 `<label>@<host>` 就是 sesh 要切换到的会话，而 `all_hosts = true` 让 sesh 能看到它。该命令在 `sh` 下运行，因此无论您的 `$SHELL` 是什么都能工作：
+##### Rex 主机
+
+为 `rex hosts` 中的每台机器显示一行。选择一行会在该机器上新建一个会话（与 Rex 自带的 New Session 相同）并切换过去。Rex 会为会话分配一个随机标签，因此两次选择同一主机会打开第二个会话。命令输出的最后一行 `<label>@<host>` 就是 sesh 要切换到的会话，而 `all_hosts = true` 让 sesh 能看到它。该命令在 `sh` 下运行，因此无论您的 `$SHELL` 是什么都能工作：
 
 ```toml
 [rex]
@@ -764,7 +788,9 @@ connect_command = '''env SESH_REX_HOST={} sh -c '
 ' '''
 ```
 
-**Kubernetes 上下文。** 为每个 kubeconfig 上下文创建一个会话，并在其中打开 [k9s](https://k9scli.io)：
+##### Kubernetes 上下文
+
+为每个 kubeconfig 上下文创建一个会话，并在其中打开 [k9s](https://k9scli.io)：
 
 ```toml
 [[source]]
@@ -773,7 +799,9 @@ list_command = "kubectl config get-contexts -o name"
 startup_command = "k9s --context {}"
 ```
 
-**另一种 tmuxinator 项目列表。** 用您自己的命令替换内置来源，例如直接读取项目文件：
+##### 另一种 tmuxinator 项目列表
+
+用您自己的命令替换内置来源，例如直接读取项目文件：
 
 ```toml
 [[source]]
@@ -783,7 +811,9 @@ list_command = "ls ~/.config/tmuxinator | sed 's/\\.yml$//'"
 connect_command = "tmuxinator start --no-attach --name {} {}"
 ```
 
-**项目文件夹。** 为 `~/code` 中的每个目录创建一个会话，无需等 zoxide 记住它们。输出 JSON 为每个会话指定其目录。会话会在该目录中启动，预览也会显示它：
+##### 项目文件夹
+
+为 `~/code` 中的每个目录创建一个会话，无需等 zoxide 记住它们。输出 JSON 为每个会话指定其目录。会话会在该目录中启动，预览也会显示它：
 
 ```toml
 [[source]]
@@ -792,7 +822,9 @@ list_command = "find ~/code -mindepth 1 -maxdepth 1 -type d | jq -R '{name: (spl
 startup_command = "nvim"
 ```
 
-**Neovim 会话。** 为每个用 `:mksession ~/.local/share/nvim/session/<name>.vim` 保存的文件创建一个会话，打开时恢复它：
+##### Neovim 会话
+
+为每个用 `:mksession ~/.local/share/nvim/session/<name>.vim` 保存的文件创建一个会话，打开时恢复它：
 
 ```toml
 [[source]]
@@ -801,7 +833,9 @@ list_command = "ls ~/.local/share/nvim/session | sed 's/\\.vim$//'"
 startup_command = "nvim -S ~/.local/share/nvim/session/{}.vim"
 ```
 
-**每个来源一个 fzf 绑定。** 只用一个来源重新加载列表：
+##### 每个来源一个 fzf 绑定
+
+只用一个来源重新加载列表：
 
 ```sh
 --bind 'ctrl-s:change-prompt(󰒋  )+reload(sesh list --source devbox --icons)'
