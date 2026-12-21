@@ -662,10 +662,19 @@ func TestGetConfig_LegacyTUITable(t *testing.T) {
 }
 
 func TestGetConfig_PickerKeys(t *testing.T) {
-	config, err := configFromTOML(t, "[picker.keys]\nwindow = [\"ctrl+d\"]\n")
+	config, err := configFromTOML(t, "[picker.keys]\nswap = [\"ctrl+d\"]\n")
 	assert.NoError(t, err)
-	assert.Equal(t, []string{"ctrl+d"}, config.Picker.Keys["window"])
+	assert.Equal(t, []string{"ctrl+d"}, config.Picker.Keys["swap"])
 
-	_, err = configFromTOML(t, "[picker.keys]\nwindwo = [\"ctrl+d\"]\n")
-	assert.ErrorContains(t, err, `unknown [picker.keys] action "windwo"`)
+	_, err = configFromTOML(t, "[picker.keys]\nswpa = [\"ctrl+d\"]\n")
+	assert.ErrorContains(t, err, `unknown [picker.keys] action "swpa"`)
+}
+
+func TestGetConfig_Scripts(t *testing.T) {
+	config, err := configFromTOML(t, "[scripts]\ntarget = \"window\"\nkeep = true\n")
+	assert.NoError(t, err)
+	assert.Equal(t, model.ScriptsConfig{Target: model.ScriptWindow, Keep: true}, config.Scripts)
+
+	_, err = configFromTOML(t, "[scripts]\ntarget = \"pane\"\n")
+	assert.ErrorContains(t, err, `invalid [scripts] target "pane"`)
 }

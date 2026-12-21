@@ -184,6 +184,12 @@ func validateAliases(config *model.Config) error {
 		}
 	}
 
+	switch config.Scripts.Target {
+	case "", model.ScriptSplit, model.ScriptWindow:
+	default:
+		return fmt.Errorf("invalid [scripts] target %q (expected %q or %q)", config.Scripts.Target, model.ScriptSplit, model.ScriptWindow)
+	}
+
 	seen := make(map[string]string, len(config.SessionConfigs))
 	for _, session := range config.SessionConfigs {
 		if session.Alias == "" {

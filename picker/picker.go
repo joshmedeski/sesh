@@ -66,7 +66,7 @@ type Picker interface {
 	PickURLs(urls []string, preview PreviewFunc) ([]string, error)
 	// PickScript returns the chosen script, with an empty Name when the picker
 	// was quit.
-	PickScript(scripts []model.Script, keep bool) (ScriptChoice, error)
+	PickScript(scripts []model.Script) (ScriptChoice, error)
 }
 
 type RealPicker struct {
@@ -467,12 +467,11 @@ func (p *RealPicker) PickURLs(urls []string, preview PreviewFunc) ([]string, err
 	return pickerModel.ChosenAll(), nil
 }
 
-// ScriptChoice is the script picked and how to run it. Action is
-// model.PickerSplit, model.PickerWindow, or "" for the caller's default.
+// ScriptChoice is the script picked and the action that picked it:
+// model.PickerKeep, model.PickerSwap, model.PickerSwapKeep, or "" for accept.
 type ScriptChoice struct {
 	Name   string
 	Action string
-	Keep   bool
 }
 
 func scriptSessions(scripts []model.Script) model.SeshSessions {
@@ -484,7 +483,7 @@ func scriptSessions(scripts []model.Script) model.SeshSessions {
 	return sessions
 }
 
-func (p *RealPicker) PickScript(scripts []model.Script, keep bool) (ScriptChoice, error) {
+func (p *RealPicker) PickScript(scripts []model.Script) (ScriptChoice, error) {
 	sessions := scriptSessions(scripts)
 	fetch := func() (model.SeshSessions, error) { return sessions, nil }
 
@@ -497,7 +496,6 @@ func (p *RealPicker) PickScript(scripts []model.Script, keep bool) (ScriptChoice
 		NumberJump:            true,
 		AliasAutoConnectDelay: numberJumpDelay(""),
 		ScriptActions:         true,
-		Keep:                  keep,
 	})
 	result, err := tea.NewProgram(m).Run()
 	if err != nil {
@@ -510,7 +508,7 @@ func (p *RealPicker) PickScript(scripts []model.Script, keep bool) (ScriptChoice
 	if pickerModel.Quit() {
 		return ScriptChoice{}, nil
 	}
-	return ScriptChoice{Name: pickerModel.Chosen(), Action: pickerModel.Action(), Keep: pickerModel.Keep()}, nil
+	return ScriptChoice{Name: pickerModel.Chosen(), Action: pickerModel.Action()}, nil
 }
 
 func markdownStyle() string {

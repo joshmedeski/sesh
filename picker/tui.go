@@ -3,8 +3,6 @@ package picker
 import (
 	"fmt"
 	"log/slog"
-	"maps"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -193,10 +191,8 @@ type Options struct {
 	UpdateNotice func() string
 	// Keys overrides model.DefaultPickerKeys per action.
 	Keys map[string][]string
-	// ScriptActions turns on the split, window, and keep actions.
+	// ScriptActions turns on the keep, swap, and swap_keep actions.
 	ScriptActions bool
-	// Keep starts the keep toggle on.
-	Keep bool
 }
 
 type Model struct {
@@ -286,7 +282,6 @@ type Model struct {
 
 	keymap        map[string]string
 	scriptActions bool
-	keep          bool
 	action        string
 }
 
@@ -540,7 +535,6 @@ func New(fetchFunc FetchFunc, opts Options) Model {
 		updateNoticeFunc:        opts.UpdateNotice,
 		keymap:                  model.PickerKeymap(opts.Keys),
 		scriptActions:           opts.ScriptActions,
-		keep:                    opts.Keep,
 	}
 	m.focusCmd = m.filterInput.Focus()
 	return m
@@ -705,11 +699,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.status = ""
 
 		action := m.keymap[msg.String()]
-		if !m.scriptActions && (action == model.PickerSplit || action == model.PickerWindow || action == model.PickerKeep) {
+		if !m.scriptActions && (action == model.PickerKeep || action == model.PickerSwap || action == model.PickerSwapKeep) {
 			action = ""
 		}
 		switch action {
-		case model.PickerAccept, model.PickerSplit, model.PickerWindow:
+		case model.PickerAccept, model.PickerKeep, model.PickerSwap, model.PickerSwapKeep:
 			if m.loading {
 				return m, nil
 			}
@@ -725,10 +719,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.chosenAll = []string{m.chosen}
 			}
 			return m, tea.Quit
-
-		case model.PickerKeep:
-			m.keep = !m.keep
-			return m, nil
 
 		case model.PickerCancel:
 			m.quit = true
@@ -1277,8 +1267,6 @@ func (m Model) View() tea.View {
 	under := make([]string, max(len(notice), 1))
 	if m.status != "" {
 		under[0] = lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(3)).Render("  " + m.status)
-	} else if len(notice) == 0 && m.scriptActions {
-		under[0] = lipgloss.NewStyle().Faint(true).Render(noticeIndent + m.keepHint())
 	} else {
 		for i, line := range notice {
 			under[i] = lipgloss.NewStyle().Faint(true).Render(ansi.Truncate(noticeIndent+line, m.contentWidth(), "…"))
@@ -1446,19 +1434,6 @@ const headerLines = 2
 
 const noticeIndent = "    "
 
-func (m Model) keepHint() string {
-	state := "off"
-	if m.keep {
-		state = "on"
-	}
-	hint := "keep output: " + state
-	keys := slices.Sorted(maps.Keys(m.keymap))
-	if i := slices.IndexFunc(keys, func(k string) bool { return m.keymap[k] == model.PickerKeep }); i >= 0 {
-		hint += " (" + keys[i] + ")"
-	}
-	return hint
-}
-
 func (m Model) noticeLines() []string {
 	if m.updateNotice == "" {
 		return nil
@@ -1607,11 +1582,9 @@ func highlightMatches(s string, indexes []int, matchStyle, normalStyle lipgloss.
 
 func (m Model) Chosen() string { return m.chosen }
 
-// Action is the action that chose the row: model.PickerSplit or
-// model.PickerWindow, or "" for accept.
+// Action is the action that chose the row: model.PickerKeep,
+// model.PickerSwap, or model.PickerSwapKeep, or "" for accept.
 func (m Model) Action() string { return m.action }
-
-func (m Model) Keep() bool { return m.keep }
 
 // ChosenAll returns the marked rows in list order, or the highlighted row when
 // none were marked.

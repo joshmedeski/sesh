@@ -10,9 +10,9 @@ const (
 	PickerMark         = "mark"
 	PickerKill         = "kill"
 	PickerPreview      = "preview"
-	PickerSplit        = "split"
-	PickerWindow       = "window"
 	PickerKeep         = "keep"
+	PickerSwap         = "swap"
+	PickerSwapKeep     = "swap_keep"
 )
 
 // DefaultPickerKeys maps each picker action to the keys that trigger it.
@@ -27,9 +27,9 @@ var DefaultPickerKeys = map[string][]string{
 	PickerMark:         {"tab"},
 	PickerKill:         {"ctrl+x"},
 	PickerPreview:      {"ctrl+o"},
-	PickerSplit:        {"ctrl+s"},
-	PickerWindow:       {"shift+enter", "ctrl+t"},
-	PickerKeep:         {"ctrl+g"},
+	PickerKeep:         {"ctrl+enter"},
+	PickerSwap:         {"shift+enter"},
+	PickerSwapKeep:     {"ctrl+shift+enter"},
 }
 
 // PickerKeymap resolves the key each keypress triggers, with overrides

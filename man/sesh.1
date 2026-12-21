@@ -1,4 +1,4 @@
-.TH SESH 1 "2026-12-15" "sesh" "Smart session manager for the terminal"
+.TH SESH 1 "2026-12-16" "sesh" "Smart session manager for the terminal"
 .SH NAME
 sesh - Smart session manager for the terminal
 .SH SYNOPSIS
@@ -340,10 +340,10 @@ Pick a project script and run it in the current session
 \fBOPTIONS\fP
 .RS 4
 \fB-k, --keep\fP
-keep a split or window open after the script succeeds (it always stays open on failure)
+keep the split or window open after the script succeeds (it always stays open on failure)
 .TP
 \fB-s, --split\fP
-run the script in a split pane
+run the script in a split pane (the default unless [scripts] target says otherwise)
 .TP
 \fB-w, --window\fP
 run the script in a new window named after it
@@ -357,10 +357,10 @@ Run a project script, like build or dev, in the current session
 \fBOPTIONS\fP
 .RS 4
 \fB-k, --keep\fP
-keep a split or window open after the script succeeds (it always stays open on failure)
+keep the split or window open after the script succeeds (it always stays open on failure)
 .TP
 \fB-s, --split\fP
-run the script in a split pane
+run the script in a split pane (the default unless [scripts] target says otherwise)
 .TP
 \fB-w, --window\fP
 run the script in a new window named after it

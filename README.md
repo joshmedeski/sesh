@@ -899,36 +899,40 @@ sesh scripts list            # script names, one per line
 sesh scripts list --json     # name, source, command and description of each
 sesh scripts picker          # pick one and run it
 sesh scripts run build       # run one by name
-sesh scripts run test -s -k  # run it in a split pane, and keep it open
+sesh scripts run test -w -k  # run it in a new window, and keep it open
 ```
 
-`run` and `picker` take where to run the script:
-
-- no flag: in the pane or popup it was started from
-- `--split` (`-s`): in a new pane beside the current one. A multiplexer that can't split, like the Herdr desktop app, opens a window instead
-- `--window` (`-w`): in a new window named after the script
+A script runs in a split pane beside the current one, or in a new window named after it with `--window` (`-w`). A multiplexer that can't split, like the Herdr desktop app, opens a window instead.
 
 A split or window closes when its script succeeds and stays open when it fails, so you can read the error. `--keep` (`-k`) keeps it open either way. On herdr the script is typed into the new pane's shell, so it always stays open.
 
-In the picker, <kbd>enter</kbd> runs the script where the flags say, <kbd>ctrl+s</kbd> runs it in a split, <kbd>shift+enter</kbd> or <kbd>ctrl+t</kbd> in a new window, and <kbd>ctrl+g</kbd> toggles keep, which is shown under the filter. These keys can be changed in [`[picker.keys]`](#picker-keys).
+Set the defaults under `[scripts]`; `--split` (`-s`) and `--window` override `target`, and `--keep` turns keep on:
+
+```toml
+[scripts]
+target = "window"  # "split" (default) or "window"
+keep = true        # keep the split or window open after the script succeeds
+```
+
+In the picker, modifiers on <kbd>enter</kbd> flip those defaults for one run:
+
+| Key | Runs in | Output |
+|---|---|---|
+| <kbd>enter</kbd> | the default | the default |
+| <kbd>ctrl+enter</kbd> | the default | flipped |
+| <kbd>shift+enter</kbd> | the other one (split ↔ window) | the default |
+| <kbd>ctrl+shift+enter</kbd> | the other one | flipped |
+
+These keys can be changed in [`[picker.keys]`](#picker-keys), and only reach the picker when the terminal reports them.
 
 Extra arguments are passed to the script. Put `--` before any that start with `-`, so sesh doesn't read them as its own flags: `sesh scripts run dev -- --port 3000` runs `pnpm run dev -- --port 3000`.
 
-To always give a script its own window, configure it to run through `sesh window connect`:
-
-```toml
-[[session]]
-name = "sesh"
-path = "~/c/sesh"
-scripts = { build = "go build -o ~/go/bin/sesh", dev = "sesh window connect dev -c air" }
-```
-
-Bind it in your `tmux.conf`, for example in a popup, a split or a new window:
+Bind it in your `tmux.conf`:
 
 ```sh
-bind -N "scripts (via sesh)" R display-popup -E -w 60% -h 60% "sesh scripts picker --split"
-bind -N "build (via sesh)" b split-window -v -l 10 "sesh scripts run build; read"
-bind -N "dev server (via sesh)" D new-window -n dev "sesh scripts run dev"
+bind -N "scripts (via sesh)" R display-popup -E -w 60% -h 60% "sesh scripts picker"
+bind -N "build (via sesh)" b run-shell "sesh scripts run build"
+bind -N "dev server (via sesh)" D run-shell "sesh scripts run dev --window --keep"
 ```
 
 In a Rex popup, set `SESH_REX_BLOCK` to the block the popup was opened from, so `--split` splits that block instead of the popup.
@@ -1477,9 +1481,9 @@ half_page_down = ["ctrl+d"]
 mark = ["tab"]                      # mark several rows, where the picker allows it
 kill = ["ctrl+x"]
 preview = ["ctrl+o"]
-split = ["ctrl+s"]                  # sesh scripts picker only
-window = ["shift+enter", "ctrl+t"]  # sesh scripts picker only
-keep = ["ctrl+g"]                   # sesh scripts picker only
+keep = ["ctrl+enter"]               # sesh scripts picker only
+swap = ["shift+enter"]              # sesh scripts picker only
+swap_keep = ["ctrl+shift+enter"]    # sesh scripts picker only
 ```
 
 Keys with a modifier on `enter`, such as `shift+enter`, only reach the picker when the terminal reports them. Rex and kitty do; tmux needs `set -s extended-keys on`.

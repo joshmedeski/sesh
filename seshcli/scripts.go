@@ -48,7 +48,7 @@ func NewScriptsCommand(base *BaseDeps) *cobra.Command {
 }
 
 func runScript(deps *Deps, session model.SeshSession, script model.Script, command string, target string, keep bool) error {
-	if target == model.PickerSplit {
+	if target == model.ScriptSplit {
 		if splitter, ok := deps.Mux.(mux.Splitter); ok {
 			_, err := splitter.SplitPane(model.MuxPaneOpts{
 				TargetWindow: session.Name,
@@ -57,23 +57,22 @@ func runScript(deps *Deps, session model.SeshSession, script model.Script, comma
 			})
 			return err
 		}
-		target = model.PickerWindow
 	}
-	if target == model.PickerWindow {
-		_, err := deps.Connector.ConnectWindow(model.WindowConnectOpts{
-			Name:    script.Name,
-			New:     true,
-			Session: session.Name,
-			Path:    session.Path,
-			Command: holdOutput(command, keep),
-		})
-		return err
-	}
-	return deps.Shell.ShellRun(session.Path, command)
+	_, err := deps.Connector.ConnectWindow(model.WindowConnectOpts{
+		Name:    script.Name,
+		New:     true,
+		Session: session.Name,
+		Path:    session.Path,
+		Command: holdOutput(command, keep),
+	})
+	return err
 }
 
 func holdOutput(command string, keep bool) string {
-	hold := `printf '\n[exit %d] press enter to close' "$s"; read -r _`
+	hold := `printf '\n[exit %d] press q or enter to close' "$s"
+t=$(stty -g 2>/dev/null); stty -icanon -echo 2>/dev/null
+while k=$(dd bs=1 count=1 2>/dev/null); do case $k in q|'') break ;; esac; done
+stty "$t" 2>/dev/null`
 	if !keep {
 		hold = `[ "$s" -eq 0 ] || { ` + hold + `; }`
 	}
@@ -81,22 +80,33 @@ func holdOutput(command string, keep bool) string {
 }
 
 func addScriptTargetFlags(cmd *cobra.Command) *cobra.Command {
-	cmd.Flags().BoolP("split", "s", false, "run the script in a split pane")
+	cmd.Flags().BoolP("split", "s", false, "run the script in a split pane (the default unless [scripts] target says otherwise)")
 	cmd.Flags().BoolP("window", "w", false, "run the script in a new window named after it")
-	cmd.Flags().BoolP("keep", "k", false, "keep a split or window open after the script succeeds (it always stays open on failure)")
+	cmd.Flags().BoolP("keep", "k", false, "keep the split or window open after the script succeeds (it always stays open on failure)")
 	cmd.MarkFlagsMutuallyExclusive("split", "window")
 	return cmd
 }
 
-func scriptTarget(cmd *cobra.Command) (string, bool) {
+func scriptTarget(cmd *cobra.Command, config model.ScriptsConfig) (string, bool) {
 	keep, _ := cmd.Flags().GetBool("keep")
+	keep = keep || config.Keep
 	if window, _ := cmd.Flags().GetBool("window"); window {
-		return model.PickerWindow, keep
+		return model.ScriptWindow, keep
 	}
 	if split, _ := cmd.Flags().GetBool("split"); split {
-		return model.PickerSplit, keep
+		return model.ScriptSplit, keep
 	}
-	return "", keep
+	return cmp.Or(config.Target, model.ScriptSplit), keep
+}
+
+func applyPickerAction(action, target string, keep bool) (string, bool) {
+	if action == model.PickerSwap || action == model.PickerSwapKeep {
+		target = map[string]string{model.ScriptSplit: model.ScriptWindow, model.ScriptWindow: model.ScriptSplit}[target]
+	}
+	if action == model.PickerKeep || action == model.PickerSwapKeep {
+		keep = !keep
+	}
+	return target, keep
 }
 
 func newScriptsRunCommand(base *BaseDeps) *cobra.Command {
@@ -113,7 +123,7 @@ func newScriptsRunCommand(base *BaseDeps) *cobra.Command {
 			if i < 0 {
 				return fmt.Errorf("no %q script found in %s", args[0], session.Path)
 			}
-			target, keep := scriptTarget(cmd)
+			target, keep := scriptTarget(cmd, deps.Config.Scripts)
 			return runScript(deps, session, scripts[i], scriptWithArgs(scripts[i], args[1:]), target, keep)
 		},
 	})
@@ -162,13 +172,14 @@ func newScriptsPickerCommand(base *BaseDeps) *cobra.Command {
 			if len(scripts) == 0 {
 				return fmt.Errorf("no scripts found in %s", session.Path)
 			}
-			target, keep := scriptTarget(cmd)
-			choice, err := deps.Picker.PickScript(scripts, keep)
+			choice, err := deps.Picker.PickScript(scripts)
 			if err != nil || choice.Name == "" {
 				return err
 			}
 			i := slices.IndexFunc(scripts, func(s model.Script) bool { return s.Name == choice.Name })
-			return runScript(deps, session, scripts[i], scripts[i].Command, cmp.Or(choice.Action, target), choice.Keep)
+			target, keep := scriptTarget(cmd, deps.Config.Scripts)
+			target, keep = applyPickerAction(choice.Action, target, keep)
+			return runScript(deps, session, scripts[i], scripts[i].Command, target, keep)
 		},
 	})
 }

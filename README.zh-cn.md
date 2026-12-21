@@ -896,36 +896,40 @@ sesh scripts list            # 脚本名称，每行一个
 sesh scripts list --json     # 每个脚本的名称、来源、命令和描述
 sesh scripts picker          # 选择一个并运行
 sesh scripts run build       # 按名称运行
-sesh scripts run test -s -k  # 在分屏窗格中运行，并保持打开
+sesh scripts run test -w -k  # 在新窗口中运行，并保持打开
 ```
 
-`run` 和 `picker` 可以指定脚本在哪里运行：
-
-- 不加标志：在启动它的窗格或弹出窗口中
-- `--split`（`-s`）：在当前窗格旁的新窗格中。无法分屏的多路复用器（如 Herdr 桌面应用）会改为打开窗口
-- `--window`（`-w`）：在以脚本命名的新窗口中
+脚本会在当前窗格旁的分屏窗格中运行，或者加上 `--window`（`-w`）在以脚本命名的新窗口中运行。无法分屏的多路复用器（如 Herdr 桌面应用）会改为打开窗口。
 
 分屏或窗口在脚本成功时关闭，失败时保持打开，以便您查看错误。`--keep`（`-k`）则无论如何都保持打开。在 herdr 中，脚本会输入到新窗格的 shell 中，因此总是保持打开。
 
-在选择器中，<kbd>enter</kbd> 按标志指定的位置运行脚本，<kbd>ctrl+s</kbd> 在分屏中运行，<kbd>shift+enter</kbd> 或 <kbd>ctrl+t</kbd> 在新窗口中运行，<kbd>ctrl+g</kbd> 切换保持打开，其状态显示在过滤框下方。这些按键可以在 [`[picker.keys]`](#选择器按键) 中修改。
+默认值在 `[scripts]` 中设置；`--split`（`-s`）和 `--window` 会覆盖 `target`，`--keep` 会开启保持打开：
+
+```toml
+[scripts]
+target = "window"  # "split"（默认）或 "window"
+keep = true        # 脚本成功后仍保持分屏或窗口打开
+```
+
+在选择器中，<kbd>enter</kbd> 上的修饰键会为本次运行翻转这些默认值：
+
+| 按键 | 运行位置 | 输出 |
+|---|---|---|
+| <kbd>enter</kbd> | 默认 | 默认 |
+| <kbd>ctrl+enter</kbd> | 默认 | 翻转 |
+| <kbd>shift+enter</kbd> | 另一种（分屏 ↔ 窗口） | 默认 |
+| <kbd>ctrl+shift+enter</kbd> | 另一种 | 翻转 |
+
+这些按键可以在 [`[picker.keys]`](#选择器按键) 中修改，并且只有在终端上报时才能传到选择器。
 
 额外的参数会传给脚本。以 `-` 开头的参数前要加 `--`，这样 sesh 不会把它们当作自己的标志：`sesh scripts run dev -- --port 3000` 会运行 `pnpm run dev -- --port 3000`。
 
-要让某个脚本总是使用独立窗口，可以配置它通过 `sesh window connect` 运行：
-
-```toml
-[[session]]
-name = "sesh"
-path = "~/c/sesh"
-scripts = { build = "go build -o ~/go/bin/sesh", dev = "sesh window connect dev -c air" }
-```
-
-在您的 `tmux.conf` 中绑定它，例如在弹出窗口、分屏或新窗口中：
+在您的 `tmux.conf` 中绑定它：
 
 ```sh
-bind -N "scripts (via sesh)" R display-popup -E -w 60% -h 60% "sesh scripts picker --split"
-bind -N "build (via sesh)" b split-window -v -l 10 "sesh scripts run build; read"
-bind -N "dev server (via sesh)" D new-window -n dev "sesh scripts run dev"
+bind -N "scripts (via sesh)" R display-popup -E -w 60% -h 60% "sesh scripts picker"
+bind -N "build (via sesh)" b run-shell "sesh scripts run build"
+bind -N "dev server (via sesh)" D run-shell "sesh scripts run dev --window --keep"
 ```
 
 在 Rex 弹出层中，将 `SESH_REX_BLOCK` 设为打开弹出层的 block，这样 `--split` 会分割该 block，而不是弹出层本身。
@@ -1449,9 +1453,9 @@ half_page_down = ["ctrl+d"]
 mark = ["tab"]                      # 在允许的选择器中标记多行
 kill = ["ctrl+x"]
 preview = ["ctrl+o"]
-split = ["ctrl+s"]                  # 仅用于 sesh scripts picker
-window = ["shift+enter", "ctrl+t"]  # 仅用于 sesh scripts picker
-keep = ["ctrl+g"]                   # 仅用于 sesh scripts picker
+keep = ["ctrl+enter"]               # 仅用于 sesh scripts picker
+swap = ["shift+enter"]              # 仅用于 sesh scripts picker
+swap_keep = ["ctrl+shift+enter"]    # 仅用于 sesh scripts picker
 ```
 
 带修饰键的 `enter`（如 `shift+enter`）只有在终端上报时才能传到选择器。Rex 和 kitty 会上报；tmux 需要 `set -s extended-keys on`。

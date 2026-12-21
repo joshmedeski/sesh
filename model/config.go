@@ -52,6 +52,11 @@ const (
 	DefaultPreviewBorder = PreviewBorderLine
 )
 
+const (
+	ScriptSplit  = "split"
+	ScriptWindow = "window"
+)
+
 // Forge selects the git forge backend in a [[worktree]] config.
 type Forge string
 
@@ -100,6 +105,7 @@ type (
 		URL                     URLConfig             `toml:"url"`
 		Frecency                FrecencyConfig        `toml:"frecency"`
 		Picker                  PickerConfig          `toml:"picker"`
+		Scripts                 ScriptsConfig         `toml:"scripts"`
 		LegacyTUI               PickerConfig          `toml:"tui"`
 		Icons                   map[string]SourceIcon `toml:"icons"`
 		SourceConfigs           []SourceConfig        `toml:"source"`
@@ -112,6 +118,11 @@ type (
 		ConnectCommand string `toml:"connect_command"`
 		StartupCommand string `toml:"startup_command"`
 		Mux            string `toml:"mux"`
+	}
+
+	ScriptsConfig struct {
+		Target string `toml:"target"`
+		Keep   bool   `toml:"keep"`
 	}
 
 	RexConfig struct {

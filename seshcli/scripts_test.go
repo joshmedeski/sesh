@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -176,7 +177,7 @@ func TestRunScriptInWindow(t *testing.T) {
 		Command: holdOutput("pnpm run 'dev'", false),
 	}).Return("proj:2", nil)
 
-	err := runScript(&Deps{Connector: conn}, model.SeshSession{Name: "proj", Path: "/proj"}, model.Script{Name: "dev"}, "pnpm run 'dev'", model.PickerWindow, false)
+	err := runScript(&Deps{Connector: conn}, model.SeshSession{Name: "proj", Path: "/proj"}, model.Script{Name: "dev"}, "pnpm run 'dev'", model.ScriptWindow, false)
 
 	require.NoError(t, err)
 }
@@ -194,7 +195,7 @@ func (f *fakeSplitter) SplitPane(opts model.MuxPaneOpts) (string, error) {
 func TestRunScriptInSplit(t *testing.T) {
 	splitter := &fakeSplitter{}
 
-	err := runScript(&Deps{Mux: splitter}, model.SeshSession{Name: "proj", Path: "/proj"}, model.Script{Name: "test"}, "just 'test'", model.PickerSplit, true)
+	err := runScript(&Deps{Mux: splitter}, model.SeshSession{Name: "proj", Path: "/proj"}, model.Script{Name: "test"}, "just 'test'", model.ScriptSplit, true)
 
 	require.NoError(t, err)
 	assert.Equal(t, model.MuxPaneOpts{TargetWindow: "proj", StartDir: "/proj", Command: holdOutput("just 'test'", true)}, splitter.opts)
@@ -210,18 +211,60 @@ func TestRunScriptSplitFallsBackToWindow(t *testing.T) {
 		Command: holdOutput("just 'test'", false),
 	}).Return("proj:2", nil)
 
-	err := runScript(&Deps{Mux: struct{ mux.Mux }{}, Connector: conn}, model.SeshSession{Name: "proj", Path: "/proj"}, model.Script{Name: "test"}, "just 'test'", model.PickerSplit, false)
+	err := runScript(&Deps{Mux: struct{ mux.Mux }{}, Connector: conn}, model.SeshSession{Name: "proj", Path: "/proj"}, model.Script{Name: "test"}, "just 'test'", model.ScriptSplit, false)
 
 	require.NoError(t, err)
 }
 
-func TestRunScriptInPlace(t *testing.T) {
-	sh := shell.NewMockShell(t)
-	sh.EXPECT().ShellRun("/proj", "just 'test'").Return(nil)
+func TestScriptTarget(t *testing.T) {
+	tests := []struct {
+		name       string
+		args       []string
+		config     model.ScriptsConfig
+		wantTarget string
+		wantKeep   bool
+	}{
+		{name: "defaults to a split", wantTarget: model.ScriptSplit},
+		{name: "config sets the target", config: model.ScriptsConfig{Target: model.ScriptWindow}, wantTarget: model.ScriptWindow},
+		{name: "flag beats config", args: []string{"--split"}, config: model.ScriptsConfig{Target: model.ScriptWindow}, wantTarget: model.ScriptSplit},
+		{name: "window flag", args: []string{"-w"}, wantTarget: model.ScriptWindow},
+		{name: "keep flag", args: []string{"-k"}, wantTarget: model.ScriptSplit, wantKeep: true},
+		{name: "keep config", config: model.ScriptsConfig{Keep: true}, wantTarget: model.ScriptSplit, wantKeep: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd := addScriptTargetFlags(&cobra.Command{})
+			require.NoError(t, cmd.ParseFlags(tt.args))
+			target, keep := scriptTarget(cmd, tt.config)
+			assert.Equal(t, tt.wantTarget, target)
+			assert.Equal(t, tt.wantKeep, keep)
+		})
+	}
+}
 
-	err := runScript(&Deps{BaseDeps: BaseDeps{Shell: sh}}, model.SeshSession{Path: "/proj"}, model.Script{Name: "test"}, "just 'test'", "", true)
-
-	require.NoError(t, err)
+func TestApplyPickerAction(t *testing.T) {
+	tests := []struct {
+		action     string
+		target     string
+		keep       bool
+		wantTarget string
+		wantKeep   bool
+	}{
+		{action: "", target: model.ScriptSplit, wantTarget: model.ScriptSplit},
+		{action: model.PickerKeep, target: model.ScriptSplit, wantTarget: model.ScriptSplit, wantKeep: true},
+		{action: model.PickerKeep, target: model.ScriptSplit, keep: true, wantTarget: model.ScriptSplit},
+		{action: model.PickerSwap, target: model.ScriptSplit, wantTarget: model.ScriptWindow},
+		{action: model.PickerSwap, target: model.ScriptWindow, keep: true, wantTarget: model.ScriptSplit, wantKeep: true},
+		{action: model.PickerSwapKeep, target: model.ScriptWindow, wantTarget: model.ScriptSplit, wantKeep: true},
+		{action: model.PickerSwapKeep, target: model.ScriptSplit, keep: true, wantTarget: model.ScriptWindow},
+	}
+	for _, tt := range tests {
+		t.Run(fmt.Sprintf("%s %s keep=%v", tt.action, tt.target, tt.keep), func(t *testing.T) {
+			target, keep := applyPickerAction(tt.action, tt.target, tt.keep)
+			assert.Equal(t, tt.wantTarget, target)
+			assert.Equal(t, tt.wantKeep, keep)
+		})
+	}
 }
 
 func TestHoldOutput(t *testing.T) {
@@ -239,7 +282,7 @@ func TestHoldOutput(t *testing.T) {
 			t.Setenv("SHELL", "")
 			out, _ := exec.Command("sh", "-c", holdOutput(tt.command, tt.keep)).Output()
 			assert.Contains(t, string(out), "hi")
-			assert.Equal(t, tt.held, strings.Contains(string(out), "press enter to close"))
+			assert.Equal(t, tt.held, strings.Contains(string(out), "press q or enter to close"))
 		})
 	}
 }
