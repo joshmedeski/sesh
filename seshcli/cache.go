@@ -19,10 +19,14 @@ func newCacheRefreshCommand(base *BaseDeps) *cobra.Command {
 	return &cobra.Command{
 		Use:   "refresh",
 		Short: "Rebuild the session list cache from live data",
-		Long: `Fetch the slow sources (zoxide and tmuxinator) and rewrite the cache,
+		Long: `Fetch the slow sources (zoxide and custom sources) and rewrite the cache,
 so the next 'sesh list' reflects changes made outside 'sesh connect'
-(which refreshes the cache itself). tmux sessions are never cached and
-need no refresh.
+(which refreshes the cache itself).
+
+With cache_multiplexer = true the cache also holds the multiplexer's
+sessions, and this is the command to run from tmux or rex hooks when a
+session is created, closed or switched to. Concurrent runs are serialized,
+so the last one to finish wrote the latest state.
 
 Does nothing when the cache is disabled.`,
 		RunE: func(cmd *cobra.Command, args []string) error {

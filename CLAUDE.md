@@ -46,6 +46,7 @@ just build v2.0.0   # Build with specific version
 just test           # Run tests with coverage (regenerates mocks first)
 just mock           # Generate mocks only
 just lint           # golangci-lint at the version CI pins
+just man            # regenerate and open man/sesh.1; run after any CLI flag or command change
 just hooks          # run `just lint` as a pre-commit hook
 ```
 
@@ -75,3 +76,13 @@ just mock
 - Mock files follow pattern `mock_*.go` in the same package as the interface
 - Follow existing patterns for error handling and `slog` logging
 - Whenever `README.md` changes, apply the same change to `README.zh-cn.md` (translated to Simplified Chinese) in the same commit
+
+## Windows
+
+CI runs the tests on `windows-latest`; nothing in the local loop (`just test`, `just lint`, the pre-commit hook) does. A test that passes on macOS can still fail there, so check every new or changed test against these before pushing. Each one has broken CI before:
+
+- **Shell paths.** `ShellCmd` runs `$SHELL -c`, falling back to `sh` on `PATH` (Git for Windows provides it on the runner). Never hardcode `/bin/sh` or `/bin/bash`; to force POSIX `sh` in a test, use `t.Setenv("SHELL", "")`.
+- **Path separators.** `filepath` functions return backslashes on Windows, including in paths embedded in error messages. Build expected values with `filepath.Join`/`filepath.FromSlash`, never with `/`-joined literals like `"/home/testuser/.config/..."`.
+- **Unix-only features.** Unix sockets and tools that only exist on Unix (tmux, tmuxinator) need a real Windows path or a `runtime.GOOS == "windows"` skip, not a test that assumes them.
+
+Paths that only flow through mocks never reach the OS and are fine; the risk is a test that touches the real filesystem, environment, or a real process.

@@ -32,7 +32,6 @@ func NewConnectCommand(base *BaseDeps) *cobra.Command {
 
 			switchFlag, _ := cmd.Flags().GetBool("switch")
 			command, _ := cmd.Flags().GetString("command")
-			tmuxinator, _ := cmd.Flags().GetBool("tmuxinator")
 			root, _ := cmd.Flags().GetBool("root")
 			background, _ := cmd.Flags().GetBool("background")
 			killSession, err := sessionToKill(cmd, deps.Mux)
@@ -47,7 +46,7 @@ func NewConnectCommand(base *BaseDeps) *cobra.Command {
 				}
 			}
 
-			opts := model.ConnectOpts{Switch: switchFlag, Command: command, Tmuxinator: tmuxinator, Background: background, KillSession: killSession}
+			opts := model.ConnectOpts{Switch: switchFlag, Command: command, Background: background, KillSession: killSession}
 			trimmedName := deps.Icon.RemoveIcon(name)
 			session, err := deps.Connector.Connect(trimmedName, opts)
 			if err != nil {
@@ -69,7 +68,8 @@ func NewConnectCommand(base *BaseDeps) *cobra.Command {
 
 	cmd.Flags().BoolP("switch", "s", false, "Switch the session (rather than attach). This is useful for actions triggered outside the terminal.")
 	cmd.Flags().StringP("command", "c", "", "Execute a command when connecting to a new session. Will be ignored if the session exists.")
-	cmd.Flags().BoolP("tmuxinator", "T", false, "Use tmuxinator to start session if it doesnt exist")
+	cmd.Flags().BoolP("tmuxinator", "T", false, "deprecated, has no effect")
+	_ = cmd.Flags().MarkDeprecated("tmuxinator", "it has no effect: tmuxinator projects are matched by name")
 	cmd.Flags().BoolP("root", "r", false, "Switches to the root of the current session")
 	cmd.Flags().BoolP("background", "b", false, "create without selecting it or moving the client")
 	addKillCurrentFlag(cmd)

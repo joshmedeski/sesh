@@ -10,6 +10,11 @@
       "description": "Enable caching for improved performance",
       "default": false
     },
+    "cache_multiplexer": {
+      "type": "boolean",
+      "description": "Also cache the multiplexer's sessions (tmux or rex). Only applies when cache is true. Keep the cache fresh with `sesh cache refresh` from multiplexer hooks",
+      "default": false
+    },
     "strict_mode": {
       "type": "boolean",
       "description": "Disallow unknown fields in the configuration file",
@@ -31,7 +36,7 @@
     },
     "sort_order": {
       "type": "array",
-      "description": "Order in which session sources appear in the list (running, config, tmuxinator, zoxide; tmux is a deprecated alias for running). An entry may be a source name, listed as its own block, or a nested array of source names, merged into a single block ordered by zoxide score.",
+      "description": "Order in which session sources appear in the list (running, config, zoxide, tmuxinator, or a [[source]] name; tmux is a deprecated alias for running). An entry may be a source name, listed as its own block, or a nested array of source names, merged into a single block ordered by zoxide score.",
       "items": {
         "oneOf": [
           {
@@ -108,6 +113,24 @@
       "description": "Which multiplexer backend sessions live in. \"auto\" picks herdr when sesh runs inside a herdr pane (HERDR_ENV is set), herdr-app inside a Herdr desktop app terminal (HC_TERMINAL_ID is set), rex inside a Rex terminal outside tmux (REX_BLOCK is set and TMUX is not), and tmux everywhere else",
       "default": "auto"
     },
+    "scripts": {
+      "type": "object",
+      "description": "Defaults for `sesh scripts run` and `sesh scripts picker`",
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "type": "string",
+          "enum": ["split", "window"],
+          "description": "Where a script runs when neither --split nor --window is passed",
+          "default": "split"
+        },
+        "keep": {
+          "type": "boolean",
+          "description": "Keep the split or window open after the script succeeds. In the picker, ctrl+enter flips it for one run",
+          "default": false
+        }
+      }
+    },
     "rex": {
       "type": "object",
       "description": "Settings for the rex multiplexer",
@@ -176,7 +199,7 @@
     },
     "frecency": {
       "type": "object",
-      "description": "Override the frecency directory-jumping backend commands to use an alternative to zoxide (e.g. fasd, autojump, memy). Empty fields fall back to the zoxide defaults.",
+      "description": "Use an external frecency backend (e.g. zoxide, fasd, autojump, memy) instead of the built-in store. Setting any command switches to the external backend, and the commands left empty fall back to the zoxide defaults.",
       "properties": {
         "list_command": {
           "type": "string",
@@ -202,8 +225,13 @@
       "additionalProperties": false
     },
     "tui": {
+      "allOf": [{ "$ref": "#/properties/picker" }],
+      "deprecated": true,
+      "description": "Deprecated: use [picker]. [tui] is still read when there's no [picker] table, but may be removed in a future release"
+    },
+    "picker": {
       "type": "object",
-      "description": "Settings for the Sesh Picker TUI",
+      "description": "Settings for the sesh pickers",
       "properties": {
         "show_icons": {
           "type": "boolean",
@@ -270,6 +298,25 @@
           "description": "Show the cached GitHub issue title after the name of each session under a [[worktree]] root in the picker TUI, and match it when filtering",
           "default": false
         },
+        "keys": {
+          "type": "object",
+          "description": "Keys for each picker action, replacing that action's defaults. An empty list unbinds it. keep, swap, and swap_keep only apply to `sesh scripts picker`",
+          "properties": {
+            "accept": { "$ref": "#/definitions/pickerKeys" },
+            "cancel": { "$ref": "#/definitions/pickerKeys" },
+            "up": { "$ref": "#/definitions/pickerKeys" },
+            "down": { "$ref": "#/definitions/pickerKeys" },
+            "half_page_up": { "$ref": "#/definitions/pickerKeys" },
+            "half_page_down": { "$ref": "#/definitions/pickerKeys" },
+            "mark": { "$ref": "#/definitions/pickerKeys" },
+            "kill": { "$ref": "#/definitions/pickerKeys" },
+            "preview": { "$ref": "#/definitions/pickerKeys" },
+            "keep": { "$ref": "#/definitions/pickerKeys" },
+            "swap": { "$ref": "#/definitions/pickerKeys" },
+            "swap_keep": { "$ref": "#/definitions/pickerKeys" }
+          },
+          "additionalProperties": false
+        },
     "preview_border": {
           "type": "string",
           "description": "Divider drawn between the session list and the preview pane. Use \"none\" for no divider.",
@@ -279,9 +326,52 @@
       },
       "additionalProperties": false
     },
+    "default_sources": {
+      "type": "array",
+      "description": "Sources `sesh list` and `sesh picker` show when no source flag is given (running, config, zoxide, pane, tmuxinator, or a [[source]] name). Defaults to running, config, the enabled built-in sources, every [[source]] in config order, then zoxide.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "source": {
+      "type": "array",
+      "description": "Custom session sources: a shell command that lists session names, and how to connect to one of them",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Source name, used as the session's source, in --source, sort_order, default_sources, [icons.<name>], {source} and `sesh list --json`. Naming it tmuxinator replaces the built-in tmuxinator source"
+          },
+          "list_command": {
+            "type": "string",
+            "description": "Shell command that lists the sessions: one name per line, or a JSON array of objects with a name and an optional path. Runs with a 5 second timeout; a failure lists nothing"
+          },
+          "connect_command": {
+            "type": "string",
+            "description": "Shell command that creates a session without attaching to it. sesh switches to the session named on its last line of output, or to {} when that line names no running session"
+          },
+          "startup_command": {
+            "type": "string",
+            "description": "Used when connect_command is empty: sesh creates the session and runs this command in it. {} is replaced with the session name"
+          },
+          "preview_command": {
+            "type": "string",
+            "description": "Shell command whose output `sesh preview` and the picker show for a session from this source. {} is replaced with the session name"
+          },
+          "mux": {
+            "type": "string",
+            "description": "Only enable the source under this multiplexer. Empty means every multiplexer",
+            "enum": ["tmux", "herdr", "herdr-app", "rex"]
+          }
+        },
+        "required": ["name", "list_command"],
+        "additionalProperties": false
+      }
+    },
     "icons": {
       "type": "object",
-      "description": "Default icon and color for each session source, used in the picker and `sesh list --icons`. Running sessions use the key of the active multiplexer (tmux, herdr, herdr-app, or rex). Icons set on a [[session]], [[wildcard]], or [[worktree]] take precedence. Omitted fields keep the built-in glyph and color.",
+      "description": "Default icon and color for each session source, used in the picker and `sesh list --icons`. Running sessions use the key of the active multiplexer (tmux, herdr, herdr-app, or rex), and a [[source]] uses its name. Icons set on a [[session]], [[wildcard]], or [[worktree]] take precedence. Omitted fields keep the built-in glyph and color.",
       "properties": {
         "tmux": { "$ref": "#/definitions/sourceIcon" },
         "herdr": { "$ref": "#/definitions/sourceIcon" },
@@ -293,7 +383,7 @@
         "pane": { "$ref": "#/definitions/sourceIcon" },
         "tmux-pane": { "$ref": "#/definitions/sourceIcon", "description": "Deprecated: use pane" }
       },
-      "additionalProperties": false
+      "additionalProperties": { "$ref": "#/definitions/sourceIcon", "description": "Icon for a [[source]] by its name" }
     },
     "default_session": {
       "type": "object",
@@ -305,11 +395,11 @@
         },
         "tmuxp": {
           "type": "string",
-          "description": "tmuxp session file to use"
+          "description": "Deprecated: has no effect"
         },
         "tmuxinator": {
           "type": "string",
-          "description": "tmuxinator project to use"
+          "description": "Deprecated: has no effect. Connect to the tmuxinator project by its name instead"
         },
         "preview_command": {
           "type": "string",
@@ -360,17 +450,22 @@
             "type": "string",
             "description": "Icon shown for this session in the picker instead of its source glyph. Any string: a nerd font glyph or an emoji. Picker-only; `sesh list` keeps the source glyph."
           },
+          "scripts": {
+            "type": "object",
+            "description": "Scripts for `sesh scripts`, keyed by name, e.g. { build = \"make\", dev = \"air\" }. Each runs in this session's directory and replaces a detected script with the same name",
+            "additionalProperties": { "type": "string" }
+          },
           "startup_command": {
             "type": "string",
             "description": "Shell command to run when this session is created (overrides default)"
           },
           "tmuxp": {
             "type": "string",
-            "description": "tmuxp session file to use for this session"
+            "description": "Deprecated: has no effect"
           },
           "tmuxinator": {
             "type": "string",
-            "description": "tmuxinator project to use for this session"
+            "description": "Deprecated: sent to the shell as-is, like startup_command. Connect to the tmuxinator project by its name instead"
           },
           "preview_command": {
             "type": "string",
@@ -536,6 +631,11 @@
             "type": "string",
             "description": "Shell command to run instead of startup_command on the connect that creates the worktree"
           },
+          "scripts": {
+            "type": "object",
+            "description": "Scripts for `sesh scripts`, keyed by name, available in the repo checkout and every worktree under it. A [[session]] script with the same name replaces it",
+            "additionalProperties": { "type": "string" }
+          },
           "icon": {
             "type": "string",
             "description": "Icon shown for every session under this repo's worktree root, in the picker and `sesh list --json`/`sesh worktree list --json`. Any string: a nerd font glyph or an emoji."
@@ -547,6 +647,11 @@
   },
   "additionalProperties": false,
   "definitions": {
+    "pickerKeys": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Keys like \"enter\", \"shift+enter\", or \"ctrl+d\""
+    },
     "panes": {
       "type": "array",
       "description": "Names of [[pane]] entries to split into the window, in order. The window's own pane stays first. On [[session]], [[wildcard]] and [default_session] this is the session's first window",

@@ -9,7 +9,6 @@ import (
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/tmux"
-	"github.com/joshmedeski/sesh/v2/tmuxinator"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 	"github.com/stretchr/testify/assert"
 )
@@ -76,8 +75,7 @@ func TestListMuxSessions(t *testing.T) {
 		mockConfig := model.Config{}
 		mockHome := new(home.MockHome)
 		mockZoxide := new(zoxide.MockZoxide)
-		mockTmuxinator := new(tmuxinator.MockTmuxinator)
-		lister := NewLister(mockConfig, mockHome, mockTmux, mockZoxide, mockTmuxinator, nil, nil, nil)
+		lister := NewLister(mockConfig, mockHome, mockTmux, mockZoxide, nil, SourceSet{}, nil, nil, nil)
 
 		realLister, ok := lister.(*RealLister)
 		if !ok {
@@ -168,7 +166,7 @@ func TestGetLastMuxSession(t *testing.T) {
 			mockTmux.On("ListSessions").Return(tt.sessions, nil)
 
 			config := model.Config{Blacklist: tt.blacklist}
-			lister := NewLister(config, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), new(tmuxinator.MockTmuxinator), nil, nil, nil)
+			lister := NewLister(config, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), nil, SourceSet{}, nil, nil, nil)
 
 			session, ok := lister.GetLastMuxSession()
 			assert.Equal(t, tt.wantOk, ok)
@@ -187,8 +185,7 @@ func TestListMuxSessionsError(t *testing.T) {
 		mockConfig := model.Config{}
 		mockHome := new(home.MockHome)
 		mockZoxide := new(zoxide.MockZoxide)
-		mockTmuxinator := new(tmuxinator.MockTmuxinator)
-		lister := NewLister(mockConfig, mockHome, mockTmux, mockZoxide, mockTmuxinator, nil, nil, nil)
+		lister := NewLister(mockConfig, mockHome, mockTmux, mockZoxide, nil, SourceSet{}, nil, nil, nil)
 
 		realLister, ok := lister.(*RealLister)
 		if !ok {
@@ -216,7 +213,7 @@ func TestListMuxInheritsAliasFromConfig(t *testing.T) {
 			{Name: "dotfiles", Alias: "DOT"},
 		},
 	}
-	lister := NewLister(config, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), new(tmuxinator.MockTmuxinator), nil, nil, nil)
+	lister := NewLister(config, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), nil, SourceSet{}, nil, nil, nil)
 
 	realLister, ok := lister.(*RealLister)
 	if !ok {
@@ -273,9 +270,40 @@ func TestTmuxWindowNames(t *testing.T) {
 		format := "#{?#{pane_title},#{pane_title},#{window_name}}"
 		mockTmux.EXPECT().ListAllWindowNames(format).Return(map[string][]string{"sesh": {"editor"}}, nil)
 		l := &RealLister{
-			config: model.Config{TUI: model.TUIConfig{WindowNameFormat: format}},
+			config: model.Config{Picker: model.PickerConfig{WindowNameFormat: format}},
 			mux:    mockTmux,
 		}
 		assert.Equal(t, map[string][]string{"sesh": {"editor"}}, muxWindowNames(l))
 	})
+}
+
+func TestGetAttachedMuxSessionPrefersCurrentSession(t *testing.T) {
+	mockTmux := new(tmux.MockTmux)
+	mockTmux.On("ListSessions").Return([]*model.MuxSession{
+		{Name: "viewed-elsewhere", Path: "/a", Attached: 1},
+		{Name: "mine", Path: "/b", Attached: 1},
+	}, nil)
+	mockTmux.On("IsAttached").Return(true)
+	mockTmux.On("GetCurrentSession").Return("mine\n", nil)
+	l := NewLister(model.Config{}, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), nil, SourceSet{}, nil, nil, nil)
+
+	session, ok := l.GetAttachedMuxSession()
+
+	assert.True(t, ok)
+	assert.Equal(t, "mine", session.Name)
+}
+
+func TestGetAttachedMuxSessionOutsideMuxUsesFirstAttached(t *testing.T) {
+	mockTmux := new(tmux.MockTmux)
+	mockTmux.On("ListSessions").Return([]*model.MuxSession{
+		{Name: "detached", Path: "/a"},
+		{Name: "attached", Path: "/b", Attached: 1},
+	}, nil)
+	mockTmux.On("IsAttached").Return(false)
+	l := NewLister(model.Config{}, new(home.MockHome), mockTmux, new(zoxide.MockZoxide), nil, SourceSet{}, nil, nil, nil)
+
+	session, ok := l.GetAttachedMuxSession()
+
+	assert.True(t, ok)
+	assert.Equal(t, "attached", session.Name)
 }

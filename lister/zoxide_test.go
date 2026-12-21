@@ -8,7 +8,6 @@ import (
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/tmux"
-	"github.com/joshmedeski/sesh/v2/tmuxinator"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 	"github.com/stretchr/testify/assert"
 )
@@ -19,7 +18,6 @@ func TestListZoxideSessions(t *testing.T) {
 		mockHome := new(home.MockHome)
 		mockZoxide := new(zoxide.MockZoxide)
 		mockTmux := new(tmux.MockTmux)
-		mockTmuxinator := new(tmuxinator.MockTmuxinator)
 		mockHome.On("ShortenHome", "/Users/joshmedeski/.config/sesh").Return("~/.config/sesh", nil)
 		mockHome.On("ShortenHome", "/Users/joshmedeski/.config/fish").Return("~/.config/fish", nil)
 		mockZoxide.On("ListResults").Return([]*model.ZoxideResult{
@@ -33,7 +31,7 @@ func TestListZoxideSessions(t *testing.T) {
 			},
 		}, nil)
 
-		lister := NewLister(mockConfig, mockHome, mockTmux, mockZoxide, mockTmuxinator, nil, nil, nil)
+		lister := NewLister(mockConfig, mockHome, mockTmux, mockZoxide, nil, SourceSet{}, nil, nil, nil)
 
 		realLister, ok := lister.(*RealLister)
 		if !ok {
@@ -49,7 +47,7 @@ func TestListZoxideSessions(t *testing.T) {
 func TestListZoxideWithoutZoxideInstalled(t *testing.T) {
 	mockZoxide := new(zoxide.MockZoxide)
 	mockZoxide.On("ListResults").Return(nil, &exec.Error{Name: "zoxide", Err: exec.ErrNotFound})
-	realLister := NewLister(model.Config{}, new(home.MockHome), new(tmux.MockTmux), mockZoxide, new(tmuxinator.MockTmuxinator), nil, nil, nil).(*RealLister)
+	realLister := NewLister(model.Config{}, new(home.MockHome), new(tmux.MockTmux), mockZoxide, nil, SourceSet{}, nil, nil, nil).(*RealLister)
 
 	sessions, err := listZoxide(realLister)
 

@@ -1,6 +1,10 @@
 package startup
 
-import "github.com/joshmedeski/sesh/v2/model"
+import (
+	"strings"
+
+	"github.com/joshmedeski/sesh/v2/model"
+)
 
 func defaultConfigStrategy(s *RealStartup, session model.SeshSession) (string, error) {
 	if session.DisableStartupCommand {
@@ -9,11 +13,7 @@ func defaultConfigStrategy(s *RealStartup, session model.SeshSession) (string, e
 
 	defaultConfig := s.config.DefaultSessionConfig
 	if defaultConfig.StartupCommand != "" {
-		replacements := map[string]string{
-			"{}": session.Path,
-		}
-
-		return s.replacer.Replace(defaultConfig.StartupCommand, replacements), nil
+		return strings.ReplaceAll(defaultConfig.StartupCommand, "{}", session.Path), nil
 	}
 
 	return "", nil

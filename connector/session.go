@@ -41,11 +41,16 @@ func (c *RealConnector) ensureSession(name string) (model.SeshSession, error) {
 	if !connection.New {
 		return connection.Session, nil
 	}
-	if connection.Session.Src == "tmuxinator" {
-		if _, err := c.tmuxinator.Start(connection.Session.Name); err != nil {
-			return model.SeshSession{}, fmt.Errorf("failed to start tmuxinator session: %w", err)
+	if src, ok := c.source(connection.Session.Src); ok {
+		if src.ConnectCommand != "" {
+			name, err := c.runConnectCommand(src, connection.Session.Name)
+			if err != nil {
+				return model.SeshSession{}, err
+			}
+			connection.Session.Name = name
+			return connection.Session, nil
 		}
-		return connection.Session, nil
+		connection.Session = c.sourceSession(src, connection.Session)
 	}
 	if _, err := c.mux.NewSession(connection.Session.Name, connection.Session.Path); err != nil {
 		return model.SeshSession{}, fmt.Errorf("failed to create %s session: %w", c.mux.Name(), err)

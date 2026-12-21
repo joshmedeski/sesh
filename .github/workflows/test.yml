@@ -45,6 +45,13 @@ jobs:
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.14.0
+      - name: Check man/sesh.1 is current
+        run: |
+          go run . man > man/sesh.1
+          git diff --exit-code -I '^\.TH ' -- man/sesh.1 || {
+            echo "::error file=man/sesh.1::man/sesh.1 is out of date, run 'just man' and commit it"
+            exit 1
+          }
 
   tests:
     name: Tests 🧪

@@ -26,7 +26,7 @@ func windowConnector(t *testing.T) (*RealConnector, *tmux.MockTmux, *lister.Mock
 	mHome := home.NewMockHome(t)
 
 	c := NewConnector(
-		model.Config{}, mDir, mHome, mLister, nil, nil, mTmux, nil, nil, nil,
+		model.Config{}, mDir, mHome, mLister, nil, nil, mTmux, nil, nil, nil, nil,
 	).(*RealConnector)
 
 	return c, mTmux, mLister, mDir, mHome
@@ -238,7 +238,7 @@ func TestEnsureSessionShowsStartupErrorsWithoutFailing(t *testing.T) {
 
 	mTmux.EXPECT().IsAttached().Return(false)
 	mLister.EXPECT().FindMuxSession("myapp").Return(model.SeshSession{}, false)
-	mLister.EXPECT().FindTmuxinatorConfig("myapp").Return(model.SeshSession{}, false)
+	mLister.EXPECT().FindSourceSession("myapp").Return(model.SeshSession{}, false)
 	mLister.EXPECT().FindConfigSession("myapp").Return(session, true)
 	mZoxide.EXPECT().Add("/repo/myapp").Return(nil)
 	mTmux.EXPECT().NewSession("myapp", "/repo/myapp").Return("", nil)
@@ -246,7 +246,7 @@ func TestEnsureSessionShowsStartupErrorsWithoutFailing(t *testing.T) {
 	mTmux.EXPECT().DisplayMessage("sesh: window foo is not defined in config").Return("", nil)
 
 	c := NewConnector(
-		model.Config{}, nil, nil, mLister, nil, mStartup, mTmux, mZoxide, nil, nil,
+		model.Config{}, nil, nil, mLister, nil, mStartup, mTmux, mZoxide, nil, nil, nil,
 	).(*RealConnector)
 
 	got, err := c.ensureSession("myapp")

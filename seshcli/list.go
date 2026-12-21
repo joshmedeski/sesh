@@ -34,7 +34,7 @@ func NewListCommand(base *BaseDeps) *cobra.Command {
 			hideAttached, _ := cmd.Flags().GetBool("hide-attached")
 			icons, _ := cmd.Flags().GetBool("icons")
 			noColor, _ := cmd.Flags().GetBool("no-color")
-			tmuxinator, _ := cmd.Flags().GetBool("tmuxinator")
+			sources := sourcesFlag(cmd)
 			hideDuplicates, _ := cmd.Flags().GetBool("hide-duplicates")
 			panes, _ := cmd.Flags().GetBool("panes")
 			blacklisted, _ := cmd.Flags().GetBool("blacklisted")
@@ -58,7 +58,7 @@ func NewListCommand(base *BaseDeps) *cobra.Command {
 				Json:           jsonOutput,
 				Running:        running,
 				Zoxide:         zoxide,
-				Tmuxinator:     tmuxinator,
+				Sources:        sources,
 				HideDuplicates: hideDuplicates,
 				Panes:          panes,
 				Blacklisted:    blacklisted,
@@ -94,7 +94,7 @@ func NewListCommand(base *BaseDeps) *cobra.Command {
 	cmd.Flags().BoolP("hide-attached", "H", false, "don't show currently attached sessions")
 	cmd.Flags().BoolP("icons", "i", false, "show icons")
 	cmd.Flags().BoolP("no-color", "n", false, "show icons without color (requires --icons)")
-	cmd.Flags().BoolP("tmuxinator", "T", false, "show tmuxinator configs")
+	addSourceFlags(cmd)
 	cmd.Flags().BoolP("hide-duplicates", "d", false, "hide duplicate entries")
 	cmd.Flags().BoolP("panes", "p", false, "show panes in current session")
 	cmd.Flags().BoolP("blacklisted", "b", false, "show blacklisted sessions")
@@ -115,4 +115,18 @@ func runningFlag(cmd *cobra.Command) bool {
 	running, _ := cmd.Flags().GetBool("running")
 	tmux, _ := cmd.Flags().GetBool("tmux")
 	return running || tmux
+}
+
+func addSourceFlags(cmd *cobra.Command) {
+	cmd.Flags().StringSlice("source", nil, "show sessions from these sources (a [[source]] name, tmuxinator, running, config, or zoxide)")
+	cmd.Flags().BoolP("tmuxinator", "T", false, "show tmuxinator projects (same as --source tmuxinator)")
+	_ = cmd.Flags().MarkHidden("tmuxinator")
+}
+
+func sourcesFlag(cmd *cobra.Command) []string {
+	sources, _ := cmd.Flags().GetStringSlice("source")
+	if tmuxinator, _ := cmd.Flags().GetBool("tmuxinator"); tmuxinator {
+		sources = append(sources, "tmuxinator")
+	}
+	return sources
 }

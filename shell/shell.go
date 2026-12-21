@@ -2,10 +2,12 @@ package shell
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/joshmedeski/sesh/v2/execwrap"
 	"github.com/joshmedeski/sesh/v2/home"
@@ -33,6 +35,10 @@ type Shell interface {
 	// that values containing spaces or shell metacharacters are treated
 	// as a single literal argument.
 	ShellCmd(cmd string, replacements map[string]string) (string, error)
+	// ShellCmdContext is ShellCmd that stops the command when ctx is done and
+	// reports the command's stderr in its error.
+	ShellCmdContext(ctx context.Context, cmd string, replacements map[string]string) (string, error)
+	ShellRun(dir string, cmd string) error
 }
 
 type RealShell struct {
@@ -162,17 +168,36 @@ func userShell() string {
 	return "sh"
 }
 
-// shellQuote wraps s in single quotes so it is treated as one literal shell
+// Quote wraps s in single quotes so it is treated as one literal shell
 // argument, escaping any single quotes it contains. This is the standard
 // POSIX-shell-safe quoting technique: close the quote, emit an escaped
 // quote, reopen the quote.
-func shellQuote(s string) string {
+func Quote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
+func (c *RealShell) ShellRun(dir string, cmd string) error {
+	foundCmd, err := c.exec.LookPath(userShell())
+	if err != nil {
+		return err
+	}
+	command := exec.Command(foundCmd, "-c", cmd)
+	command.Dir = dir
+	command.Stdin = os.Stdin
+	command.Stdout = os.Stdout
+	command.Stderr = os.Stderr
+	return command.Run()
+}
+
 func (c *RealShell) ShellCmd(cmd string, replacements map[string]string) (string, error) {
+	return c.ShellCmdContext(context.Background(), cmd, replacements)
+}
+
+const waitDelay = time.Second
+
+func (c *RealShell) ShellCmdContext(ctx context.Context, cmd string, replacements map[string]string) (string, error) {
 	for placeholder, value := range replacements {
-		cmd = strings.ReplaceAll(cmd, placeholder, shellQuote(value))
+		cmd = strings.ReplaceAll(cmd, placeholder, Quote(value))
 	}
 
 	sh := userShell()
@@ -182,7 +207,8 @@ func (c *RealShell) ShellCmd(cmd string, replacements map[string]string) (string
 	}
 
 	var stdout, stderr bytes.Buffer
-	command := exec.Command(foundCmd, "-c", cmd)
+	command := exec.CommandContext(ctx, foundCmd, "-c", cmd)
+	command.WaitDelay = waitDelay
 	command.Stdin = os.Stdin
 	command.Stdout = &stdout
 	command.Stderr = &stderr
@@ -193,6 +219,12 @@ func (c *RealShell) ShellCmd(cmd string, replacements map[string]string) (string
 		errString := strings.TrimSpace(stderr.String())
 		if strings.HasPrefix(errString, "no server running on") {
 			return "", nil
+		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			err = ctxErr
+		}
+		if errString != "" {
+			return "", fmt.Errorf("%w: %s", err, errString)
 		}
 		return "", err
 	}

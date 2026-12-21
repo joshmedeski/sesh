@@ -6,6 +6,7 @@ import (
 	"github.com/joshmedeski/sesh/v2/lister"
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/picker"
+	"github.com/joshmedeski/sesh/v2/update"
 )
 
 func NewPickerCommand(base *BaseDeps) *cobra.Command {
@@ -34,7 +35,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 			running := runningFlag(cmd)
 			zoxide, _ := cmd.Flags().GetBool("zoxide")
 			hideAttached, _ := cmd.Flags().GetBool("hide-attached")
-			tmuxinator, _ := cmd.Flags().GetBool("tmuxinator")
+			sources := sourcesFlag(cmd)
 			hideDuplicates, _ := cmd.Flags().GetBool("hide-duplicates")
 
 			listerOpts := lister.ListOptions{
@@ -42,7 +43,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 				HideAttached:   hideAttached,
 				Running:        running,
 				Zoxide:         zoxide,
-				Tmuxinator:     tmuxinator,
+				Sources:        sources,
 				HideDuplicates: hideDuplicates,
 			}
 			fetchFunc := func() (model.SeshSessions, error) {
@@ -54,7 +55,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 				showIcons := true
 				pickerOpts.ShowIcons = &showIcons
 			} else {
-				showIcons := deps.Config.TUI.ShowIcons
+				showIcons := deps.Config.Picker.ShowIcons
 				pickerOpts.ShowIcons = &showIcons
 			}
 			if cmd.Flags().Changed("separator-aware") {
@@ -64,8 +65,8 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 			if cmd.Flags().Changed("prompt") {
 				prompt, _ := cmd.Flags().GetString("prompt")
 				pickerOpts.Prompt = &prompt
-			} else if deps.Config.TUI.Prompt != "" {
-				pickerOpts.Prompt = &deps.Config.TUI.Prompt
+			} else if deps.Config.Picker.Prompt != "" {
+				pickerOpts.Prompt = &deps.Config.Picker.Prompt
 			}
 			if cmd.Flags().Changed("no-alias-auto") {
 				disableAliasAutoConnect, _ := cmd.Flags().GetBool("no-alias-auto")
@@ -84,16 +85,19 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 			if cmd.Flags().Changed("placeholder") {
 				placeholder, _ := cmd.Flags().GetString("placeholder")
 				pickerOpts.Placeholder = &placeholder
-			} else if deps.Config.TUI.Placeholder != "" {
-				pickerOpts.Placeholder = &deps.Config.TUI.Placeholder
+			} else if deps.Config.Picker.Placeholder != "" {
+				pickerOpts.Placeholder = &deps.Config.Picker.Placeholder
 			}
-			if deps.Config.TUI.Pointer != "" {
-				pickerOpts.Pointer = &deps.Config.TUI.Pointer
+			if deps.Config.Picker.Pointer != "" {
+				pickerOpts.Pointer = &deps.Config.Picker.Pointer
 			}
 			if cmd.Flags().Changed("query") {
 				query, _ := cmd.Flags().GetString("query")
 				pickerOpts.Query = &query
 			}
+
+			version := cmd.Root().Version
+			pickerOpts.UpdateNotice = func() string { return update.Notice(version) }
 
 			chosen, err := deps.Picker.Pick(fetchFunc, pickerOpts)
 			if err != nil {
@@ -118,7 +122,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 	cmd.Flags().BoolP("zoxide", "z", false, "show zoxide results")
 	cmd.Flags().BoolP("hide-attached", "H", false, "don't show currently attached sessions")
 	cmd.Flags().BoolP("icons", "i", false, "show icons")
-	cmd.Flags().BoolP("tmuxinator", "T", false, "show tmuxinator configs")
+	addSourceFlags(cmd)
 	cmd.Flags().BoolP("hide-duplicates", "d", false, "hide duplicate entries")
 	cmd.Flags().BoolP("separator-aware", "s", false, "match spaces to separators (-_/\\)")
 	cmd.Flags().StringP("prompt", "p", "", "prompt shown in the picker TUI")

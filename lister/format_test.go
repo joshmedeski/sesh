@@ -8,7 +8,6 @@ import (
 	"github.com/joshmedeski/sesh/v2/icon"
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/tmux"
-	"github.com/joshmedeski/sesh/v2/tmuxinator"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -69,7 +68,8 @@ func TestFormatSessions(t *testing.T) {
 			new(home.MockHome),
 			mockTmux,
 			new(zoxide.MockZoxide),
-			new(tmuxinator.MockTmuxinator),
+			nil,
+			SourceSet{},
 			formatter.NewFormatter(icon.NewIcon(config, "")),
 			nil,
 			nil,
@@ -161,7 +161,7 @@ func TestFormatJsonResolvesSessions(t *testing.T) {
 	mockTmux.On("ListAllWindows").Return(map[string][]model.MuxWindow{
 		"work": {{Name: "nvim", Index: 1, Active: true}, {Name: "shell", Index: 2}},
 	}, nil).Once()
-	l := NewLister(config, iconTestHome(t), mockTmux, nil, nil, nil, nil, nil)
+	l := NewLister(config, iconTestHome(t), mockTmux, nil, nil, SourceSet{}, nil, nil, nil)
 	notes, _ := l.FindConfigSession("notes")
 	sessions := model.SeshSessions{
 		OrderedIndex: []string{"config:notes", "zoxide:app", "zoxide:quiet", "zoxide:other", "running:work"},

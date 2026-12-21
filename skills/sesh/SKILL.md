@@ -1,6 +1,6 @@
 ---
 name: sesh
-description: Use when starting work in a terminal session — opening a project or directory, connecting to a session by name, cloning a repo to work in, or running a command or coding agent somewhere other than the current shell. Sesh resolves names and directories to sessions across tmux, zoxide, config, and tmuxinator. Use instead of `tmux new-session`, `tmux new-window`, `tmux attach`, `tmux send-keys`, or their Rex equivalents (`rex new`, `rex window new`, `rex send`).
+description: Use when starting work in a terminal session — opening a project or directory, connecting to a session by name, cloning a repo to work in, or running a command or coding agent somewhere other than the current shell. When the user says to "use sesh" to get work done in another repo, hand the work to an agent in that repo's session instead of doing it from here. Sesh resolves names and directories to sessions across tmux, zoxide, config, and tmuxinator. Use instead of `tmux new-session`, `tmux new-window`, `tmux attach`, `tmux send-keys`, or their Rex equivalents (`rex new`, `rex window new`, `rex send`).
 ---
 
 # Starting work with sesh
@@ -71,7 +71,6 @@ sesh connect ~/c/api -c 'npm run dev'
 |---|---|
 | `-s`, `--switch` | Switch the client rather than attach. Use when triggering sesh from outside the terminal — a hotkey, a script, another app. |
 | `-c`, `--command` | Startup command. **Only runs on a cold start** — silently ignored if the session already exists. |
-| `-T`, `--tmuxinator` | Start via tmuxinator if the session isn't running. |
 
 That `-c` caveat is the sharp edge: if the user might already have the session open, `sesh connect
 -c` may do nothing at all. To run a command in a session that may already be running, add a window
@@ -231,7 +230,6 @@ Panes are outside sesh's scope; `tmux split-window` and `tmux send-keys` (in Rex
 sesh connect <name|directory>          Connect to a session, creating it if it doesn't exist
   -s, --switch             Switch the client rather than attach
   -c, --command <cmd>      Startup command; ignored if the session already exists
-  -T, --tmuxinator         Start via tmuxinator if the session isn't running
   -k, --kill-current       Kill the current session after switching
 
 sesh mkdir <path>                      Create a directory and connect to it as a session

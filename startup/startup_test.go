@@ -8,7 +8,6 @@ import (
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/lister"
 	"github.com/joshmedeski/sesh/v2/model"
-	"github.com/joshmedeski/sesh/v2/replacer"
 	"github.com/joshmedeski/sesh/v2/tmux"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -18,7 +17,6 @@ func TestExecTargetsSessionForWindowScriptsAndStartupCommand(t *testing.T) {
 	mLister := lister.NewMockLister(t)
 	mTmux := tmux.NewMockTmux(t)
 	mHome := home.NewMockHome(t)
-	mReplacer := replacer.NewMockReplacer(t)
 
 	const sessionName = "myapp"
 	const sessionPath = "/repo/myapp"
@@ -32,15 +30,13 @@ func TestExecTargetsSessionForWindowScriptsAndStartupCommand(t *testing.T) {
 	mTmux.EXPECT().NextWindowInSession(sessionName).Return("", nil)
 	mLister.EXPECT().FindConfigSession(sessionName).Return(model.SeshSession{}, false)
 	mLister.EXPECT().FindConfigWildcard(sessionPath).Return(model.WildcardConfig{}, false)
-	mReplacer.EXPECT().Replace("nvim", map[string]string{"{}": sessionPath}).Return("nvim")
 	mTmux.EXPECT().SendKeys(sessionName+":", "nvim").Return("", nil)
 
 	s := &RealStartup{
-		lister:   mLister,
-		mux:      mTmux,
-		config:   model.Config{WindowConfigs: []model.WindowConfig{{Name: "myapp-logs", StartupScript: "echo ready"}}, DefaultSessionConfig: model.DefaultSessionConfig{StartupCommand: "nvim"}},
-		home:     mHome,
-		replacer: mReplacer,
+		lister: mLister,
+		mux:    mTmux,
+		config: model.Config{WindowConfigs: []model.WindowConfig{{Name: "myapp-logs", StartupScript: "echo ready"}}, DefaultSessionConfig: model.DefaultSessionConfig{StartupCommand: "nvim"}},
+		home:   mHome,
 	}
 
 	message, err := s.Exec(model.SeshSession{
@@ -182,15 +178,13 @@ func TestExecPrefixesPaneErrorsWithWindow(t *testing.T) {
 func TestExecReportsStartupCommandFailure(t *testing.T) {
 	mLister := lister.NewMockLister(t)
 	mTmux := tmux.NewMockTmux(t)
-	mReplacer := replacer.NewMockReplacer(t)
 	mTmux.EXPECT().NextWindowInSession("myapp").Return("", nil)
 	mLister.EXPECT().FindConfigSession("myapp").Return(model.SeshSession{}, false)
 	mLister.EXPECT().FindConfigWildcard("/repo/myapp").Return(model.WildcardConfig{}, false)
-	mReplacer.EXPECT().Replace("nvim", map[string]string{"{}": "/repo/myapp"}).Return("nvim")
 	mTmux.EXPECT().SendKeys("myapp:", "nvim").Return("", errors.New("no server"))
 
 	s := &RealStartup{
-		lister: mLister, mux: mTmux, replacer: mReplacer,
+		lister: mLister, mux: mTmux,
 		config: model.Config{DefaultSessionConfig: model.DefaultSessionConfig{StartupCommand: "nvim"}},
 	}
 
@@ -342,13 +336,11 @@ func TestExecCreatesFirstWindowPanesAfterStartupCommand(t *testing.T) {
 	mLister := lister.NewMockLister(t)
 	mTmux := tmux.NewMockTmux(t)
 	mHome := home.NewMockHome(t)
-	mReplacer := replacer.NewMockReplacer(t)
 
 	const sessionPath = "/repo/myapp"
 	var calls []string
 	mTmux.EXPECT().NextWindowInSession("myapp").Return("", nil)
 	mLister.EXPECT().FindConfigSession("myapp").Return(model.SeshSession{StartupCommand: "nvim"}, true)
-	mReplacer.EXPECT().Replace("nvim", map[string]string{"{}": sessionPath}).Return("nvim")
 	mTmux.EXPECT().SendKeys("myapp:", "nvim").
 		Run(func(string, string) { calls = append(calls, "startup command") }).Return("", nil)
 	mHome.EXPECT().ExpandPath(sessionPath).Return(sessionPath, nil)
@@ -359,7 +351,7 @@ func TestExecCreatesFirstWindowPanesAfterStartupCommand(t *testing.T) {
 	mTmux.EXPECT().SelectLayout("myapp:^", "tiled").Return("", nil)
 
 	s := &RealStartup{
-		lister: mLister, mux: mTmux, home: mHome, replacer: mReplacer,
+		lister: mLister, mux: mTmux, home: mHome,
 		config: model.Config{
 			SessionConfigs: []model.SessionConfig{{
 				Name:                 "myapp",
@@ -545,4 +537,30 @@ func TestExecDisableStartupCommandKeepsOwnPanes(t *testing.T) {
 	_, err := s.Exec(model.SeshSession{Name: "myapp", Path: "/repo/myapp", DisableStartupCommand: true})
 
 	assert.NoError(t, err)
+}
+
+func TestExecRunsACustomSourceStartupCommandFirst(t *testing.T) {
+	mLister := lister.NewMockLister(t)
+	mTmux := tmux.NewMockTmux(t)
+	mTmux.EXPECT().NextWindowInSession("web").Return("", nil)
+	mTmux.EXPECT().SendKeys("web:", "ssh 'web'").Return("", nil)
+	mLister.EXPECT().FindConfigWildcard("/home/user").Return(model.WildcardConfig{}, false)
+
+	s := &RealStartup{
+		lister: mLister,
+		mux:    mTmux,
+		config: model.Config{DefaultSessionConfig: model.DefaultSessionConfig{StartupCommand: "nvim"}},
+	}
+
+	message, err := s.Exec(model.SeshSession{Src: "devbox", Name: "web", Path: "/home/user", StartupCommand: "ssh 'web'"})
+
+	assert.NoError(t, err)
+	assert.Equal(t, "executing startup command: ssh 'web'", message)
+}
+
+func TestSourceStrategyIgnoresConfigSessions(t *testing.T) {
+	command, err := sourceStrategy(nil, model.SeshSession{Src: "config", Name: "notes", StartupCommand: "nvim {}"})
+
+	assert.NoError(t, err)
+	assert.Empty(t, command)
 }

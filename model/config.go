@@ -8,7 +8,7 @@ import (
 )
 
 // DefaultAliasAutoConnectDelay is the grace period used when
-// [tui] alias_auto_connect_delay is not set.
+// [picker] alias_auto_connect_delay is not set.
 const DefaultAliasAutoConnectDelay = "150ms"
 
 // DefaultNumberJumpDelay is the grace period used when [url]
@@ -16,40 +16,46 @@ const DefaultAliasAutoConnectDelay = "150ms"
 const DefaultNumberJumpDelay = "150ms"
 
 // DefaultAliasFilterPrefix is the sigil that enters alias-filter mode when
-// [tui] alias_filter_prefix is not set.
+// [picker] alias_filter_prefix is not set.
 const DefaultAliasFilterPrefix = "/"
 
-// DefaultPointer marks the highlighted row in the picker when [tui] pointer is
+// DefaultPointer marks the highlighted row in the picker when [picker] pointer is
 // not set.
 const DefaultPointer = "> "
 
 // DefaultWindowNameFormat is the tmux format used for window names when
-// [tui] window_name_format is not set.
+// [picker] window_name_format is not set.
 const DefaultWindowNameFormat = "#{window_name}"
 
 const (
 	// DefaultPreviewWidth is the share of the terminal, in percent, guaranteed
-	// to the picker's preview pane when [tui] preview_width is not set.
+	// to the picker's preview pane when [picker] preview_width is not set.
 	DefaultPreviewWidth = 60
 	// MinPreviewWidth and MaxPreviewWidth bound preview_width. A pane narrower
 	// or wider than these leaves too little room for the other half.
 	MinPreviewWidth = 10
 	MaxPreviewWidth = 90
 	// DefaultPreviewMinWidth is the narrowest terminal, in columns, that still
-	// gets a preview pane when [tui] preview_min_width is not set.
+	// gets a preview pane when [picker] preview_min_width is not set.
 	DefaultPreviewMinWidth = 100
 )
 
-// The dividers [tui] preview_border accepts between the picker's session list
+// The dividers [picker] preview_border accepts between the picker's session list
 // and its preview pane. PreviewBorderNone draws no divider at all.
 const (
 	PreviewBorderNone   = "none"
 	PreviewBorderLine   = "line"
 	PreviewBorderThick  = "thick"
 	PreviewBorderDouble = "double"
-	// DefaultPreviewBorder is the divider used when [tui] preview_border is
+	// DefaultPreviewBorder is the divider used when [picker] preview_border is
 	// not set.
 	DefaultPreviewBorder = PreviewBorderLine
+)
+
+const (
+	ScriptSplit      = "split"
+	ScriptWindow     = "window"
+	ScriptForeground = "foreground"
 )
 
 // Forge selects the git forge backend in a [[worktree]] config.
@@ -76,6 +82,7 @@ func (f Forge) Normalize() (Forge, error) {
 type (
 	Config struct {
 		Cache                   bool                  `toml:"cache"`
+		CacheMultiplexer        bool                  `toml:"cache_multiplexer"`
 		StrictMode              bool                  `toml:"strict_mode"`
 		ImportPaths             []string              `toml:"import"`
 		DefaultSessionConfig    DefaultSessionConfig  `toml:"default_session"`
@@ -99,8 +106,26 @@ type (
 		Browser                 BrowserConfig         `toml:"browser"`
 		URL                     URLConfig             `toml:"url"`
 		Frecency                FrecencyConfig        `toml:"frecency"`
-		TUI                     TUIConfig             `toml:"tui"`
+		Picker                  PickerConfig          `toml:"picker"`
+		Scripts                 ScriptsConfig         `toml:"scripts"`
+		LegacyTUI               PickerConfig          `toml:"tui"`
 		Icons                   map[string]SourceIcon `toml:"icons"`
+		SourceConfigs           []SourceConfig        `toml:"source"`
+		DefaultSources          []string              `toml:"default_sources"`
+	}
+
+	SourceConfig struct {
+		Name           string `toml:"name"`
+		ListCommand    string `toml:"list_command"`
+		ConnectCommand string `toml:"connect_command"`
+		StartupCommand string `toml:"startup_command"`
+		PreviewCommand string `toml:"preview_command"`
+		Mux            string `toml:"mux"`
+	}
+
+	ScriptsConfig struct {
+		Target string `toml:"target"`
+		Keep   bool   `toml:"keep"`
 	}
 
 	RexConfig struct {
@@ -129,11 +154,11 @@ type (
 	// sources merged and score-ordered.
 	SortGroup []string
 
-	// FrecencyConfig overrides the commands used to drive the frecency
-	// directory-jumping backend (zoxide by default). Each command may be
-	// swapped for an alternative tool such as fasd, autojump, or memy.
-	// Empty fields fall back to the zoxide defaults, so an absent [frecency]
-	// table leaves behavior byte-identical to prior versions.
+	// FrecencyConfig switches from the built-in frecency store to an external
+	// backend such as zoxide, fasd, autojump, or memy. Setting any command
+	// selects the external backend, and the commands left empty fall back to
+	// the zoxide defaults. An absent or empty [frecency] table uses the
+	// built-in store.
 	FrecencyConfig struct {
 		// ListCommand enumerates all tracked entries. Its output is parsed
 		// one path per line; a leading numeric score is detected and used
@@ -198,7 +223,8 @@ type (
 		// any string — a nerd font glyph or an emoji. `sesh list --icons` keeps
 		// the source glyph, since its consumers trim a known-width one; `sesh
 		// list --json` reports this as Icon instead.
-		Icon string `toml:"icon"`
+		Icon    string            `toml:"icon"`
+		Scripts map[string]string `toml:"scripts"`
 		DefaultSessionConfig
 	}
 
@@ -222,8 +248,7 @@ type (
 		Zoom           bool   `toml:"zoom"`
 	}
 
-	TUIConfig struct {
-		// TODO: keybindings and more
+	PickerConfig struct {
 		ShowIcons   bool `toml:"show_icons"`
 		ShowWindows bool `toml:"show_windows"`
 		// WindowNameFormat is the tmux format rendered for each window when
@@ -264,8 +289,9 @@ type (
 		// else is visible once a merged group interleaves the sources. Opt-in:
 		// with a flat sort_order every source is its own group, and a rule
 		// between each of them is more lines than most lists want.
-		GroupSeparator     bool `toml:"group_separator"`
-		ShowWorktreeTitles bool `toml:"show_worktree_titles"`
+		GroupSeparator     bool                `toml:"group_separator"`
+		ShowWorktreeTitles bool                `toml:"show_worktree_titles"`
+		Keys               map[string][]string `toml:"keys"`
 	}
 
 	WildcardConfig struct {
@@ -284,17 +310,18 @@ type (
 	// `sesh worktree connect <number>` knows where to add worktrees, how to
 	// name their branches, and what to run on connect.
 	WorktreeConfig struct {
-		Repo           string `toml:"repo"`            // GitHub "org/repo", GitLab "group/project", etc.
-		Forge          Forge  `toml:"forge"`           // git forge type ("github" | "gitlab"; default "github")
-		Host           string `toml:"host"`            // custom hosting domain, e.g. "gitlab.example.com"
-		Path           string `toml:"path"`            // local repo root (supports ~)
-		WorktreeDir    string `toml:"worktree_dir"`    // default ".wk"; relative to Path or absolute
-		BranchTemplate string `toml:"branch_template"` // default "{number}"
-		BaseBranch     string `toml:"base_branch"`     // default "origin/main"
-		Fetch          *bool  `toml:"fetch"`           // default true (nil => true)
-		StartupCommand string `toml:"startup_command"` // runs when connecting to a worktree that already existed
-		CreateCommand  string `toml:"create_command"`  // runs instead, on the connect that creates the worktree
-		Icon           string `toml:"icon"`
+		Repo           string            `toml:"repo"`            // GitHub "org/repo", GitLab "group/project", etc.
+		Forge          Forge             `toml:"forge"`           // git forge type ("github" | "gitlab"; default "github")
+		Host           string            `toml:"host"`            // custom hosting domain, e.g. "gitlab.example.com"
+		Path           string            `toml:"path"`            // local repo root (supports ~)
+		WorktreeDir    string            `toml:"worktree_dir"`    // default ".wk"; relative to Path or absolute
+		BranchTemplate string            `toml:"branch_template"` // default "{number}"
+		BaseBranch     string            `toml:"base_branch"`     // default "origin/main"
+		Fetch          *bool             `toml:"fetch"`           // default true (nil => true)
+		StartupCommand string            `toml:"startup_command"` // runs when connecting to a worktree that already existed
+		CreateCommand  string            `toml:"create_command"`  // runs instead, on the connect that creates the worktree
+		Icon           string            `toml:"icon"`
+		Scripts        map[string]string `toml:"scripts"`
 	}
 
 	URLConfig struct {

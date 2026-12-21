@@ -139,6 +139,7 @@ var (
 	_ mux.PaneReader           = (*RealTmux)(nil)
 	_ mux.SessionKiller        = (*RealTmux)(nil)
 	_ mux.CurrentSessionGetter = (*RealTmux)(nil)
+	_ mux.Splitter             = (*RealTmux)(nil)
 )
 
 func (t *RealTmux) Name() string { return "tmux" }

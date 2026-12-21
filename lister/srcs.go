@@ -83,41 +83,42 @@ func singletonGroups(sources []string) [][]string {
 	return groups
 }
 
-func srcs(opts ListOptions) []string {
-	count := 0
+// RequestedSources is the sources opts ask for, in list order. With no source
+// flag it is default_sources, or running, config, every enabled custom source
+// and zoxide.
+func (l *RealLister) RequestedSources(opts ListOptions) []string {
+	srcs := make([]string, 0)
+	add := func(src string) {
+		src = model.CanonicalSource(src)
+		if !slices.Contains(srcs, src) {
+			srcs = append(srcs, src)
+		}
+	}
+	if !opts.Running && !opts.Config && !opts.Zoxide && !opts.Panes && len(opts.Sources) == 0 {
+		if len(l.config.DefaultSources) == 0 {
+			return slices.Concat([]string{"running", "config"}, l.sources.names(), []string{"zoxide"})
+		}
+		for _, src := range l.config.DefaultSources {
+			if l.isEnabled(model.CanonicalSource(src)) {
+				add(src)
+			}
+		}
+		return srcs
+	}
 	if opts.Running {
-		count++
+		add("running")
 	}
 	if opts.Config {
-		count++
+		add("config")
 	}
-	if opts.Tmuxinator {
-		count++
-	}
-	if opts.Zoxide {
-		count++
-	}
-	if opts.Panes {
-		count++
-	}
-	if count == 0 {
-		return []string{"running", "config", "tmuxinator", "zoxide"}
-	}
-	srcs := make([]string, 0, count)
-	if opts.Running {
-		srcs = append(srcs, "running")
-	}
-	if opts.Config {
-		srcs = append(srcs, "config")
-	}
-	if opts.Tmuxinator {
-		srcs = append(srcs, "tmuxinator")
+	for _, src := range opts.Sources {
+		add(src)
 	}
 	if opts.Zoxide {
-		srcs = append(srcs, "zoxide")
+		add("zoxide")
 	}
 	if opts.Panes {
-		srcs = append(srcs, "pane")
+		add("pane")
 	}
 	return srcs
 }

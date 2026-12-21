@@ -344,17 +344,17 @@ func configFromTOML(t *testing.T, contents string) (model.Config, error) {
 func TestGetConfig_AliasAutoConnectDelayDefault(t *testing.T) {
 	config, err := configFromTOML(t, "")
 	assert.NoError(t, err)
-	assert.Equal(t, "150ms", config.TUI.AliasAutoConnectDelay)
+	assert.Equal(t, "150ms", config.Picker.AliasAutoConnectDelay)
 }
 
 func TestGetConfig_AliasAutoConnectDelayOverride(t *testing.T) {
-	config, err := configFromTOML(t, "[tui]\nalias_auto_connect_delay = \"300ms\"\n")
+	config, err := configFromTOML(t, "[picker]\nalias_auto_connect_delay = \"300ms\"\n")
 	assert.NoError(t, err)
-	assert.Equal(t, "300ms", config.TUI.AliasAutoConnectDelay)
+	assert.Equal(t, "300ms", config.Picker.AliasAutoConnectDelay)
 }
 
 func TestGetConfig_AliasAutoConnectDelayInvalid(t *testing.T) {
-	_, err := configFromTOML(t, "[tui]\nalias_auto_connect_delay = \"soon\"\n")
+	_, err := configFromTOML(t, "[picker]\nalias_auto_connect_delay = \"soon\"\n")
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "invalid alias_auto_connect_delay")
 }
@@ -399,31 +399,31 @@ func TestGetConfig_WindowPanes(t *testing.T) {
 func TestGetConfig_AliasFilterPrefixDefault(t *testing.T) {
 	config, err := configFromTOML(t, "")
 	assert.NoError(t, err)
-	require.NotNil(t, config.TUI.AliasFilterPrefix, "an absent key is filled in with the default")
-	assert.Equal(t, "/", *config.TUI.AliasFilterPrefix)
+	require.NotNil(t, config.Picker.AliasFilterPrefix, "an absent key is filled in with the default")
+	assert.Equal(t, "/", *config.Picker.AliasFilterPrefix)
 }
 
 func TestGetConfig_AliasFilterPrefixOverride(t *testing.T) {
-	config, err := configFromTOML(t, "[tui]\nalias_filter_prefix = \"@\"\n")
+	config, err := configFromTOML(t, "[picker]\nalias_filter_prefix = \"@\"\n")
 	assert.NoError(t, err)
-	require.NotNil(t, config.TUI.AliasFilterPrefix)
-	assert.Equal(t, "@", *config.TUI.AliasFilterPrefix)
+	require.NotNil(t, config.Picker.AliasFilterPrefix)
+	assert.Equal(t, "@", *config.Picker.AliasFilterPrefix)
 }
 
 func TestGetConfig_AliasFilterPrefixDisabled(t *testing.T) {
-	config, err := configFromTOML(t, "[tui]\nalias_filter_prefix = \"\"\n")
+	config, err := configFromTOML(t, "[picker]\nalias_filter_prefix = \"\"\n")
 	assert.NoError(t, err)
-	require.NotNil(t, config.TUI.AliasFilterPrefix,
+	require.NotNil(t, config.Picker.AliasFilterPrefix,
 		"an explicit empty string disables the mode and must survive the defaults")
-	assert.Equal(t, "", *config.TUI.AliasFilterPrefix)
+	assert.Equal(t, "", *config.Picker.AliasFilterPrefix)
 }
 
 func TestGetConfig_AliasFilterPrefixInvalid(t *testing.T) {
-	_, err := configFromTOML(t, "[tui]\nalias_filter_prefix = \"//\"\n")
+	_, err := configFromTOML(t, "[picker]\nalias_filter_prefix = \"//\"\n")
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "must be a single character")
 
-	_, err = configFromTOML(t, "[tui]\nalias_filter_prefix = \" \"\n")
+	_, err = configFromTOML(t, "[picker]\nalias_filter_prefix = \" \"\n")
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "must not be whitespace")
 }
@@ -634,19 +634,47 @@ func TestGetConfig_SortOrderIgnoresUnusableEntries(t *testing.T) {
 func TestGetConfig_GroupSeparator(t *testing.T) {
 	config, err := configFromTOML(t, "")
 	assert.NoError(t, err)
-	assert.False(t, config.TUI.GroupSeparator, "opt-in")
+	assert.False(t, config.Picker.GroupSeparator, "opt-in")
 
-	config, err = configFromTOML(t, "[tui]\ngroup_separator = true\n")
+	config, err = configFromTOML(t, "[picker]\ngroup_separator = true\n")
 	assert.NoError(t, err)
-	assert.True(t, config.TUI.GroupSeparator)
+	assert.True(t, config.Picker.GroupSeparator)
 }
 
 func TestGetConfig_Pointer(t *testing.T) {
 	config, err := configFromTOML(t, "")
 	assert.NoError(t, err)
-	assert.Equal(t, "> ", config.TUI.Pointer, "the default marker")
+	assert.Equal(t, "> ", config.Picker.Pointer, "the default marker")
 
-	config, err = configFromTOML(t, "[tui]\npointer = \"❯ \"\n")
+	config, err = configFromTOML(t, "[picker]\npointer = \"❯ \"\n")
 	assert.NoError(t, err)
-	assert.Equal(t, "❯ ", config.TUI.Pointer)
+	assert.Equal(t, "❯ ", config.Picker.Pointer)
+}
+
+func TestGetConfig_LegacyTUITable(t *testing.T) {
+	config, err := configFromTOML(t, "[tui]\nprompt = \"$ \"\n")
+	assert.NoError(t, err)
+	assert.Equal(t, "$ ", config.Picker.Prompt)
+
+	config, err = configFromTOML(t, "[tui]\nprompt = \"$ \"\n[picker]\nprompt = \"# \"\n")
+	assert.NoError(t, err)
+	assert.Equal(t, "# ", config.Picker.Prompt, "[picker] wins over the old [tui] name")
+}
+
+func TestGetConfig_PickerKeys(t *testing.T) {
+	config, err := configFromTOML(t, "[picker.keys]\nswap = [\"ctrl+d\"]\n")
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"ctrl+d"}, config.Picker.Keys["swap"])
+
+	_, err = configFromTOML(t, "[picker.keys]\nswpa = [\"ctrl+d\"]\n")
+	assert.ErrorContains(t, err, `unknown [picker.keys] action "swpa"`)
+}
+
+func TestGetConfig_Scripts(t *testing.T) {
+	config, err := configFromTOML(t, "[scripts]\ntarget = \"window\"\nkeep = true\n")
+	assert.NoError(t, err)
+	assert.Equal(t, model.ScriptsConfig{Target: model.ScriptWindow, Keep: true}, config.Scripts)
+
+	_, err = configFromTOML(t, "[scripts]\ntarget = \"pane\"\n")
+	assert.ErrorContains(t, err, `invalid [scripts] target "pane"`)
 }

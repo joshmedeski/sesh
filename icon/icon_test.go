@@ -13,7 +13,7 @@ import (
 )
 
 func TestSource(t *testing.T) {
-	glyphs, err := SourceGlyphs(nil)
+	glyphs, err := SourceGlyphs(nil, nil)
 	require.NoError(t, err)
 
 	for _, src := range []string{"tmux", "config", "zoxide", "tmuxinator", "pane"} {
@@ -33,7 +33,7 @@ func TestSourceGlyphs_Overrides(t *testing.T) {
 		"tmux":   {Icon: "T", Color: "magenta"},
 		"zoxide": {Icon: "📁"},
 		"config": {Color: "Bright-Yellow"},
-	})
+	}, nil)
 	require.NoError(t, err)
 
 	assert.Equal(t, Glyph{Icon: "T", ColorCode: ansi.Magenta}, glyphs["tmux"])
@@ -48,16 +48,16 @@ func TestSourceGlyphs_Overrides(t *testing.T) {
 
 func TestSourceGlyphs_DoesNotMutateDefaults(t *testing.T) {
 	before := defaultGlyphs["tmux"]
-	_, err := SourceGlyphs(map[string]model.SourceIcon{"tmux": {Icon: "T", Color: "red"}})
+	_, err := SourceGlyphs(map[string]model.SourceIcon{"tmux": {Icon: "T", Color: "red"}}, nil)
 	require.NoError(t, err)
 	assert.Equal(t, before, defaultGlyphs["tmux"])
 }
 
 func TestSourceGlyphs_Errors(t *testing.T) {
-	_, err := SourceGlyphs(map[string]model.SourceIcon{"zoxdie": {Icon: "Z"}})
+	_, err := SourceGlyphs(map[string]model.SourceIcon{"zoxdie": {Icon: "Z"}}, nil)
 	assert.ErrorContains(t, err, `icons: unknown source "zoxdie"`)
 
-	glyphs, err := SourceGlyphs(map[string]model.SourceIcon{"tmux": {Icon: "T", Color: "purple"}})
+	glyphs, err := SourceGlyphs(map[string]model.SourceIcon{"tmux": {Icon: "T", Color: "purple"}}, nil)
 	assert.ErrorContains(t, err, `icons.tmux.color: unknown color "purple"`)
 	assert.Equal(t, defaultGlyphs["tmux"], glyphs["tmux"])
 }
@@ -117,7 +117,7 @@ func TestRemoveIcon_AllSources(t *testing.T) {
 }
 
 func TestForMux(t *testing.T) {
-	glyphs, err := SourceGlyphs(map[string]model.SourceIcon{"rex": {Icon: "🦖"}})
+	glyphs, err := SourceGlyphs(map[string]model.SourceIcon{"rex": {Icon: "🦖"}}, nil)
 	assert.NoError(t, err)
 
 	icn, _ := glyphs.ForMux("rex").Source("running")
@@ -128,7 +128,29 @@ func TestForMux(t *testing.T) {
 }
 
 func TestSourceGlyphs_TmuxPaneAlias(t *testing.T) {
-	glyphs, err := SourceGlyphs(map[string]model.SourceIcon{"tmux-pane": {Icon: "P"}})
+	glyphs, err := SourceGlyphs(map[string]model.SourceIcon{"tmux-pane": {Icon: "P"}}, nil)
 	require.NoError(t, err)
 	assert.Equal(t, "P", glyphs["pane"].Icon)
+}
+
+func TestSourceGlyphs_CustomSources(t *testing.T) {
+	sources := []model.SourceConfig{{Name: "devbox"}, {Name: "mono"}, {Name: "tmuxinator"}}
+	glyphs, err := SourceGlyphs(map[string]model.SourceIcon{"devbox": {Icon: "D", Color: "cyan"}}, sources)
+
+	require.NoError(t, err)
+	assert.Equal(t, Glyph{Icon: "D", ColorCode: ansi.Cyan}, glyphs["devbox"])
+	assert.Equal(t, defaultSourceGlyph, glyphs["mono"])
+	assert.Equal(t, defaultGlyphs["tmuxinator"], glyphs["tmuxinator"], "a user tmuxinator source keeps the built-in glyph")
+}
+
+func TestRemoveIcon_CustomSources(t *testing.T) {
+	config := model.Config{
+		SourceConfigs: []model.SourceConfig{{Name: "devbox"}, {Name: "mono"}},
+		Icons:         map[string]model.SourceIcon{"devbox": {Icon: "D"}},
+	}
+	i := NewIcon(config, "tmux")
+
+	assert.Equal(t, "D web", i.AddIconNoColor(model.SeshSession{Src: "devbox", Name: "web"}))
+	assert.Equal(t, "web", i.RemoveIcon("D web"))
+	assert.Equal(t, "api", i.RemoveIcon(defaultSourceGlyph.Icon+" api"))
 }

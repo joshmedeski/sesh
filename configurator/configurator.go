@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -71,7 +73,13 @@ func parseConfigFile(file []byte) (model.Config, error) {
 	if evaluation.StrictMode {
 		d.DisallowUnknownFields()
 	}
-	return config, tomlError(d.Decode(&config))
+	if err := d.Decode(&config); err != nil {
+		return config, tomlError(err)
+	}
+	if reflect.ValueOf(config.Picker).IsZero() {
+		config.Picker = config.LegacyTUI
+	}
+	return config, nil
 }
 
 func tomlError(err error) error {
@@ -117,6 +125,7 @@ func (c *RealConfigurator) resolveImports(config *model.Config, homeDir string) 
 		config.PaneConfigs = append(config.PaneConfigs, importConfig.PaneConfigs...)
 		config.WildcardConfigs = append(config.WildcardConfigs, importConfig.WildcardConfigs...)
 		config.WorktreeConfigs = append(config.WorktreeConfigs, importConfig.WorktreeConfigs...)
+		config.SourceConfigs = append(config.SourceConfigs, importConfig.SourceConfigs...)
 	}
 	return nil
 }
@@ -128,24 +137,24 @@ func (c *RealConfigurator) applyDefaults(config *model.Config) {
 	if config.GitDirLength < 1 {
 		config.GitDirLength = 1
 	}
-	if config.TUI.Prompt == "" {
-		config.TUI.Prompt = "> "
+	if config.Picker.Prompt == "" {
+		config.Picker.Prompt = "> "
 	}
-	if config.TUI.Placeholder == "" {
-		config.TUI.Placeholder = "Filter Sessions..."
+	if config.Picker.Placeholder == "" {
+		config.Picker.Placeholder = "Filter Sessions..."
 	}
-	if config.TUI.Pointer == "" {
-		config.TUI.Pointer = model.DefaultPointer
+	if config.Picker.Pointer == "" {
+		config.Picker.Pointer = model.DefaultPointer
 	}
-	if config.TUI.AliasAutoConnectDelay == "" {
-		config.TUI.AliasAutoConnectDelay = model.DefaultAliasAutoConnectDelay
+	if config.Picker.AliasAutoConnectDelay == "" {
+		config.Picker.AliasAutoConnectDelay = model.DefaultAliasAutoConnectDelay
 	}
 	if config.URL.NumberJumpDelay == "" {
 		config.URL.NumberJumpDelay = model.DefaultNumberJumpDelay
 	}
-	if config.TUI.AliasFilterPrefix == nil {
+	if config.Picker.AliasFilterPrefix == nil {
 		prefix := model.DefaultAliasFilterPrefix
-		config.TUI.AliasFilterPrefix = &prefix
+		config.Picker.AliasFilterPrefix = &prefix
 	}
 }
 
@@ -153,20 +162,32 @@ func (c *RealConfigurator) applyDefaults(config *model.Config) {
 // Aliases that share a prefix (`w` and `wp`) are allowed on purpose: the
 // auto-connect delay is what makes them usable together.
 func validateAliases(config *model.Config) error {
-	if _, err := time.ParseDuration(config.TUI.AliasAutoConnectDelay); err != nil {
-		return fmt.Errorf("invalid alias_auto_connect_delay %q: %w", config.TUI.AliasAutoConnectDelay, err)
+	if _, err := time.ParseDuration(config.Picker.AliasAutoConnectDelay); err != nil {
+		return fmt.Errorf("invalid alias_auto_connect_delay %q: %w", config.Picker.AliasAutoConnectDelay, err)
 	}
 
 	// An empty prefix disables alias-filter mode, so only non-empty values are
 	// checked. More than one character would mean the mode only engages partway
 	// through typing, and whitespace can't be told apart from a normal query.
-	if prefix := config.TUI.AliasFilterPrefix; prefix != nil && *prefix != "" {
+	if prefix := config.Picker.AliasFilterPrefix; prefix != nil && *prefix != "" {
 		if utf8.RuneCountInString(*prefix) > 1 {
 			return fmt.Errorf("invalid alias_filter_prefix %q: must be a single character", *prefix)
 		}
 		if strings.TrimSpace(*prefix) == "" {
 			return fmt.Errorf("invalid alias_filter_prefix %q: must not be whitespace", *prefix)
 		}
+	}
+
+	for action := range config.Picker.Keys {
+		if _, ok := model.DefaultPickerKeys[action]; !ok {
+			return fmt.Errorf("unknown [picker.keys] action %q", action)
+		}
+	}
+
+	switch config.Scripts.Target {
+	case "", model.ScriptSplit, model.ScriptWindow:
+	default:
+		return fmt.Errorf("invalid [scripts] target %q (expected %q or %q)", config.Scripts.Target, model.ScriptSplit, model.ScriptWindow)
 	}
 
 	seen := make(map[string]string, len(config.SessionConfigs))
@@ -211,6 +232,34 @@ func validateWindows(config *model.Config) error {
 			if !panes[pane] {
 				return fmt.Errorf("window %q uses pane %q, which is not defined in config", window.Name, pane)
 			}
+		}
+	}
+	return nil
+}
+
+func validateSources(config *model.Config) error {
+	seen := make(map[string]bool, len(config.SourceConfigs))
+	for i, src := range config.SourceConfigs {
+		if src.Name == "" {
+			return fmt.Errorf("[[source]] block %d has no name", i+1)
+		}
+		if src.ListCommand == "" {
+			return fmt.Errorf("source %q has no list_command", src.Name)
+		}
+		if model.IsCoreSource(src.Name) {
+			return fmt.Errorf("source %q is a built-in source name; pick another", src.Name)
+		}
+		if seen[src.Name] {
+			return fmt.Errorf("source %q is defined more than once", src.Name)
+		}
+		seen[src.Name] = true
+	}
+	for _, name := range config.DefaultSources {
+		known := model.IsCoreSource(name) || slices.ContainsFunc(model.Sources(config.SourceConfigs), func(src model.SourceConfig) bool {
+			return src.Name == name
+		})
+		if !known {
+			return fmt.Errorf("default_sources: unknown source %q", name)
 		}
 	}
 	return nil
@@ -286,7 +335,10 @@ func (c *RealConfigurator) loadConfig(file []byte, userHomeDir string) (model.Co
 	if err := validateWindows(&config); err != nil {
 		return config, err
 	}
-	if _, err := icon.SourceGlyphs(config.Icons); err != nil {
+	if err := validateSources(&config); err != nil {
+		return config, err
+	}
+	if _, err := icon.SourceGlyphs(config.Icons, config.SourceConfigs); err != nil {
 		return config, err
 	}
 	return config, nil

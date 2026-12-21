@@ -658,6 +658,39 @@ func TestApplyFilter_ExactNameStillBeatsALongerPrefixMatch(t *testing.T) {
 		"capping the penalty should not let a long name overtake an exact match")
 }
 
+func TestApplyFilter_WordRunBeatsScatteredMatchesInParentDirs(t *testing.T) {
+	sessions := model.SeshSessions{
+		OrderedIndex: []string{"s1", "s2", "s3", "s4"},
+		Directory: model.SeshSessionMap{
+			"s1": {Name: "~/developer/acme/monorepo/notes", Src: "zoxide"},
+			"s2": {Name: "~/.notes", Src: "zoxide"},
+			"s3": {Name: "~/developer/acme/monorepo/api-tests", Src: "zoxide"},
+			"s4": {Name: "~/developer/acme/monorepo/site-templates", Src: "zoxide"},
+		},
+	}
+	for _, separatorAware := range []bool{false, true} {
+		t.Run(fmt.Sprintf("separatorAware=%v", separatorAware), func(t *testing.T) {
+			m := New(testFetchFunc(sessions), testOptionsWith(func(o *Options) { o.SeparatorAware = separatorAware }))
+			result, _ := m.Update(sessionsLoadedMsg{sessions: sessions})
+			m = result.(Model)
+			m.filterInput.SetValue("notes")
+			m.applyFilter()
+
+			names := make([]string, 0, len(m.filtered))
+			for _, f := range m.filtered {
+				names = append(names, f.item.name)
+			}
+			assert.Equal(t, []string{
+				"~/.notes",
+				"~/developer/acme/monorepo/notes",
+				"~/developer/acme/monorepo/api-tests",
+				"~/developer/acme/monorepo/site-templates",
+			}, names)
+			assert.Equal(t, []int{26, 27, 28, 29, 30}, m.filtered[1].matchedIndexes)
+		})
+	}
+}
+
 // sessionsWithWindows returns sessions carrying window names for display.
 func sessionsWithWindows() model.SeshSessions {
 	dir := model.SeshSessionMap{
@@ -1841,6 +1874,15 @@ func TestPreview_ViewFitsTerminalWidth(t *testing.T) {
 	}
 }
 
+func TestPreview_StartsOnTheTopRow(t *testing.T) {
+	m, _ := previewModel()
+	result, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+	m = loadPreview(t, result.(Model), cmd)
+
+	first := strings.Split(m.View().Content, "\n")[0]
+	assert.Contains(t, first, "preview of dotfiles")
+}
+
 func TestPreview_LongContentIsClipped(t *testing.T) {
 	m, _ := previewModel(func(o *Options) {
 		o.PreviewFunc = func(string) (string, error) {
@@ -2126,6 +2168,35 @@ func TestGroupSeparator_DrawnBetweenGroups(t *testing.T) {
 	assert.Contains(t, lines[5], "dotfiles")
 }
 
+func TestGroupSeparator_JoinsThePreviewDivider(t *testing.T) {
+	tests := []struct {
+		border, divider, junction string
+	}{
+		{model.PreviewBorderLine, "│", "┤"},
+		{model.PreviewBorderThick, "┃", "┨"},
+		{model.PreviewBorderDouble, "║", "╢"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.border, func(t *testing.T) {
+			sessions := groupedSessions()
+			m := New(testFetchFunc(sessions), testOptionsWith(func(o *Options) {
+				o.GroupSeparator = true
+				o.Preview = true
+				o.PreviewFunc = testPreviewFunc(&[]string{})
+				o.PreviewBorder = tt.border
+			}))
+			result, _ := m.Update(sessionsLoadedMsg{sessions: sessions})
+			m = result.(Model)
+			m.width, m.height = 120, 24
+
+			lines := strings.Split(ansi.Strip(m.View().Content), "\n")
+			assert.Contains(t, lines[4], "─"+tt.junction)
+			assert.NotContains(t, lines[4], tt.divider)
+			assert.Contains(t, lines[3], tt.divider)
+		})
+	}
+}
+
 func TestGroupSeparator_OffByDefault(t *testing.T) {
 	m := newGroupedTestModel(false)
 
@@ -2376,4 +2447,29 @@ func TestNumberJump_OffFiltersInstead(t *testing.T) {
 	_, ok := m.jumpNumber("2")
 	assert.False(t, ok)
 	assert.Nil(t, cmd)
+}
+
+func TestUpdateNotice_ShownUnderFilterUntilStatusTakesOver(t *testing.T) {
+	opts := testOptions()
+	opts.UpdateNotice = func() string { return "sesh update: v2.35.0 → v2.36.0\nbrew upgrade sesh" }
+	m := New(testFetchFunc(testSessions()), opts)
+	result, _ := m.Update(sessionsLoadedMsg{sessions: testSessions()})
+	result, _ = result.(Model).Update(tea.WindowSizeMsg{Width: 80, Height: 10})
+	result, _ = result.(Model).Update(m.checkUpdate()())
+	m = result.(Model)
+
+	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
+	assert.Equal(t, "    sesh update: v2.35.0 → v2.36.0", strings.TrimRight(lines[1], " "))
+	assert.Equal(t, "    brew upgrade sesh", strings.TrimRight(lines[2], " "))
+	assert.Len(t, lines, 10, "the notice takes a list row rather than growing the frame")
+
+	m.status = "couldn't remove"
+	lines = strings.Split(ansi.Strip(m.View().Content), "\n")
+	assert.Contains(t, lines[1], "couldn't remove")
+	assert.Empty(t, strings.TrimSpace(lines[2]))
+	assert.Len(t, lines, 10)
+}
+
+func TestUpdateNotice_NoCheckWithoutFunc(t *testing.T) {
+	assert.Nil(t, New(testFetchFunc(testSessions()), testOptions()).checkUpdate())
 }

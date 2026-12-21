@@ -12,7 +12,6 @@ import (
 	"github.com/joshmedeski/sesh/v2/namer"
 	"github.com/joshmedeski/sesh/v2/startup"
 	"github.com/joshmedeski/sesh/v2/tmux"
-	"github.com/joshmedeski/sesh/v2/tmuxinator"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 	"github.com/stretchr/testify/assert"
 	mock "github.com/stretchr/testify/mock"
@@ -27,7 +26,6 @@ func TestEstablishTmuxConnection(t *testing.T) {
 	mockStartup := new(startup.MockStartup)
 	mockTmux := new(tmux.MockTmux)
 	mockZoxide := new(zoxide.MockZoxide)
-	mockTmuxinator := new(tmuxinator.MockTmuxinator)
 
 	c := &RealConnector{
 		model.Config{},
@@ -38,7 +36,8 @@ func TestEstablishTmuxConnection(t *testing.T) {
 		mockStartup,
 		mockTmux,
 		mockZoxide,
-		mockTmuxinator,
+		nil,
+		nil,
 		nil,
 	}
 	mockTmux.On("AttachSession", mock.Anything).Return("attaching", nil)
@@ -89,7 +88,7 @@ func TestConnectToTmuxDetachedSwitchesClientAndFocuses(t *testing.T) {
 
 	c := NewConnector(
 		model.Config{Terminal: "wezterm"},
-		nil, nil, nil, nil, mStartup, mTmux, nil, nil, mFocuser,
+		nil, nil, nil, nil, mStartup, mTmux, nil, nil, nil, mFocuser,
 	).(*RealConnector)
 
 	conn := model.Connection{
@@ -123,7 +122,7 @@ func TestConnectToTmuxDetachedShowsStartupErrorAfterSwitching(t *testing.T) {
 
 	c := NewConnector(
 		model.Config{Terminal: "wezterm"},
-		nil, nil, nil, nil, mStartup, mTmux, nil, nil, mFocuser,
+		nil, nil, nil, nil, mStartup, mTmux, nil, nil, nil, mFocuser,
 	).(*RealConnector)
 
 	conn := model.Connection{
@@ -143,7 +142,7 @@ func TestConnectToTmuxCommandTargetsSession(t *testing.T) {
 	mTmux.EXPECT().SwitchOrAttach("myapp", model.ConnectOpts{}).Return("switching", nil)
 
 	c := NewConnector(
-		model.Config{}, nil, nil, nil, nil, nil, mTmux, nil, nil, nil,
+		model.Config{}, nil, nil, nil, nil, nil, mTmux, nil, nil, nil, nil,
 	).(*RealConnector)
 
 	connection := model.Connection{
@@ -168,7 +167,7 @@ func TestConnectToTmuxDetachedWithNoClientStillFocuses(t *testing.T) {
 
 	c := NewConnector(
 		model.Config{Terminal: "wezterm"},
-		nil, nil, nil, nil, nil, mTmux, nil, nil, mFocuser,
+		nil, nil, nil, nil, nil, mTmux, nil, nil, nil, mFocuser,
 	).(*RealConnector)
 
 	conn := model.Connection{
@@ -194,7 +193,7 @@ func TestConnectToTmuxDetachedReportsUnreachableTmux(t *testing.T) {
 
 	c := NewConnector(
 		model.Config{Terminal: "wezterm"},
-		nil, nil, nil, nil, nil, mTmux, nil, nil, mFocuser,
+		nil, nil, nil, nil, nil, mTmux, nil, nil, nil, mFocuser,
 	).(*RealConnector)
 
 	conn := model.Connection{
@@ -214,7 +213,7 @@ func TestConnectToTmuxBackgroundSkipsFocus(t *testing.T) {
 	mStartup.EXPECT().Exec(session).Return("", nil)
 
 	c := NewConnector(
-		model.Config{}, nil, nil, nil, nil, mStartup, mTmux, nil, nil, nil,
+		model.Config{}, nil, nil, nil, nil, mStartup, mTmux, nil, nil, nil, nil,
 	).(*RealConnector)
 
 	connection := model.Connection{Found: true, New: true, Session: session}
@@ -233,7 +232,7 @@ func TestConnectToTmuxBackgroundReturnsStartupErrors(t *testing.T) {
 	mStartup.EXPECT().Exec(session).Return("", startupErr)
 
 	c := NewConnector(
-		model.Config{}, nil, nil, nil, nil, mStartup, mTmux, nil, nil, nil,
+		model.Config{}, nil, nil, nil, nil, mStartup, mTmux, nil, nil, nil, nil,
 	).(*RealConnector)
 
 	connection := model.Connection{Found: true, New: true, Session: session}
@@ -254,7 +253,7 @@ func TestConnectToTmuxShowsStartupErrorsAndFails(t *testing.T) {
 		Return("switching", nil)
 
 	c := NewConnector(
-		model.Config{}, nil, nil, nil, nil, mStartup, mTmux, nil, nil, nil,
+		model.Config{}, nil, nil, nil, nil, mStartup, mTmux, nil, nil, nil, nil,
 	).(*RealConnector)
 
 	connection := model.Connection{
@@ -282,7 +281,7 @@ func TestConnectToTmuxJoinsFocusAndStartupErrors(t *testing.T) {
 		Return("", focusErr)
 
 	c := NewConnector(
-		model.Config{}, nil, nil, nil, nil, mStartup, mTmux, nil, nil, nil,
+		model.Config{}, nil, nil, nil, nil, mStartup, mTmux, nil, nil, nil, nil,
 	).(*RealConnector)
 
 	connection := model.Connection{

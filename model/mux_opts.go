@@ -15,4 +15,5 @@ type MuxPaneOpts struct {
 	TargetWindow string
 	TargetPane   string
 	StartDir     string
+	Command      string
 }

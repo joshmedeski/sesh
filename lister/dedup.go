@@ -20,33 +20,40 @@ type dedupRule struct {
 // dropped on a given key, and which key is used for the comparison.
 // Sources without a rule (running, pane) are always kept.
 var dedupRules = map[string]dedupRule{
-	"config":     {against: []string{"running"}, key: keyName},
-	"tmuxinator": {against: []string{"running"}, key: keyName},
-	// zoxide is not deduped against tmuxinator: tmuxinator entries do not
-	// carry a Path (only Name), so a path-keyed rule would never match.
-	// Revisit if tmuxinator's `root:` becomes available on SeshSession.
+	"config": {against: []string{"running"}, key: keyName},
 	"zoxide": {against: []string{"running", "config"}, key: keyPath},
+}
+
+var customSourceRule = dedupRule{against: []string{"running"}, key: keyName}
+
+const customSourceTier = 1
+
+func ruleOf(src string) (dedupRule, bool) {
+	if rule, ok := dedupRules[src]; ok {
+		return rule, true
+	}
+	if model.IsCoreSource(src) {
+		return dedupRule{}, false
+	}
+	return customSourceRule, true
 }
 
 // sourceTier orders sources by priority: tier 0 always wins, tier 1 may lose
 // only to tier 0 sources, tier 2 may lose to tier 0 or 1. applyDedup walks
 // tiers in order and only checks against values from KEPT earlier-tier
 // sessions, so a dropped session never causes another session to be dropped.
-// Unknown sources default to the highest tier (lowest priority); see
-// tierOf.
 var sourceTier = map[string]int{
-	"running":    0,
-	"pane":       0,
-	"config":     1,
-	"tmuxinator": 1,
-	"zoxide":     2,
+	"running": 0,
+	"pane":    0,
+	"config":  1,
+	"zoxide":  2,
 }
 
 func tierOf(src string) int {
 	if t, ok := sourceTier[src]; ok {
 		return t
 	}
-	return maxDedupTier
+	return customSourceTier
 }
 
 var maxDedupTier = func() int {
@@ -102,7 +109,7 @@ func applyDedup(in model.SeshSessions) []string {
 }
 
 func shouldKeep(s model.SeshSession, keptSets map[srcKey]map[string]struct{}) bool {
-	rule, hasRule := dedupRules[s.Src]
+	rule, hasRule := ruleOf(s.Src)
 	if !hasRule {
 		return true
 	}

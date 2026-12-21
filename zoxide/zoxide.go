@@ -12,8 +12,6 @@ type Zoxide interface {
 	Remove(path string) error
 }
 
-// Default commands reproduce zoxide's behavior exactly, so an empty
-// [frecency] config leaves the backend byte-identical to prior versions.
 const (
 	defaultListCommand   = "zoxide query --list --score"
 	defaultQueryCommand  = "zoxide query {}"
@@ -29,9 +27,17 @@ type RealZoxide struct {
 	removeCommand string
 }
 
-// NewZoxide builds the frecency backend, falling back to the zoxide
-// defaults for any command the frecency config leaves empty.
+// NewZoxide returns the built-in frecency store, or the external backend when
+// any [frecency] command is set. An external backend runs zoxide for every
+// command left empty.
 func NewZoxide(shell shell.Shell, frecency model.FrecencyConfig) Zoxide {
+	if frecency == (model.FrecencyConfig{}) {
+		return NewNativeZoxide(StorePath(), shell)
+	}
+	return NewRealZoxide(shell, frecency)
+}
+
+func NewRealZoxide(shell shell.Shell, frecency model.FrecencyConfig) *RealZoxide {
 	return &RealZoxide{
 		shell:         shell,
 		listCommand:   orDefault(frecency.ListCommand, defaultListCommand),

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/joshmedeski/sesh/v2/model"
+	"github.com/joshmedeski/sesh/v2/mux"
 )
 
 func muxKey(name string) string {
@@ -77,7 +78,7 @@ func listMux(l *RealLister) (model.SeshSessions, error) {
 // single tmux call. Failures are non-fatal: the picker simply renders sessions
 // without their window names.
 func muxWindowNames(l *RealLister) map[string][]string {
-	windowNames, err := l.mux.ListAllWindowNames(l.config.TUI.WindowNameFormat)
+	windowNames, err := l.mux.ListAllWindowNames(l.config.Picker.WindowNameFormat)
 	if err != nil {
 		return nil
 	}
@@ -183,10 +184,29 @@ func GetAttachedMuxSession(l *RealLister) (model.SeshSession, bool) {
 		return model.SeshSession{}, false
 	}
 	aliases := aliasesByName(l.config)
+	if current := currentSessionName(l.mux); current != "" {
+		for _, session := range tmuxSessions {
+			if session.Name == current {
+				return muxToSesh(session, aliases), true
+			}
+		}
+	}
 	for _, session := range tmuxSessions {
 		if session.Attached != 0 {
 			return muxToSesh(session, aliases), true
 		}
 	}
 	return model.SeshSession{}, false
+}
+
+func currentSessionName(m mux.Mux) string {
+	getter, ok := m.(mux.CurrentSessionGetter)
+	if !ok || !m.IsAttached() {
+		return ""
+	}
+	name, err := getter.GetCurrentSession()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(name)
 }

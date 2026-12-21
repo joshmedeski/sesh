@@ -22,7 +22,7 @@ func TestConnectDetachedWithoutClientSwitcherFallsBackToSwitchClient(t *testing.
 	mFocuser.EXPECT().Activate("wezterm").Return(true, nil)
 
 	c := NewConnector(
-		model.Config{Terminal: "wezterm"}, nil, nil, nil, nil, nil, m, nil, nil, mFocuser,
+		model.Config{Terminal: "wezterm"}, nil, nil, nil, nil, nil, m, nil, nil, nil, mFocuser,
 	).(*RealConnector)
 
 	out, err := c.connectDetached("dotfiles")
@@ -38,7 +38,7 @@ func TestConnectDetachedWithoutClientSwitcherStillFocusesOnFailure(t *testing.T)
 	mFocuser.EXPECT().Activate("wezterm").Return(true, nil)
 
 	c := NewConnector(
-		model.Config{Terminal: "wezterm"}, nil, nil, nil, nil, nil, m, nil, nil, mFocuser,
+		model.Config{Terminal: "wezterm"}, nil, nil, nil, nil, nil, m, nil, nil, nil, mFocuser,
 	).(*RealConnector)
 
 	_, err := c.connectDetached("dotfiles")
@@ -50,7 +50,7 @@ func TestConnectDetachedWithoutClientSwitcherStillFocusesOnFailure(t *testing.T)
 func TestConnectToPaneWithoutPaneNavigatorErrors(t *testing.T) {
 	m := mux.NewMockMux(t)
 	c := NewConnector(
-		model.Config{}, nil, nil, lister.NewMockLister(t), nil, nil, m, nil, nil, nil,
+		model.Config{}, nil, nil, lister.NewMockLister(t), nil, nil, m, nil, nil, nil, nil,
 	).(*RealConnector)
 
 	_, err := connectToPane(c, model.Connection{

@@ -202,7 +202,7 @@ func BenchmarkRankMatches(b *testing.B) {
 				b.ReportAllocs()
 				for b.Loop() {
 					copy(scratch, base)
-					rankMatches(scratch)
+					rankMatches(query, scratch)
 				}
 			})
 		}
@@ -299,7 +299,7 @@ func BenchmarkIconResolverWildcard(b *testing.B) {
 				}
 				config := model.Config{WildcardConfigs: wildcards}
 				h := benchHome(b)
-				finder := lister.NewLister(config, h, nil, nil, nil, nil, nil, nil)
+				finder := lister.NewLister(config, h, nil, nil, nil, lister.SourceSet{}, nil, nil, nil)
 				resolveIcon := lister.IconResolver(config, h, finder)
 				if resolveIcon == nil {
 					b.Fatal("expected an icon resolver for a config that declares wildcard icons")

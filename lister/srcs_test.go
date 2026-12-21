@@ -152,14 +152,15 @@ func TestSrcs(t *testing.T) {
 		},
 		{
 			name:     "Panes with all sources",
-			opts:     ListOptions{Panes: true, Running: true, Config: true, Zoxide: true, Tmuxinator: true},
+			opts:     ListOptions{Panes: true, Running: true, Config: true, Zoxide: true, Sources: []string{"tmuxinator"}},
 			expected: []string{"running", "config", "tmuxinator", "zoxide", "pane"},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := srcs(tt.opts)
+			l := &RealLister{sources: SourceSet{Enabled: []model.SourceConfig{{Name: "tmuxinator"}}}}
+			result := l.RequestedSources(tt.opts)
 			assert.Equal(t, tt.expected, result)
 		})
 	}

@@ -1,6 +1,7 @@
 package rex
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -8,7 +9,9 @@ import (
 	stdos "os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -50,6 +53,7 @@ var (
 	_ mux.SessionKiller        = (*Rex)(nil)
 	_ mux.CurrentSessionGetter = (*Rex)(nil)
 	_ mux.PaneReader           = (*Rex)(nil)
+	_ mux.Splitter             = (*Rex)(nil)
 )
 
 func New(os oswrap.Os, shell shell.Shell, allHosts bool) *Rex {
@@ -462,10 +466,60 @@ func (r *Rex) CapturePane(targetSession string) (string, error) {
 	}
 	for _, s := range snap.Sessions {
 		if (s.Label == name || s.ID == name) && s.BlockID != "" {
-			return r.run("--autostart=false", "capture", "-s", s.ID, "-b", s.BlockID, "--format", "vt", "--trim")
+			out, err := r.run("--autostart=false", "capture", "-s", s.ID, "-b", s.BlockID, "--format", "vt")
+			if err != nil {
+				return "", err
+			}
+			return expandCursorForward(screenLines(out, s.Rows, 0)), nil
 		}
 	}
-	return r.run("--autostart=false", "capture", "-s", name, "--format", "vt", "--trim")
+	out, err := r.run("--autostart=false", "capture", "-s", name, "--format", "vt", "--trim")
+	return expandCursorForward(out), err
+}
+
+var csiSGROrCUF = regexp.MustCompile(`\x1b\[([0-9;:]*)([mC])`)
+
+func expandCursorForward(out string) string {
+	var b strings.Builder
+	sgr := ""
+	last := 0
+	for _, m := range csiSGROrCUF.FindAllStringSubmatchIndex(out, -1) {
+		b.WriteString(out[last:m[0]])
+		last = m[1]
+		seq, params := out[m[0]:m[1]], out[m[2]:m[3]]
+		if out[m[4]] == 'm' {
+			b.WriteString(seq)
+			first, rest, _ := strings.Cut(params, ";")
+			switch {
+			case first != "" && first != "0":
+				sgr += seq
+			case rest != "":
+				sgr = seq
+			default:
+				sgr = ""
+			}
+			continue
+		}
+		n, err := strconv.Atoi(params)
+		if err != nil || n < 1 {
+			n = 1
+		}
+		if sgr == "" {
+			b.WriteString(strings.Repeat(" ", n))
+			continue
+		}
+		b.WriteString("\x1b[0m" + strings.Repeat(" ", n) + sgr)
+	}
+	b.WriteString(out[last:])
+	return b.String()
+}
+
+func screenLines(out string, rows, history int) string {
+	lines := strings.Split(out, "\n")
+	if keep := rows + history; rows > 0 && len(lines) > keep {
+		lines = lines[len(lines)-keep:]
+	}
+	return strings.Join(lines, "\n")
 }
 
 func (r *Rex) RenameSession(target string, newName string) (string, error) {
@@ -560,6 +614,23 @@ func (r *Rex) NewWindowInSession(opts model.MuxWindowOpts) (string, error) {
 	return fmt.Sprintf("%s:%s", r.qualify(session), created.ID), nil
 }
 
+// SplitPane splits SESH_REX_BLOCK, the block a popup was opened from, else
+// sesh's own block.
+func (r *Rex) SplitPane(opts model.MuxPaneOpts) (string, error) {
+	r, _ = r.at(opts.TargetWindow)
+	args := []string{"split", "--json"}
+	if anchor := cmp.Or(opts.TargetPane, r.os.Getenv("SESH_REX_BLOCK"), r.os.Getenv("REX_BLOCK")); anchor != "" {
+		args = append(args, "-b", anchor)
+	}
+	if opts.StartDir != "" {
+		args = append(args, "-c", opts.StartDir)
+	}
+	if opts.Command != "" {
+		args = append(args, "--", "sh", "-c", opts.Command)
+	}
+	return r.run(args...)
+}
+
 func (r *Rex) NextWindowInSession(target string) (string, error) {
 	r, target = r.at(target)
 	return r.run("window", "focus", "-s", sessionName(target), "next", "--wrap")
@@ -609,11 +680,7 @@ func (r *Rex) CaptureCurrentPane(history int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
-	if keep := s.Rows + history; s.Rows > 0 && len(lines) > keep {
-		lines = lines[len(lines)-keep:]
-	}
-	return strings.Join(lines, "\n"), nil
+	return screenLines(out, s.Rows, history), nil
 }
 
 func (r *Rex) CurrentPanePath() (string, error) {

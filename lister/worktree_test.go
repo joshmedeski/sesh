@@ -125,7 +125,7 @@ func TestWorktreeResolver_NilWithoutWorktrees(t *testing.T) {
 }
 
 func TestFormatJsonResolvesWorktree(t *testing.T) {
-	l := NewLister(worktreeTestConfig(), iconTestHome(t), nil, nil, nil, nil, forgeTestResolver(testGithubForge(t)), nil)
+	l := NewLister(worktreeTestConfig(), iconTestHome(t), nil, nil, nil, SourceSet{}, nil, forgeTestResolver(testGithubForge(t)), nil)
 	sessions := model.SeshSessions{
 		OrderedIndex: []string{"zoxide:409", "zoxide:other"},
 		Directory: model.SeshSessionMap{

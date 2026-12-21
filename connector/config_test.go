@@ -10,7 +10,6 @@ import (
 	"github.com/joshmedeski/sesh/v2/namer"
 	"github.com/joshmedeski/sesh/v2/startup"
 	"github.com/joshmedeski/sesh/v2/tmux"
-	"github.com/joshmedeski/sesh/v2/tmuxinator"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 	"github.com/stretchr/testify/assert"
 	mock "github.com/stretchr/testify/mock"
@@ -24,7 +23,6 @@ func TestConfigStrategy(t *testing.T) {
 	mockStartup := new(startup.MockStartup)
 	mockTmux := new(tmux.MockTmux)
 	mockZoxide := new(zoxide.MockZoxide)
-	mockTmuxinator := new(tmuxinator.MockTmuxinator)
 
 	c := &RealConnector{
 		model.Config{},
@@ -35,7 +33,8 @@ func TestConfigStrategy(t *testing.T) {
 		mockStartup,
 		mockTmux,
 		mockZoxide,
-		mockTmuxinator,
+		nil,
+		nil,
 		nil,
 	}
 	mockTmux.On("AttachSession", mock.Anything).Return("attaching", nil)

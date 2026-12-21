@@ -1,6 +1,10 @@
 package startup
 
-import "github.com/joshmedeski/sesh/v2/model"
+import (
+	"strings"
+
+	"github.com/joshmedeski/sesh/v2/model"
+)
 
 func configStrategy(s *RealStartup, session model.SeshSession) (string, error) {
 	config, exists := s.lister.FindConfigSession(session.Name)
@@ -10,11 +14,14 @@ func configStrategy(s *RealStartup, session model.SeshSession) (string, error) {
 	}
 
 	if exists && config.StartupCommand != "" {
-		replacements := map[string]string{
-			"{}": session.Path,
-		}
-
-		return s.replacer.Replace(config.StartupCommand, replacements), nil
+		return strings.ReplaceAll(config.StartupCommand, "{}", session.Path), nil
 	}
 	return "", nil
+}
+
+func sourceStrategy(_ *RealStartup, session model.SeshSession) (string, error) {
+	if session.Src == "config" {
+		return "", nil
+	}
+	return session.StartupCommand, nil
 }

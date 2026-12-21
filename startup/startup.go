@@ -8,7 +8,6 @@ import (
 	"github.com/joshmedeski/sesh/v2/lister"
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/mux"
-	"github.com/joshmedeski/sesh/v2/replacer"
 )
 
 type Startup interface {
@@ -16,21 +15,21 @@ type Startup interface {
 }
 
 type RealStartup struct {
-	lister   lister.Lister
-	mux      mux.Mux
-	config   model.Config
-	home     home.Home
-	replacer replacer.Replacer
+	lister lister.Lister
+	mux    mux.Mux
+	config model.Config
+	home   home.Home
 }
 
 func NewStartup(
-	config model.Config, lister lister.Lister, m mux.Mux, home home.Home, replacer replacer.Replacer,
+	config model.Config, lister lister.Lister, m mux.Mux, home home.Home,
 ) Startup {
-	return &RealStartup{lister, m, config, home, replacer}
+	return &RealStartup{lister, m, config, home}
 }
 
 func (s *RealStartup) Exec(session model.SeshSession) (string, error) {
 	strategies := []func(*RealStartup, model.SeshSession) (string, error){
+		sourceStrategy,
 		configStrategy,
 		configWildcardStartupStrategy,
 		defaultConfigStrategy,

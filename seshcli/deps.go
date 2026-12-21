@@ -39,36 +39,32 @@ import (
 	"github.com/joshmedeski/sesh/v2/pathwrap"
 	"github.com/joshmedeski/sesh/v2/picker"
 	"github.com/joshmedeski/sesh/v2/previewer"
-	"github.com/joshmedeski/sesh/v2/replacer"
 	"github.com/joshmedeski/sesh/v2/rex"
 	"github.com/joshmedeski/sesh/v2/runtimewrap"
 	"github.com/joshmedeski/sesh/v2/shell"
 	"github.com/joshmedeski/sesh/v2/startup"
 	"github.com/joshmedeski/sesh/v2/tmux"
-	"github.com/joshmedeski/sesh/v2/tmuxinator"
 	"github.com/joshmedeski/sesh/v2/worktree"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 )
 
 // BaseDeps holds config-free dependencies that can be constructed eagerly.
 type BaseDeps struct {
-	Exec       execwrap.Exec
-	Os         oswrap.Os
-	Path       pathwrap.Path
-	Runtime    runtimewrap.Runtime
-	Home       home.Home
-	Shell      shell.Shell
-	Json       json.Json
-	Replacer   replacer.Replacer
-	Git        git.Git
-	Jj         jj.Jj
-	Github     forge.Forge
-	Gitlab     forge.Forge
-	Issues     github.IssueDetailer
-	Focuser    focuser.Focuser
-	Dir        dir.Dir
-	Zoxide     zoxide.Zoxide
-	Tmuxinator tmuxinator.Tmuxinator
+	Exec    execwrap.Exec
+	Os      oswrap.Os
+	Path    pathwrap.Path
+	Runtime runtimewrap.Runtime
+	Home    home.Home
+	Shell   shell.Shell
+	Json    json.Json
+	Git     git.Git
+	Jj      jj.Jj
+	Github  forge.Forge
+	Gitlab  forge.Forge
+	Issues  github.IssueDetailer
+	Focuser focuser.Focuser
+	Dir     dir.Dir
+	Zoxide  zoxide.Zoxide
 }
 
 // Deps holds all dependencies including config-dependent ones.
@@ -103,7 +99,6 @@ func NewBaseDeps() *BaseDeps {
 	h := home.NewHome(os)
 	sh := shell.NewShell(exec, h)
 	j := json.NewJson()
-	r := replacer.NewReplacer()
 
 	g := git.NewGit(sh)
 	gh := github.NewGithub(sh, g)
@@ -111,25 +106,22 @@ func NewBaseDeps() *BaseDeps {
 	fo := focuser.NewFocuser(runtime, sh)
 	jjr := jj.NewJj(os, sh)
 	d := dir.NewDir(os, g, jjr, path)
-	ti := tmuxinator.NewTmuxinator(sh)
 
 	return &BaseDeps{
-		Exec:       exec,
-		Os:         os,
-		Path:       path,
-		Runtime:    runtime,
-		Home:       h,
-		Shell:      sh,
-		Json:       j,
-		Replacer:   r,
-		Git:        g,
-		Jj:         jjr,
-		Github:     gh,
-		Issues:     gh,
-		Gitlab:     gl,
-		Focuser:    fo,
-		Dir:        d,
-		Tmuxinator: ti,
+		Exec:    exec,
+		Os:      os,
+		Path:    path,
+		Runtime: runtime,
+		Home:    h,
+		Shell:   sh,
+		Json:    j,
+		Git:     g,
+		Jj:      jjr,
+		Github:  gh,
+		Issues:  gh,
+		Gitlab:  gl,
+		Focuser: fo,
+		Dir:     d,
 	}
 }
 
@@ -142,8 +134,6 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 
 	slog.Debug("deps: BuildAll", "config", config)
 
-	// Zoxide is the frecency backend; its commands come from config, so it
-	// is constructed here rather than in the config-free NewBaseDeps.
 	b.Zoxide = zoxide.NewZoxide(b.Shell, config.Frecency)
 
 	t := selectMux(config, b.Os, b.Shell)
@@ -151,10 +141,7 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 	if !isTmux {
 		tx = tmux.NewTmux(b.Os, b.Shell, config.TmuxCommand)
 	}
-	ti := b.Tmuxinator
-	if !isTmux {
-		ti = tmuxinator.NewDisabled()
-	}
+	sources := lister.ResolveSources(config.SourceConfigs, t.Name(), b.Exec.LookPath)
 
 	l := ls.NewLs(config, b.Shell)
 	ic := icon.NewIcon(config, t.Name())
@@ -200,17 +187,18 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 			return b.Github, nil
 		},
 	)
-	li := lister.NewLister(config, b.Home, t, b.Zoxide, ti, fm, fr, issueCache)
+	li := lister.NewLister(config, b.Home, t, b.Zoxide, b.Shell, sources, fm, fr, issueCache)
 
 	var usedLister lister.Lister = li
-	var cachedLi *lister.CachingLister
-	if config.Cache {
-		fc := cache.NewFileCache()
-		cachedLi = lister.NewCachingLister(li, fc)
+	cachedLi := newCachingLister(config, t.Name(), li)
+	if cachedLi != nil {
 		usedLister = cachedLi
+		if _, native := b.Zoxide.(*zoxide.NativeZoxide); native {
+			cachedLi.ListZoxideLive()
+		}
 	}
 
-	s := startup.NewStartup(config, usedLister, t, b.Home, b.Replacer)
+	s := startup.NewStartup(config, usedLister, t, b.Home)
 	keepDots := func() bool { return true }
 	if isTmux {
 		keepDots = sync.OnceValue(func() bool {
@@ -218,7 +206,7 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 		})
 	}
 	n := namer.NewNamer(b.Path, b.Git, b.Jj, b.Home, config, keepDots)
-	c := connector.NewConnector(config, b.Dir, b.Home, usedLister, n, s, t, b.Zoxide, ti, b.Focuser)
+	c := connector.NewConnector(config, b.Dir, b.Home, usedLister, n, s, t, b.Zoxide, b.Shell, sources.Enabled, b.Focuser)
 	p := previewer.NewPreviewer(usedLister, t, ic, b.Dir, b.Home, l, config, b.Shell)
 	cl := cloner.NewCloner(c, b.Git, b.Jj)
 	br := browser.NewBrowser(b.Runtime, b.Shell, config.Browser)
@@ -270,6 +258,19 @@ func buildDeps(cmd *cobra.Command, base *BaseDeps) (*Deps, error) {
 		return nil, err
 	}
 	return deps, nil
+}
+
+// newCachingLister returns nil when the cache is disabled.
+func newCachingLister(config model.Config, muxName string, li lister.SourceLister) *lister.CachingLister {
+	if !config.Cache {
+		return nil
+	}
+	if !config.CacheMultiplexer {
+		return lister.NewCachingLister(li, cache.NewFileCache())
+	}
+	cl := lister.NewCachingLister(li, cache.NewMuxFileCache(muxName))
+	cl.CacheMux()
+	return cl
 }
 
 func paneReader(m mux.Mux, fallback mux.PaneReader) mux.PaneReader {

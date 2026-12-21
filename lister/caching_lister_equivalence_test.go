@@ -14,7 +14,7 @@ import (
 // for the same machine, whatever the options and the config.
 func TestCachingLister_WarmHitEqualsTheUncachedList(t *testing.T) {
 	blacklist := func(c *model.Config) { c.Blacklist = []string{"^work$", "^~/code$"} }
-	showWindows := func(c *model.Config) { c.TUI.ShowWindows = true }
+	showWindows := func(c *model.Config) { c.Picker.ShowWindows = true }
 
 	cases := []struct {
 		name  string
@@ -25,7 +25,7 @@ func TestCachingLister_WarmHitEqualsTheUncachedList(t *testing.T) {
 		{name: "tmux only", opts: lister.ListOptions{Running: true}},
 		{name: "config only", opts: lister.ListOptions{Config: true}},
 		{name: "zoxide only", opts: lister.ListOptions{Zoxide: true}},
-		{name: "tmuxinator only", opts: lister.ListOptions{Tmuxinator: true}},
+		{name: "tmuxinator only", opts: lister.ListOptions{Sources: []string{"tmuxinator"}}},
 		{name: "tmux and zoxide", opts: lister.ListOptions{Running: true, Zoxide: true}},
 		{name: "panes", opts: lister.ListOptions{Panes: true}},
 		{name: "panes and zoxide", opts: lister.ListOptions{Panes: true, Zoxide: true}},

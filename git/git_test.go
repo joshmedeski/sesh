@@ -1,6 +1,7 @@
 package git
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
@@ -102,6 +103,14 @@ func (f *fakeShell) PrepareCmd(cmd string, replacements map[string]string) ([]st
 
 func (f *fakeShell) ShellCmd(cmd string, replacements map[string]string) (string, error) {
 	return f.out, f.err
+}
+
+func (f *fakeShell) ShellCmdContext(_ context.Context, cmd string, replacements map[string]string) (string, error) {
+	return f.ShellCmd(cmd, replacements)
+}
+
+func (f *fakeShell) ShellRun(dir string, cmd string) error {
+	return f.err
 }
 
 func statusSummary(t *testing.T, porcelain string) StatusSummary {

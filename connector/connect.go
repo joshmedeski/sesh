@@ -14,7 +14,7 @@ import (
 var strategies = []func(*RealConnector, string) (model.Connection, error){
 	paneStrategy,
 	muxStrategy,
-	tmuxinatorStrategy,
+	sourceStrategy,
 	configStrategy,
 	configWildcardStrategy,
 	dirStrategy,
@@ -43,7 +43,6 @@ func (c *RealConnector) Connect(name string, opts model.ConnectOpts) (string, er
 	connectStrategy := map[string]func(c *RealConnector, connection model.Connection, opts model.ConnectOpts) (string, error){
 		"pane":            connectToPane,
 		"running":         connectToMux,
-		"tmuxinator":      connectToTmuxinator,
 		"config":          connectToMux,
 		"config_wildcard": connectToMux,
 		"dir":             connectToMux,
@@ -63,7 +62,11 @@ func (c *RealConnector) Connect(name string, opts model.ConnectOpts) (string, er
 	if connection.AddToZoxide {
 		_ = c.zoxide.Add(connection.Session.Path)
 	}
-	out, err := connectStrategy[connection.Session.Src](c, connection, opts)
+	connect, ok := connectStrategy[connection.Session.Src]
+	if !ok {
+		connect = connectToSource
+	}
+	out, err := connect(c, connection, opts)
 	if err != nil || opts.Background {
 		return out, err
 	}
