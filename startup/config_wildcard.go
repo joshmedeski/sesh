@@ -1,6 +1,10 @@
 package startup
 
-import "github.com/joshmedeski/sesh/v2/model"
+import (
+	"strings"
+
+	"github.com/joshmedeski/sesh/v2/model"
+)
 
 func configWildcardStartupStrategy(s *RealStartup, session model.SeshSession) (string, error) {
 	wc, found := s.lister.FindConfigWildcard(session.Path)
@@ -13,10 +17,7 @@ func configWildcardStartupStrategy(s *RealStartup, session model.SeshSession) (s
 	}
 
 	if wc.StartupCommand != "" {
-		replacements := map[string]string{
-			"{}": session.Path,
-		}
-		return s.replacer.Replace(wc.StartupCommand, replacements), nil
+		return strings.ReplaceAll(wc.StartupCommand, "{}", session.Path), nil
 	}
 
 	return "", nil
