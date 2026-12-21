@@ -33,6 +33,7 @@ func NewPreviewer(
 ) Previewer {
 	strategies := []PreviewStrategy{
 		NewMuxStrategy(lister, m),
+		NewSourceStrategy(lister, shell, model.Sources(config.SourceConfigs)),
 		NewConfigStrategy(lister, shell),
 		NewDefaultConfigStrategy(lister, config, ls),
 		NewDirectoryStrategy(home, dir, ls),

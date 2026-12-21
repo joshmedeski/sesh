@@ -118,6 +118,7 @@ type (
 		ListCommand    string `toml:"list_command"`
 		ConnectCommand string `toml:"connect_command"`
 		StartupCommand string `toml:"startup_command"`
+		PreviewCommand string `toml:"preview_command"`
 		Mux            string `toml:"mux"`
 	}
 
