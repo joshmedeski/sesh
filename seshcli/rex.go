@@ -16,7 +16,7 @@ func NewRexCommand() *cobra.Command {
 		Use:   "rex",
 		Short: "Set up the sesh plugin for Rex",
 		Long: `Install the sesh plugin into Rex: actions for the picker, the worktree
-picker, sesh url, sesh last and the git root session, the keys you choose
+picker, sesh url, sesh scripts, sesh last and the git root session, the keys you choose
 in setup(), and a listener that runs 'sesh cache refresh' on Rex session events.`,
 	}
 	cmd.AddCommand(newRexLuaCommand(), newRexInstallCommand(), newRexUninstallCommand())

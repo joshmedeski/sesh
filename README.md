@@ -1165,6 +1165,7 @@ require("sesh").setup({
     url = "cmd+o",
     last = "cmd+l",
     root = "cmd+9",
+    scripts = "cmd+r",
   },
 })
 ```
@@ -1180,6 +1181,7 @@ On every config load the loader runs `sesh rex lua`, which prints the plugin bui
 | `sesh_url` | `url` | Opens `sesh url` for the focused pane. A pane with no links shows a toast instead. |
 | `sesh_last` | `last` | Runs `sesh last`. |
 | `sesh_root` | `root` | Connects to the session for the focused pane's git root. |
+| `sesh_scripts` | `scripts` | Opens `sesh scripts picker` for the current session, splitting the focused pane. A session with no scripts shows a toast instead. |
 
 The plugin binds only the keys listed in `keys`, so change or delete any of them. `cmd+k` replaces Rex's own Change Session. The action names are stable, so you can also bind them anywhere in `init.lua` with `rex.bind` or run them with `rex do sesh_picker`.
 
@@ -1190,6 +1192,7 @@ require("sesh").setup({
   picker = { bounds = { 0.05, 0.05, 0.9, 0.9 }, args = { "--hide-attached", "--hide-duplicates", "--preview" } },
   worktree_picker = { bounds = { 0, 0, 1, 1 }, args = {} },
   url = { bounds = { 0.25, 0.1, 0.5, 0.8 }, args = {} },
+  scripts = { bounds = { 0.2, 0.3, 0.6, 0.4 }, args = {} },
   cache = true,
 })
 ```

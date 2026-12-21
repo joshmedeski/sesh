@@ -1154,6 +1154,7 @@ require("sesh").setup({
     url = "cmd+o",
     last = "cmd+l",
     root = "cmd+9",
+    scripts = "cmd+r",
   },
 })
 ```
@@ -1169,6 +1170,7 @@ require("sesh").setup({
 | `sesh_url` | `url` | 为当前窗格打开 `sesh url`。窗格中没有链接时显示提示。 |
 | `sesh_last` | `last` | 运行 `sesh last`。 |
 | `sesh_root` | `root` | 连接到当前窗格 git 根目录对应的会话。 |
+| `sesh_scripts` | `scripts` | 为当前会话打开 `sesh scripts picker`，并分割当前窗格。会话中没有脚本时显示提示。 |
 
 插件只绑定 `keys` 中列出的快捷键，你可以修改或删除其中任意一个。`cmd+k` 会替换 Rex 自带的 Change Session。这些 action 名称是稳定的，因此也可以在 `init.lua` 的任意位置用 `rex.bind` 绑定它们，或用 `rex do sesh_picker` 运行。
 
@@ -1179,6 +1181,7 @@ require("sesh").setup({
   picker = { bounds = { 0.05, 0.05, 0.9, 0.9 }, args = { "--hide-attached", "--hide-duplicates", "--preview" } },
   worktree_picker = { bounds = { 0, 0, 1, 1 }, args = {} },
   url = { bounds = { 0.25, 0.1, 0.5, 0.8 }, args = {} },
+  scripts = { bounds = { 0.2, 0.3, 0.6, 0.4 }, args = {} },
   cache = true,
 })
 ```
