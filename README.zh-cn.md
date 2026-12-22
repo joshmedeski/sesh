@@ -2030,7 +2030,7 @@ sesh worktree connect 2345                       # 从当前目录检测仓库�
 sesh worktree connect 2345 --repo joshmedeski/sesh   # 显式指定仓库（无需当前目录）
 sesh worktree connect 2345 --pr                  # 强制使用 pull request 路径
 sesh worktree connect 2345 --switch              # 切换（而非附加）—— 用于在 tmux 外部调用
-sesh worktree connect 2345 -c 'claude'          # 同时在名为 claude 的新窗口中运行 claude
+sesh worktree connect 2345 -c 'claude'          # 运行 claude（冷启动时替换 startup_command；会话已运行时在新窗口中运行）
 sesh worktree connect 2345 --background         # 创建但不附加或切换客户端
 sesh worktree connect https://github.com/nutiliti/nutiliti/issues/2345   # URL 可以代替编号
 sesh worktree connect --clipboard                # 从剪贴板读取引用（编号或 URL）
@@ -2038,7 +2038,9 @@ sesh worktree connect --clipboard                # 从剪贴板读取引用（�
 
 大多数标志也有短格式：`--repo`/`-r`、`--pr`/`-p`、`--switch`/`-s`、`--command`/`-c`、`--clipboard`/`-l`。
 
-`--command` 与会话的启动命令并存，而不是替换它：会话照常启动（或复用），然后该命令在一个以其程序命名的
+冷启动时，`--command` 会替换会话配置的 `startup_command`（以及 `default_session.startup_command`），
+只打开一个运行该命令的窗口——与 `sesh connect -c` 一致。如果 worktree 是刚创建的且配置了 `create_command`，
+则会先运行 `create_command`，然后在同一个窗口中运行 `--command`。当会话已在运行时，`--command` 会在一个以其程序命名的
 新建窗口中运行，因此再次运行绝不会把输入敲进已在运行的窗口。配合 `--background` 可以连续启动多个
 worktree，而不离开当前位置。
 
