@@ -1218,6 +1218,7 @@ require("sesh").setup({
 | `sesh_last` | `last` | 运行 `sesh last`。 |
 | `sesh_root` | `root` | 连接到当前窗格 git 根目录对应的会话。 |
 | `sesh_scripts` | `scripts` | 从当前会话的脚本中选择一个，并用 `sesh scripts run` 运行。会话中没有脚本时显示提示。 |
+| `sesh_kill` | `kill` | 在命令面板中列出运行中的会话，并终止你选择的会话。列表会保持打开，方便继续终止其他会话。 |
 
 插件只绑定 `keys` 中列出的快捷键，你可以修改或删除其中任意一个。`cmd+k` 会替换 Rex 自带的 Change Session。这些 action 名称是稳定的，因此也可以在 `init.lua` 的任意位置用 `rex.bind` 绑定它们，或用 `rex do sesh_picker` 运行。
 
@@ -1257,7 +1258,9 @@ require("sesh").setup({
 })
 ```
 
-`"ui"` 模式缺少 TUI 的部分功能。命令面板的宽度是固定的且无法调整，因此较长的行（例如 worktree 标题）会被截断，`bounds` 也不起作用。输入别名不会像 [`alias_auto_connect`](#会话别名) 那样自动连接。没有预览，也没有 TUI 的快捷键。使用其他模式名会在加载配置时报错。
+`"ui"` 模式缺少 TUI 的部分功能。命令面板的宽度是固定的且无法调整，因此较长的行（例如 worktree 标题）会被截断，`bounds` 也不起作用。输入别名不会像 [`alias_auto_connect`](#会话别名) 那样自动连接。没有预览，TUI 的快捷键中也只支持 <kbd>ctrl+x</kbd>。使用其他模式名会在加载配置时报错。
+
+在 `"ui"` 会话选择器中按 <kbd>ctrl+x</kbd> 会切换到运行中的会话列表，此时按 <kbd>enter</kbd> 会直接终止高亮的会话，不再确认。再按一次 <kbd>ctrl+x</kbd> 返回，按 <kbd>esc</kbd> 关闭。Rex 不会告诉插件当前高亮的是哪一行，因此无法在第一个列表中直接终止会话。该快捷键只在命令面板打开时有效，需要 Rex for Mac 1.0.1 或更高版本。可以用 `picker = { kill_key = "ctrl+d" }` 更换快捷键，或设为 `false` 将其关闭。
 
 `args` 为每种模式运行的命令添加参数，并替换该模式的默认参数：
 
