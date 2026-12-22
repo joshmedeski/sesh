@@ -1229,6 +1229,7 @@ On every config load the loader runs `sesh rex lua`, which prints the plugin bui
 | `sesh_last` | `last` | Runs `sesh last`. |
 | `sesh_root` | `root` | Connects to the session for the focused pane's git root. |
 | `sesh_scripts` | `scripts` | Picks one of the current session's scripts and runs it with `sesh scripts run`. A session with no scripts shows a toast instead. |
+| `sesh_kill` | `kill` | Lists the running sessions in the command palette and kills the one you pick. The list stays open so you can kill another. |
 
 The plugin binds only the keys listed in `keys`, so change or delete any of them. `cmd+k` replaces Rex's own Change Session. The action names are stable, so you can also bind them anywhere in `init.lua` with `rex.bind` or run them with `rex do sesh_picker`.
 
@@ -1268,7 +1269,9 @@ require("sesh").setup({
 })
 ```
 
-`"ui"` mode lacks some of the TUI's features. The palette has a fixed width you can't change, so long rows such as worktree titles get cut off and `bounds` does nothing. Typing an alias doesn't connect on its own the way [`alias_auto_connect`](#session-aliases) does. There are no previews, and none of the TUI's keys. Any other mode name is an error when the config loads.
+`"ui"` mode lacks some of the TUI's features. The palette has a fixed width you can't change, so long rows such as worktree titles get cut off and `bounds` does nothing. Typing an alias doesn't connect on its own the way [`alias_auto_connect`](#session-aliases) does. There are no previews, and <kbd>ctrl+x</kbd> is the only one of the TUI's keys it has. Any other mode name is an error when the config loads.
+
+<kbd>ctrl+x</kbd> in the `"ui"` session picker switches it to a list of running sessions, where <kbd>enter</kbd> kills the highlighted one without asking again. Press <kbd>ctrl+x</kbd> again to go back, or <kbd>esc</kbd> to close it. Rex doesn't tell plugins which row is highlighted, so it can't kill straight from the first list. The key only works while the palette is open and needs Rex for Mac 1.0.1 or later. Change it with `picker = { kill_key = "ctrl+d" }`, or set it to `false` to turn it off.
 
 `args` adds flags to the command each mode runs, and replaces that mode's defaults:
 

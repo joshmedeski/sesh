@@ -9,6 +9,7 @@ M.actions = {
 	url = "sesh_url",
 	root = "sesh_root",
 	scripts = "sesh_scripts",
+	kill = "sesh_kill",
 }
 
 M.pickers = { "picker", "worktree_picker", "url", "scripts" }
@@ -16,7 +17,7 @@ M.pickers = { "picker", "worktree_picker", "url", "scripts" }
 local defaults = {
 	keys = {},
 	mode = "terminal",
-	picker = { bounds = { 0.05, 0.05, 0.9, 0.9 } },
+	picker = { bounds = { 0.05, 0.05, 0.9, 0.9 }, kill_key = "ctrl+x" },
 	worktree_picker = { bounds = { 0, 0, 1, 1 } },
 	url = { bounds = { 0.25, 0.1, 0.5, 0.8 } },
 	scripts = { bounds = { 0.2, 0.3, 0.6, 0.4 } },
@@ -137,18 +138,14 @@ local function run_json(ctx, args, cwd)
 	return value or {}
 end
 
-local function pick(ctx, title, placeholder, items, allow_other)
+local function pick(ctx, title, placeholder, items)
 	local choice, why = rex.ui.pick({
 		title = title,
 		placeholder = placeholder,
 		items = items,
-		allow_other = allow_other,
 	})
 	if choice == nil and why ~= "cancelled" then
 		fail(ctx, "Sesh: " .. tostring(why))
-	end
-	if type(choice) == "table" then
-		return choice.text
 	end
 	return choice
 end
@@ -188,6 +185,26 @@ function M.session_items(sessions)
 		end
 	end
 	return items
+end
+
+function M.without_killed(sessions, killed)
+	local out = {}
+	for _, s in ipairs(sessions) do
+		if not (running[s.Src] and killed[s.Name]) then
+			out[#out + 1] = s
+		end
+	end
+	return out
+end
+
+function M.running_sessions(sessions)
+	local out = {}
+	for _, s in ipairs(sessions) do
+		if running[s.Src] then
+			out[#out + 1] = s
+		end
+	end
+	return out
 end
 
 function M.worktree_items(entries)
@@ -242,6 +259,68 @@ local function run_action(argv)
 	return "sesh_scripts_run_" .. name
 end
 
+local open_picker = nil
+
+local function pick_session(ctx, killing, items)
+	local current = { switch = false }
+	open_picker = current
+	local name, why
+	if killing then
+		name, why = rex.ui.pick({ title = "Kill session", placeholder = "Filter sessions to kill", items = items })
+	else
+		name, why = rex.ui.pick({
+			title = "Sesh",
+			placeholder = "Filter sessions or type a path",
+			items = items,
+			allow_other = true,
+		})
+	end
+	if open_picker == current then
+		open_picker = nil
+	end
+	if name == nil and why ~= "cancelled" then
+		fail(ctx, "Sesh: " .. tostring(why))
+	end
+	if type(name) == "table" then
+		name = name.text
+	end
+	return name, name == nil and current.switch
+end
+
+local function session_palette(ctx, opts, source, killing)
+	local cwd = pane_cwd(ctx)
+	local killed = {}
+	while true do
+		local list = append({ "list", "--json" }, opts.picker.mode == "ui" and opts.picker.args or default_args.picker.ui)
+		local only = killing and "running" or source
+		if only then
+			append(list, { "--source", only })
+		end
+		local sessions = M.without_killed(run_json(ctx, list, cwd), killed)
+		if killing then
+			sessions = M.running_sessions(sessions)
+			if #sessions == 0 then
+				if next(killed) then
+					return
+				end
+				fail(ctx, "No other sessions to kill")
+			end
+		end
+		local name, switch = pick_session(ctx, killing, M.session_items(sessions))
+		if switch then
+			killing = not killing
+		elseif name == nil then
+			return
+		elseif killing then
+			run(ctx, { "kill", "--", name }, cwd)
+			killed[name] = true
+		else
+			run(ctx, { "connect", "--", name }, cwd)
+			return
+		end
+	end
+end
+
 local function register(opts)
 	rex.action({
 		name = M.actions.picker,
@@ -249,8 +328,8 @@ local function register(opts)
 		category = "Sessions",
 		args = { source = "string?" },
 		run = function(ctx, args)
-			local cwd = pane_cwd(ctx)
 			if opts.picker.mode == "terminal" then
+				local cwd = pane_cwd(ctx)
 				local window_id, label = active_window(ctx)
 				check(
 					ctx,
@@ -277,19 +356,22 @@ local function register(opts)
 				end
 				return popup(ctx, opts.picker.bounds, cwd, argv)
 			end
-			local list = append({ "list", "--json" }, opts.picker.args)
-			if args and args.source then
-				append(list, { "--source", args.source })
+			session_palette(ctx, opts, args and args.source, false)
+		end,
+	})
+
+	rex.action({
+		name = M.actions.kill,
+		title = "Sesh Kill Session…",
+		category = "Sessions",
+		args = { switch = "boolean?" },
+		run = function(ctx, args)
+			if not (args and args.switch) then
+				return session_palette(ctx, opts, nil, true)
 			end
-			local name = pick(
-				ctx,
-				"Sesh",
-				"Filter sessions or type a path",
-				M.session_items(run_json(ctx, list, cwd)),
-				true
-			)
-			if name then
-				run(ctx, { "connect", "--", name }, cwd)
+			if open_picker then
+				open_picker.switch = true
+				rex.client.queue("client.palette.toggle")
 			end
 		end,
 	})
@@ -443,6 +525,10 @@ function M.setup(user)
 		if key and M.actions[name] then
 			rex.bind(key, M.actions[name])
 		end
+	end
+
+	if opts.picker.kill_key then
+		rex.bind("palette/" .. opts.picker.kill_key, M.actions.kill, { switch = true })
 	end
 
 	for key, spec in pairs(opts.keys.scripts_run or {}) do

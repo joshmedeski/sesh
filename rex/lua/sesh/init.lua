@@ -12,7 +12,7 @@ local candidates = {
 	"/usr/bin/sesh",
 }
 
-local actions = { "sesh_picker", "sesh_worktree_picker", "sesh_last", "sesh_url", "sesh_root", "sesh_scripts" }
+local actions = { "sesh_picker", "sesh_worktree_picker", "sesh_last", "sesh_url", "sesh_root", "sesh_scripts", "sesh_kill" }
 
 local function find(opts)
 	if opts.bin then
