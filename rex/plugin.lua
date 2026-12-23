@@ -72,6 +72,29 @@ local function pane_cwd(ctx)
 	end) or nil
 end
 
+function M.host_client(ctx)
+	if not ctx.server then
+		return ctx.client_id
+	end
+	local me = rex.call("server.whoami", {})
+	local list = rex.call("client.list", { kinds = { "app" } })
+	if me == nil or list == nil then
+		return nil
+	end
+	for _, field in ipairs({ "remote_addr", "pid", "node" }) do
+		local value, found, count = me.principal[field], nil, 0
+		for _, c in ipairs(list.clients or {}) do
+			if value and c.info and c.info.kind == "app" and c.principal[field] == value then
+				found, count = c.client_id, count + 1
+			end
+		end
+		if count == 1 then
+			return found
+		end
+	end
+	return nil
+end
+
 local function append(list, items)
 	for _, item in ipairs(items) do
 		list[#list + 1] = item
@@ -79,15 +102,48 @@ local function append(list, items)
 	return list
 end
 
+local quiet_stderr =
+	[[exec 3>&1; err=$("$@" 2>&1 >&3); code=$?; [ "$code" -eq 0 ] || printf '%s\n' "$err"; exit "$code"]]
+
+local function exec_on_host(ctx, argv, cwd)
+	if rex.exec.session == nil then
+		return nil, "Sesh needs Rex 1.0.2 or later to work in a session on " .. ctx.server
+	end
+	local r, err = rex.exec.session(append({ "sh", "-c", quiet_stderr, "sh" }, argv), {
+		cwd = cwd,
+		block = ctx.block_id,
+		env = { REX_BLOCK = ctx.block_id or "rex", SESH_REX_CLIENT = M.host_client(ctx), TMUX = false },
+		timeout = 10,
+	})
+	if r == nil then
+		return nil, err
+	end
+	if r.code == 127 then
+		return nil, argv[1] .. " isn't on the PATH of " .. ctx.server
+	end
+	if r.timed_out then
+		return nil, argv[1] .. " timed out on " .. ctx.server
+	end
+	return { ok = r.ok, stdout = r.output, stderr = r.output }
+end
+
+local function exec(ctx, argv, cwd)
+	if ctx.server then
+		return exec_on_host(ctx, argv, cwd)
+	end
+	return rex.exec(argv, {
+		cwd = cwd,
+		env = { PATH = PATH, REX_BLOCK = ctx.block_id or "rex", SESH_REX_CLIENT = ctx.client_id or "" },
+		timeout = 10,
+	})
+end
+
+local function sesh(ctx, args)
+	return append({ ctx.server and "sesh" or SESH_BIN }, args)
+end
+
 local function run(ctx, args, cwd)
-	local r = check(
-		ctx,
-		rex.exec(append({ SESH_BIN }, args), {
-			cwd = cwd,
-			env = { PATH = PATH, REX_BLOCK = ctx.block_id or "rex", SESH_REX_CLIENT = ctx.client_id or "" },
-			timeout = 10,
-		})
-	)
+	local r = check(ctx, exec(ctx, sesh(ctx, args), cwd))
 	if not r.ok then
 		fail(ctx, r.stderr)
 	end
@@ -95,12 +151,15 @@ local function run(ctx, args, cwd)
 end
 
 local function command(ctx, args)
-	return append({
-		"/usr/bin/env",
-		"PATH=" .. PATH,
-		"SESH_REX_CLIENT=" .. (ctx.client_id or ""),
+	local argv = { "/usr/bin/env" }
+	if not ctx.server then
+		argv[2] = "PATH=" .. PATH
+	end
+	append(argv, {
+		"SESH_REX_CLIENT=" .. (M.host_client(ctx) or ""),
 		"SESH_REX_BLOCK=" .. (ctx.block_id or ""),
-	}, args)
+	})
+	return append(argv, args)
 end
 
 local function popup(ctx, bounds, cwd, argv)
@@ -111,7 +170,7 @@ local function popup(ctx, bounds, cwd, argv)
 			focus = true,
 			layout = rex.layout.block({
 				flavor = terminal .. ".shell",
-				options = { command = argv, cwd = cwd, shell = "none" },
+				options = { command = argv, cwd = cwd, shell = not ctx.server and "none" or nil },
 			}),
 		})
 	)
@@ -347,9 +406,8 @@ local function register(opts)
 					ctx.session_id,
 					window_id,
 					label or "",
-					SESH_BIN,
-					"picker",
 				})
+				append(argv, sesh(ctx, { "picker" }))
 				append(argv, opts.picker.args)
 				if args and args.source then
 					append(argv, { "--source", args.source })
@@ -384,7 +442,7 @@ local function register(opts)
 			local cwd = pane_cwd(ctx)
 			if opts.worktree_picker.mode == "terminal" then
 				run(ctx, { "worktree", "list" }, cwd)
-				local argv = command(ctx, { SESH_BIN, "worktree", "picker" })
+				local argv = command(ctx, sesh(ctx, { "worktree", "picker" }))
 				return popup(ctx, opts.worktree_picker.bounds, cwd, append(argv, opts.worktree_picker.args))
 			end
 			local list = append({ "worktree", "list", "--json" }, opts.worktree_picker.args)
@@ -413,7 +471,7 @@ local function register(opts)
 				fail(ctx, "No URLs in this pane")
 			end
 			if opts.url.mode == "terminal" then
-				local argv = command(ctx, { SESH_BIN, "url" })
+				local argv = command(ctx, sesh(ctx, { "url" }))
 				return popup(ctx, opts.url.bounds, pane_cwd(ctx), append(argv, opts.url.args))
 			end
 			local url = pick(ctx, "Sesh URLs", "Filter URLs", items)
@@ -433,7 +491,7 @@ local function register(opts)
 				fail(ctx, "No scripts in this session")
 			end
 			if opts.scripts.mode == "terminal" then
-				local argv = command(ctx, { SESH_BIN, "scripts", "picker" })
+				local argv = command(ctx, sesh(ctx, { "scripts", "picker" }))
 				return popup(ctx, opts.scripts.bounds, pane_cwd(ctx), append(argv, opts.scripts.args))
 			end
 			local name = pick(ctx, "Sesh scripts", "Filter scripts", items)
@@ -458,8 +516,11 @@ local function register(opts)
 		category = "Sessions",
 		run = function(ctx)
 			local cwd = pane_cwd(ctx)
-			local r = cwd and rex.exec({ "git", "-C", cwd, "rev-parse", "--show-toplevel" }, { env = { PATH = PATH } })
-			if r == nil or not r.ok then
+			if cwd == nil then
+				fail(ctx, "Not in a git repository")
+			end
+			local r = check(ctx, exec(ctx, { "git", "-C", cwd, "rev-parse", "--show-toplevel" }))
+			if not r.ok then
 				fail(ctx, "Not in a git repository")
 			end
 			run(ctx, { "connect", (r.stdout:gsub("%s+$", "")) })
@@ -547,7 +608,7 @@ function M.setup(user)
 					if not found then
 						fail(ctx, "No " .. argv[1] .. " script in this session")
 					end
-					local cmd = command(ctx, append({ SESH_BIN, "scripts", "run", "--foreground" }, argv))
+					local cmd = command(ctx, append(sesh(ctx, { "scripts", "run", "--foreground" }), argv))
 					return popup(ctx, argv.popup, pane_cwd(ctx), cmd)
 				end
 				run(ctx, append({ "scripts", "run" }, argv))
