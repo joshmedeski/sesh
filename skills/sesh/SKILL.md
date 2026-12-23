@@ -138,9 +138,10 @@ working on it — one `sesh worktree connect` per issue:
 sesh worktree connect -r <org/repo> <n> --background -c 'claude "<prompt for issue n>"'
 ```
 
-`sesh worktree connect` creates or reuses the issue's worktree session as usual (its configured
-startup command still runs on a cold start), then runs `-c` in a new window named after the
-program — `claude`. That window is always new, so a second run never types into a running agent.
+`sesh worktree connect` replaces the configured startup command with `-c` on a cold start
+(running `create_command` first in the same window if the worktree was just created). If the
+session is already running, `-c` opens a new window named after the program — `claude` — so
+a second run never types into a running agent.
 `--background` keeps the user where they are, so the commands can run back to back.
 
 ```bash
@@ -256,7 +257,7 @@ sesh window list                       List the windows of a session
 
 sesh worktree connect <number>         Connect to the worktree session for an issue/PR
   -r, --repo <org/repo>    Target repo (default: detect from cwd)
-  -c, --command <cmd>      Run in a new window named after its program
+  -c, --command <cmd>      Run command (replaces startup command on cold start; new window if running)
       --background         Create without attaching or switching the client
   -s, --switch             Switch the client rather than attach
   -k, --kill-current       Kill the current session after switching

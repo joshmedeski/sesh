@@ -182,22 +182,35 @@ func (w *RealWorktree) Connect(opts model.WorktreeConnectOpts) (string, error) {
 		}
 	}
 
-	sessionName, err := w.connector.Connect(target, model.ConnectOpts{
-		Switch:      opts.Switch,
-		Command:     connectCommand(cfg, created),
-		Background:  opts.Background || opts.Command != "",
-		KillSession: opts.KillSession,
-	})
-	if err != nil || opts.Command == "" {
-		return sessionName, err
+	if opts.Command == "" {
+		return w.connector.Connect(target, model.ConnectOpts{
+			Switch:      opts.Switch,
+			Command:     connectCommand(cfg, created),
+			Background:  opts.Background,
+			KillSession: opts.KillSession,
+		})
 	}
-	return w.connector.ConnectWindow(model.WindowConnectOpts{
-		Name:        commandProgram(opts.Command),
-		New:         true,
-		Session:     sessionName,
-		Command:     opts.Command,
-		Background:  opts.Background,
+
+	resolved, err := w.connector.Resolve(target)
+	if err != nil {
+		return "", err
+	}
+	if resolved.Found && !resolved.New {
+		return w.connector.ConnectWindow(model.WindowConnectOpts{
+			Name:        commandProgram(opts.Command),
+			New:         true,
+			Session:     resolved.Session.Name,
+			Command:     opts.Command,
+			Background:  opts.Background,
+			Switch:      opts.Switch,
+			KillSession: opts.KillSession,
+		})
+	}
+
+	return w.connector.Connect(target, model.ConnectOpts{
 		Switch:      opts.Switch,
+		Command:     connectCommandWithOverride(cfg, created, opts.Command),
+		Background:  opts.Background,
 		KillSession: opts.KillSession,
 	})
 }
@@ -223,6 +236,16 @@ func connectCommand(cfg model.WorktreeConfig, created bool) string {
 		return cfg.CreateCommand
 	}
 	return cfg.StartupCommand
+}
+
+// connectCommandWithOverride builds the cold-start command when the caller
+// passed -c: it replaces startup_command, while preserving one-time
+// create_command setup ahead of the caller's command in the same window.
+func connectCommandWithOverride(cfg model.WorktreeConfig, created bool, override string) string {
+	if created && cfg.CreateCommand != "" {
+		return cfg.CreateCommand + " && " + override
+	}
+	return override
 }
 
 // resolveFromBrowser reads the active browser tab URL and fills Number/Repo/Pr
