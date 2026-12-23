@@ -1192,7 +1192,7 @@ all_hosts = true
 Remote sessions show up as `<session>@<host>` (for example `api@Mini`). They're sorted alongside your local sessions by when the Rex app last showed them, so `sesh last` can jump between machines. Connecting asks your Rex app to show the remote session, so the app has to be connected to that host too. A host that can't be reached within 2 seconds is left out of the list.
 
 > [!NOTE]
-> Every remote machine needs sesh set up too, or the handoff between machines breaks. On each host, install sesh, set `all_hosts = true` in its `sesh.toml`, add your other machines to its `rex hosts`, and run `sesh rex install` there (see [Rex plugin](#rex-plugin)). Otherwise the picker and `sesh last` don't work while a session on that machine is in front.
+> Every remote machine needs sesh set up too, because the [Rex plugin](#rex-plugin) runs the host's own sesh while a session on that machine is in front. On each host, install an up-to-date sesh somewhere on your login shell's `PATH`. To jump from there to your other machines, also set `all_hosts = true` in its `sesh.toml` and add those machines to its `rex hosts`. This needs Rex Server 1.0.2 or later on the machine you're sitting at. The plugin itself only has to be installed there, but running `sesh rex install` on a host too keeps that host's cache fresh and makes the actions work from Rex for iOS.
 
 ##### Rex plugin
 
