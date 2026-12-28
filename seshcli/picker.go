@@ -63,16 +63,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 				disableAliasAutoConnect, _ := cmd.Flags().GetBool("no-alias-auto")
 				pickerOpts.DisableAliasAutoConnect = &disableAliasAutoConnect
 			}
-			// --no-preview wins over --preview so it can override a --preview
-			// baked into an alias or wrapper script.
-			if cmd.Flags().Changed("preview") {
-				preview, _ := cmd.Flags().GetBool("preview")
-				pickerOpts.Preview = &preview
-			}
-			if cmd.Flags().Changed("no-preview") {
-				preview := false
-				pickerOpts.Preview = &preview
-			}
+			pickerOpts.Preview = previewFlag(cmd)
 			if cmd.Flags().Changed("placeholder") {
 				placeholder, _ := cmd.Flags().GetString("placeholder")
 				pickerOpts.Placeholder = &placeholder
@@ -141,4 +132,18 @@ func separatorAwareFlag(cmd *cobra.Command) *bool {
 	}
 	separatorAware, _ := cmd.Flags().GetBool("separator-aware")
 	return &separatorAware
+}
+
+// --no-preview wins over --preview so it can override a --preview
+// baked into an alias or wrapper script.
+func previewFlag(cmd *cobra.Command) *bool {
+	if noPreview, _ := cmd.Flags().GetBool("no-preview"); noPreview {
+		preview := false
+		return &preview
+	}
+	if !cmd.Flags().Changed("preview") {
+		return nil
+	}
+	preview, _ := cmd.Flags().GetBool("preview")
+	return &preview
 }

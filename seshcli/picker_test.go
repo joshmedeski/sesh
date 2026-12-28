@@ -50,3 +50,27 @@ func TestSeparatorAwareFlag(t *testing.T) {
 		})
 	}
 }
+
+func TestPreviewFlag(t *testing.T) {
+	on, off := true, false
+	tests := []struct {
+		name string
+		args []string
+		want *bool
+	}{
+		{"defers to config without a flag", nil, nil},
+		{"preview turns it on", []string{"--preview"}, &on},
+		{"preview=false turns it off", []string{"--preview=false"}, &off},
+		{"no-preview turns it off", []string{"--no-preview"}, &off},
+		{"no-preview wins over preview", []string{"--no-preview", "--preview"}, &off},
+		{"no-preview=false defers to config", []string{"--no-preview=false"}, nil},
+		{"no-preview=false leaves preview on", []string{"--preview", "--no-preview=false"}, &on},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd := NewPickerCommand(nil)
+			require.NoError(t, cmd.Flags().Parse(tt.args))
+			assert.Equal(t, tt.want, previewFlag(cmd))
+		})
+	}
+}
