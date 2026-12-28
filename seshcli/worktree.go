@@ -316,7 +316,7 @@ func newWorktreeConnectCommand(base *BaseDeps) *cobra.Command {
 	cmd.Flags().BoolP("switch", "s", false, "Switch the session rather than attach (for use outside tmux)")
 	cmd.Flags().BoolP("browser", "b", false, "Read the issue/PR from the active browser tab (macOS)")
 	cmd.Flags().BoolP("clipboard", "l", false, "Read the issue/PR from the clipboard")
-	cmd.Flags().StringP("command", "c", "", "Run a command in a new window named after its program")
+	cmd.Flags().StringP("command", "c", "", "Command to run (replaces startup command on cold start; opens a new window if already running)")
 	cmd.Flags().Bool("background", false, "Create the session without attaching or switching the client")
 	addKillCurrentFlag(cmd)
 
