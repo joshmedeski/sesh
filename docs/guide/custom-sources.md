@@ -13,7 +13,7 @@ list_command = "grep '^Host ' ~/.ssh/config | awk '{print $2}'"
 startup_command = "ssh {}"
 
 [icons.devbox]
-icon = "󰒋"
+icon = "🐳"
 color = "cyan"
 ```
 
@@ -185,7 +185,7 @@ startup_command = "nvim -S ~/.local/share/nvim/session/{}.vim"
 Reload the list with one source:
 
 ```sh
---bind 'ctrl-s:change-prompt(󰒋  )+reload(sesh list --source devbox --icons)'
+--bind 'ctrl-s:change-prompt(🐳  )+reload(sesh list --source devbox --icons)'
 ```
 
 Share a recipe by opening a pull request that adds it here.

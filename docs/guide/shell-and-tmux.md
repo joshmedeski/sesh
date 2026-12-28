@@ -67,9 +67,9 @@ sesh list --icons --format '{active_window_name_prefix}{name}'
 ```
 
 ```text
-  neovim-config
-  sesh
- dotfiles
+📝 🪟 neovim-config
+🤖 🪟 sesh
+📁 dotfiles
 ```
 
 To use the active-window icon *instead of* the running-session icon while keeping source icons for config/zoxide/etc., exclude only the `running` source icon:

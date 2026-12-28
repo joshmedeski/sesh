@@ -67,9 +67,9 @@ sesh list --icons --format '{active_window_name_prefix}{name}'
 ```
 
 ```text
-  neovim-config
-  sesh
- dotfiles
+📝 🪟 neovim-config
+🤖 🪟 sesh
+📁 dotfiles
 ```
 
 如果要用活动窗口图标 *代替* 运行中会话的图标，同时保留 config/zoxide 等的来源图标，只需排除 `running` 来源图标：

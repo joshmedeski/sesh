@@ -13,7 +13,7 @@ list_command = "grep '^Host ' ~/.ssh/config | awk '{print $2}'"
 startup_command = "ssh {}"
 
 [icons.devbox]
-icon = "󰒋"
+icon = "🐳"
 color = "cyan"
 ```
 
@@ -185,7 +185,7 @@ startup_command = "nvim -S ~/.local/share/nvim/session/{}.vim"
 只用一个来源重新加载列表：
 
 ```sh
---bind 'ctrl-s:change-prompt(󰒋  )+reload(sesh list --source devbox --icons)'
+--bind 'ctrl-s:change-prompt(🐳  )+reload(sesh list --source devbox --icons)'
 ```
 
 欢迎提交拉取请求，在这里分享您的配方。
