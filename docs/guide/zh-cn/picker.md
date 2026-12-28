@@ -152,6 +152,16 @@ config = { color = "bright-yellow" }
 
 与按会话设置的图标不同，来源图标同时适用于 `sesh list --icons` 和选择器，`sesh connect` 会将其去除。只要图标中不含空格，按第一个空格拆分的脚本（fzf 的 `{2..}`）就能继续工作。在选择器中，`[[session]]`、`[[wildcard]]` 或 `[[worktree]]` 的图标仍然优先于来源图标。
 
+## 匹配分隔符
+
+默认情况下，筛选条件中的空格只匹配空格，因此 `my app` 找不到 `my-app`。启用 `separator_aware` 后，空格、`-`、`_`、`/` 和 `\` 会被视为同一个字符：
+
+```toml
+separator_aware = true
+```
+
+这是顶层设置，因此请将其放在 `sesh.toml` 中第一个表之前，而不是 `[picker]` 下。如果只想在某一次运行中启用，请向 `sesh picker` 传递 `--separator-aware`（`-s`）；传递 `--separator-aware=false` 则会关闭它。
+
 ## 以筛选条件启动
 
 `--query`（`-q`）会在打开选择器时预先填好筛选内容，这对于将列表限定在部分会话的 tmux 键位绑定非常方便：

@@ -96,13 +96,13 @@ sesh connect ~/projects/my-app
 或者使用内置选择器进行选择：
 
 ```sh
-sesh picker -i
+sesh picker
 ```
 
 将 sesh 绑定到快捷键时体验最佳。对于 tmux，请将以下内容添加到您的 `tmux.conf` 中，即可用 `<prefix>+K` 在弹出窗口中打开选择器：
 
 ```sh
-bind-key "K" display-popup -h 90% -w 50% -E "sesh picker -i"
+bind-key "K" display-popup -h 90% -w 50% -E "sesh picker"
 ```
 
 如果您更喜欢 fzf、television、gum 或 zsh 键位绑定，请参阅 [Shell 与 tmux 集成](docs/guide/zh-cn/shell-and-tmux.md)。

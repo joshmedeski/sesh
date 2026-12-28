@@ -109,7 +109,7 @@ sesh worktree connect -k 134
 如需一个替换当前会话的选择器，可以在常用的绑定旁再加一个：
 
 ```sh
-bind-key "X" display-popup -E -w 40% -h 50% "sesh picker -i -k"
+bind-key "X" display-popup -E -w 40% -h 50% "sesh picker -k"
 ```
 
 ## 运行项目脚本

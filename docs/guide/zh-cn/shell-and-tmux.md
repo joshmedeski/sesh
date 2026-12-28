@@ -139,7 +139,7 @@ bind-key "K" display-popup -E -w 40% "sesh connect \"$(
 Sesh 内置了一个选择器，可以作为 tmux 弹出窗口使用：
 
 ```sh
-bind-key "K" display-popup -h 90% -w 50% -E "sesh picker -i"
+bind-key "K" display-popup -h 90% -w 50% -E "sesh picker"
 ```
 
 ## zsh 键位绑定

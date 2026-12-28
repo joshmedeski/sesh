@@ -139,7 +139,7 @@ See my video, [Top 4 Fuzzy CLIs](https://www.youtube.com/watch?v=T0O2qrOhauY) fo
 Sesh has a built-in picker that can be used as a tmux popup:
 
 ```sh
-bind-key "K" display-popup -h 90% -w 50% -E "sesh picker -i"
+bind-key "K" display-popup -h 90% -w 50% -E "sesh picker"
 ```
 
 ## zsh keybind

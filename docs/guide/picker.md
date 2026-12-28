@@ -157,6 +157,16 @@ config = { color = "bright-yellow" }
 
 Unlike per-session icons, source icons apply to `sesh list --icons` as well as the picker, and `sesh connect` strips them back off. Scripts that split on the first space (fzf's `{2..}`) keep working as long as the icon has no spaces in it. A `[[session]]`, `[[wildcard]]`, or `[[worktree]]` icon still wins over the source icon in the picker.
 
+## Matching separators
+
+By default, a space in the filter only matches a space, so `my app` doesn't find `my-app`. Turn on `separator_aware` to treat spaces, `-`, `_`, `/`, and `\` as the same character:
+
+```toml
+separator_aware = true
+```
+
+This is a top-level setting, so put it above the first table in `sesh.toml`, not under `[picker]`. For a single run, pass `--separator-aware` (`-s`) to `sesh picker`, or `--separator-aware=false` to turn it off.
+
 ## Starting with a filter
 
 `--query` (`-q`) opens the picker with its filter already typed out, which is handy for tmux keybinds that scope the list to one slice of your sessions:

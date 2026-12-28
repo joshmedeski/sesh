@@ -109,7 +109,7 @@ The current session is only killed after the switch succeeds, and never when you
 For a picker that replaces the current session, bind it next to your usual one:
 
 ```sh
-bind-key "X" display-popup -E -w 40% -h 50% "sesh picker -i -k"
+bind-key "X" display-popup -E -w 40% -h 50% "sesh picker -k"
 ```
 
 ## Run project scripts
