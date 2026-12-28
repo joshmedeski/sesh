@@ -1,0 +1,34 @@
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/guide/**"
+      - "!docs/guide/zh-cn/**"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Rebuild joshmedeski.com 📚
+    if: github.repository == 'joshmedeski/sesh' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the Netlify build hook
+        env:
+          NETLIFY_BUILD_HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+        run: |
+          if [ -z "$NETLIFY_BUILD_HOOK" ]; then
+            echo "::error::The NETLIFY_BUILD_HOOK secret is not set"
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 3 --max-time 30 \
+            --request POST --data '{}' \
+            "$NETLIFY_BUILD_HOOK?trigger_title=sesh+docs"
