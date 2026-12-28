@@ -67,9 +67,9 @@ sesh list --icons --format '{active_window_name_prefix}{name}'
 ```
 
 ```text
-  neovim-config
-  sesh
- dotfiles
+📝 🪟 neovim-config
+🤖 🪟 sesh
+📁 dotfiles
 ```
 
 To use the active-window icon *instead of* the running-session icon while keeping source icons for config/zoxide/etc., exclude only the `running` source icon:
@@ -139,7 +139,7 @@ See my video, [Top 4 Fuzzy CLIs](https://www.youtube.com/watch?v=T0O2qrOhauY) fo
 Sesh has a built-in picker that can be used as a tmux popup:
 
 ```sh
-bind-key "K" display-popup -h 90% -w 50% -E "sesh picker -i"
+bind-key "K" display-popup -h 90% -w 50% -E "sesh picker"
 ```
 
 ## zsh keybind

@@ -50,17 +50,9 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 			}
 
 			var pickerOpts picker.PickerOptions
-			if cmd.Flags().Changed("icons") {
-				showIcons := true
-				pickerOpts.ShowIcons = &showIcons
-			} else {
-				showIcons := deps.Config.Picker.ShowIcons
-				pickerOpts.ShowIcons = &showIcons
-			}
-			if cmd.Flags().Changed("separator-aware") {
-				separatorAware := true
-				pickerOpts.SeparatorAware = &separatorAware
-			}
+			showIcons := showIconsFlag(cmd, deps.Config.Picker.ShowIcons)
+			pickerOpts.ShowIcons = &showIcons
+			pickerOpts.SeparatorAware = separatorAwareFlag(cmd)
 			if cmd.Flags().Changed("prompt") {
 				prompt, _ := cmd.Flags().GetString("prompt")
 				pickerOpts.Prompt = &prompt
@@ -71,16 +63,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 				disableAliasAutoConnect, _ := cmd.Flags().GetBool("no-alias-auto")
 				pickerOpts.DisableAliasAutoConnect = &disableAliasAutoConnect
 			}
-			// --no-preview wins over --preview so it can override a --preview
-			// baked into an alias or wrapper script.
-			if cmd.Flags().Changed("preview") {
-				preview, _ := cmd.Flags().GetBool("preview")
-				pickerOpts.Preview = &preview
-			}
-			if cmd.Flags().Changed("no-preview") {
-				preview := false
-				pickerOpts.Preview = &preview
-			}
+			pickerOpts.Preview = previewFlag(cmd)
 			if cmd.Flags().Changed("placeholder") {
 				placeholder, _ := cmd.Flags().GetString("placeholder")
 				pickerOpts.Placeholder = &placeholder
@@ -133,4 +116,34 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 	cmd.Flags().Bool("no-cache", false, "list live sessions instead of reading the cache (still refreshes it)")
 
 	return cmd
+}
+
+func showIconsFlag(cmd *cobra.Command, configured bool) bool {
+	if !cmd.Flags().Changed("icons") {
+		return configured
+	}
+	showIcons, _ := cmd.Flags().GetBool("icons")
+	return showIcons
+}
+
+func separatorAwareFlag(cmd *cobra.Command) *bool {
+	if !cmd.Flags().Changed("separator-aware") {
+		return nil
+	}
+	separatorAware, _ := cmd.Flags().GetBool("separator-aware")
+	return &separatorAware
+}
+
+// --no-preview wins over --preview so it can override a --preview
+// baked into an alias or wrapper script.
+func previewFlag(cmd *cobra.Command) *bool {
+	if noPreview, _ := cmd.Flags().GetBool("no-preview"); noPreview {
+		preview := false
+		return &preview
+	}
+	if !cmd.Flags().Changed("preview") {
+		return nil
+	}
+	preview, _ := cmd.Flags().GetBool("preview")
+	return &preview
 }

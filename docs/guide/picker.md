@@ -69,15 +69,28 @@ swap_keep = ["ctrl+shift+enter"]    # sesh scripts picker only
 
 Keys with a modifier on `enter`, such as `shift+enter`, only reach the picker when the terminal reports them. Rex and kitty do; tmux needs `set -s extended-keys on`.
 
+## Icons
+
+Icons are off by default because the built-in ones need a [Nerd Font](https://www.nerdfonts.com). For a richer picker, install one, set it as your terminal's font, and turn on `show_icons`:
+
+```toml
+[picker]
+show_icons = true
+```
+
+Each row then gets a glyph for where the session came from: a running session, config, zoxide, tmuxinator, or a custom source. Without a Nerd Font those glyphs show up as blanks or boxes. If you'd rather not install one, you can still turn on `show_icons` and replace them with emoji, per session with [custom icons](#custom-icons) or per source with [source icons](#source-icons).
+
+To turn icons on for a single run, pass `--icons` (`-i`) to `sesh picker`.
+
 ## Custom icons
 
-With `show_icons = true`, each row gets a glyph for where the session came from — tmux, config, zoxide, tmuxinator, or a custom source. That says where it was found, not what it is, so `[[session]]` and `[[wildcard]]` blocks can name their own icon instead. It can be any string: a nerd font glyph or an emoji.
+A source glyph says where a session was found, not what it is, so `[[session]]` and `[[wildcard]]` blocks can name their own icon instead. It can be any string: an emoji or a Nerd Font glyph.
 
 ```toml
 [[session]]
 name = "sesh"
 path = "~/c/sesh"
-icon = ""
+icon = "🚀"
 
 [[session]]
 name = "notes"
@@ -90,10 +103,9 @@ icon = "🏠"
 ```
 
 ```
->  sesh
+> 🚀 sesh
   📓 notes
   🏠 work-api
-   dotfiles
 ```
 
 The most specific match wins: an exact `[[session]]` name, then its `path` — so the same directory listed by zoxide under a derived name still gets the icon — then a `[[wildcard]]` pattern. If several patterns match, the first in config order wins, as it does for `startup_command`. Anything with no icon of its own keeps its source glyph, and `icon = ""` counts as unset.
@@ -133,7 +145,7 @@ Running sessions take the icon of the [multiplexer](multiplexers.md) sesh is dri
 
 ```toml
 [icons]
-tmux = { icon = "", color = "magenta" }
+tmux = { icon = "🪟", color = "magenta" }
 herdr = { icon = "🐑" }
 herdr-app = { icon = "🐑", color = "green" }
 rex = { icon = "🦖", color = "bright-magenta" }
@@ -144,6 +156,16 @@ config = { color = "bright-yellow" }
 `color` is one of `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, or a `bright-*` variant, so your terminal theme decides the exact shade. An unknown source or color is an error when the config loads.
 
 Unlike per-session icons, source icons apply to `sesh list --icons` as well as the picker, and `sesh connect` strips them back off. Scripts that split on the first space (fzf's `{2..}`) keep working as long as the icon has no spaces in it. A `[[session]]`, `[[wildcard]]`, or `[[worktree]]` icon still wins over the source icon in the picker.
+
+## Matching separators
+
+By default, a space in the filter only matches a space, so `my app` doesn't find `my-app`. Turn on `separator_aware` to treat spaces, `-`, `_`, `/`, and `\` as the same character:
+
+```toml
+separator_aware = true
+```
+
+This is a top-level setting, so put it above the first table in `sesh.toml`, not under `[picker]`. For a single run, pass `--separator-aware` (`-s`) to `sesh picker`, or `--separator-aware=false` to turn it off.
 
 ## Starting with a filter
 

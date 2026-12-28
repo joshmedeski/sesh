@@ -2473,3 +2473,24 @@ func TestUpdateNotice_ShownUnderFilterUntilStatusTakesOver(t *testing.T) {
 func TestUpdateNotice_NoCheckWithoutFunc(t *testing.T) {
 	assert.Nil(t, New(testFetchFunc(testSessions()), testOptions()).checkUpdate())
 }
+
+func TestRealPicker_SeparatorAware(t *testing.T) {
+	on, off := true, false
+	tests := []struct {
+		name       string
+		option     *bool
+		configured bool
+		want       bool
+	}{
+		{"config off without an option", nil, false, false},
+		{"config on without an option", nil, true, true},
+		{"option on overrides config off", &on, false, true},
+		{"option off overrides config on", &off, true, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := &RealPicker{config: model.Config{SeparatorAware: tt.configured}}
+			assert.Equal(t, tt.want, p.separatorAware(PickerOptions{SeparatorAware: tt.option}))
+		})
+	}
+}

@@ -64,15 +64,28 @@ swap_keep = ["ctrl+shift+enter"]    # 仅用于 sesh scripts picker
 
 带修饰键的 `enter`（如 `shift+enter`）只有在终端上报时才能传到选择器。Rex 和 kitty 会上报；tmux 需要 `set -s extended-keys on`。
 
+## 图标
+
+图标默认关闭，因为内置图标需要 [Nerd Font](https://www.nerdfonts.com)。想让选择器的显示更丰富，请安装一款 Nerd Font，将其设为终端字体，然后启用 `show_icons`：
+
+```toml
+[picker]
+show_icons = true
+```
+
+之后每一行都会显示一个表示会话来源的图标：运行中的会话、config、zoxide、tmuxinator 或自定义来源。没有 Nerd Font 时，这些图标会显示为空白或方框。如果不想安装，也可以启用 `show_icons` 并用 emoji 替换它们：通过[自定义图标](#自定义图标)按会话设置，或通过[来源图标](#来源图标)按来源设置。
+
+如果只想在某一次运行中显示图标，请向 `sesh picker` 传递 `--icons`（`-i`）。
+
 ## 自定义图标
 
-当 `show_icons = true` 时，每一行都会显示一个表示会话来源的图标 —— tmux、config、zoxide、tmuxinator 或自定义来源。它表示会话是在哪里找到的，而不是它是什么，因此 `[[session]]` 和 `[[wildcard]]` 块可以指定自己的图标。它可以是任意字符串：nerd font 字形或 emoji。
+来源图标表示会话是在哪里找到的，而不是它是什么，因此 `[[session]]` 和 `[[wildcard]]` 块可以指定自己的图标。它可以是任意字符串：emoji 或 Nerd Font 字形。
 
 ```toml
 [[session]]
 name = "sesh"
 path = "~/c/sesh"
-icon = ""
+icon = "🚀"
 
 [[session]]
 name = "notes"
@@ -85,10 +98,9 @@ icon = "🏠"
 ```
 
 ```
->  sesh
+> 🚀 sesh
   📓 notes
   🏠 work-api
-   dotfiles
 ```
 
 最具体的匹配优先：先是精确的 `[[session]]` 名称，然后是它的 `path` —— 因此 zoxide 以派生名称列出的同一目录也会获得该图标 —— 最后是 `[[wildcard]]` 模式。如果有多个模式匹配，配置中排在最前的优先，与 `startup_command` 的规则相同。没有自定义图标的条目保留其来源图标，`icon = ""` 视为未设置。
@@ -128,7 +140,7 @@ icon = "⬆️ "   # 注意末尾的空格
 
 ```toml
 [icons]
-tmux = { icon = "", color = "magenta" }
+tmux = { icon = "🪟", color = "magenta" }
 herdr = { icon = "🐑" }
 herdr-app = { icon = "🐑", color = "green" }
 rex = { icon = "🦖", color = "bright-magenta" }
@@ -139,6 +151,16 @@ config = { color = "bright-yellow" }
 `color` 可以是 `black`、`red`、`green`、`yellow`、`blue`、`magenta`、`cyan`、`white` 或某个 `bright-*` 变体，具体色调由您的终端主题决定。未知的来源或颜色会在加载配置时报错。
 
 与按会话设置的图标不同，来源图标同时适用于 `sesh list --icons` 和选择器，`sesh connect` 会将其去除。只要图标中不含空格，按第一个空格拆分的脚本（fzf 的 `{2..}`）就能继续工作。在选择器中，`[[session]]`、`[[wildcard]]` 或 `[[worktree]]` 的图标仍然优先于来源图标。
+
+## 匹配分隔符
+
+默认情况下，筛选条件中的空格只匹配空格，因此 `my app` 找不到 `my-app`。启用 `separator_aware` 后，空格、`-`、`_`、`/` 和 `\` 会被视为同一个字符：
+
+```toml
+separator_aware = true
+```
+
+这是顶层设置，因此请将其放在 `sesh.toml` 中第一个表之前，而不是 `[picker]` 下。如果只想在某一次运行中启用，请向 `sesh picker` 传递 `--separator-aware`（`-s`）；传递 `--separator-aware=false` 则会关闭它。
 
 ## 以筛选条件启动
 

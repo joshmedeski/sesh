@@ -96,13 +96,13 @@ sesh connect ~/projects/my-app
 Or choose from the built-in picker:
 
 ```sh
-sesh picker -i
+sesh picker
 ```
 
 Sesh works best on a key. For tmux, add this to your `tmux.conf` to open the picker in a popup with `<prefix>+K`:
 
 ```sh
-bind-key "K" display-popup -h 90% -w 50% -E "sesh picker -i"
+bind-key "K" display-popup -h 90% -w 50% -E "sesh picker"
 ```
 
 If you prefer fzf, television, gum, or a zsh keybind, see [Shell and tmux integration](docs/guide/shell-and-tmux.md).
