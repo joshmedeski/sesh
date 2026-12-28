@@ -50,13 +50,8 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 			}
 
 			var pickerOpts picker.PickerOptions
-			if cmd.Flags().Changed("icons") {
-				showIcons := true
-				pickerOpts.ShowIcons = &showIcons
-			} else {
-				showIcons := deps.Config.Picker.ShowIcons
-				pickerOpts.ShowIcons = &showIcons
-			}
+			showIcons := showIconsFlag(cmd, deps.Config.Picker.ShowIcons)
+			pickerOpts.ShowIcons = &showIcons
 			if cmd.Flags().Changed("separator-aware") {
 				separatorAware := true
 				pickerOpts.SeparatorAware = &separatorAware
@@ -133,4 +128,12 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 	cmd.Flags().Bool("no-cache", false, "list live sessions instead of reading the cache (still refreshes it)")
 
 	return cmd
+}
+
+func showIconsFlag(cmd *cobra.Command, configured bool) bool {
+	if !cmd.Flags().Changed("icons") {
+		return configured
+	}
+	showIcons, _ := cmd.Flags().GetBool("icons")
+	return showIcons
 }
