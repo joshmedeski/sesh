@@ -29,3 +29,24 @@ func TestShowIconsFlag(t *testing.T) {
 		})
 	}
 }
+
+func TestSeparatorAwareFlag(t *testing.T) {
+	on, off := true, false
+	tests := []struct {
+		name string
+		args []string
+		want *bool
+	}{
+		{"defers to config without the flag", nil, nil},
+		{"short flag turns it on", []string{"-s"}, &on},
+		{"long flag turns it on", []string{"--separator-aware"}, &on},
+		{"false turns it off", []string{"--separator-aware=false"}, &off},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd := NewPickerCommand(nil)
+			require.NoError(t, cmd.Flags().Parse(tt.args))
+			assert.Equal(t, tt.want, separatorAwareFlag(cmd))
+		})
+	}
+}

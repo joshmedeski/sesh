@@ -236,6 +236,13 @@ func aliasFilterPrefix(configured *string) string {
 	return *configured
 }
 
+func (p *RealPicker) separatorAware(opts PickerOptions) bool {
+	if opts.SeparatorAware != nil {
+		return *opts.SeparatorAware
+	}
+	return p.config.SeparatorAware
+}
+
 func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, error) {
 	showIcons := false
 	if opts.ShowIcons != nil {
@@ -320,7 +327,7 @@ func (p *RealPicker) Pick(fetchFunc FetchFunc, opts PickerOptions) (string, erro
 		Keys:                    p.config.Picker.Keys,
 		ShowIcons:               showIcons,
 		ShowWindows:             showWindows,
-		SeparatorAware:          p.config.SeparatorAware,
+		SeparatorAware:          p.separatorAware(opts),
 		Prompt:                  prompt,
 		Placeholder:             placeholder,
 		Pointer:                 pointer,

@@ -52,10 +52,7 @@ func NewPickerCommand(base *BaseDeps) *cobra.Command {
 			var pickerOpts picker.PickerOptions
 			showIcons := showIconsFlag(cmd, deps.Config.Picker.ShowIcons)
 			pickerOpts.ShowIcons = &showIcons
-			if cmd.Flags().Changed("separator-aware") {
-				separatorAware := true
-				pickerOpts.SeparatorAware = &separatorAware
-			}
+			pickerOpts.SeparatorAware = separatorAwareFlag(cmd)
 			if cmd.Flags().Changed("prompt") {
 				prompt, _ := cmd.Flags().GetString("prompt")
 				pickerOpts.Prompt = &prompt
@@ -136,4 +133,12 @@ func showIconsFlag(cmd *cobra.Command, configured bool) bool {
 	}
 	showIcons, _ := cmd.Flags().GetBool("icons")
 	return showIcons
+}
+
+func separatorAwareFlag(cmd *cobra.Command) *bool {
+	if !cmd.Flags().Changed("separator-aware") {
+		return nil
+	}
+	separatorAware, _ := cmd.Flags().GetBool("separator-aware")
+	return &separatorAware
 }
