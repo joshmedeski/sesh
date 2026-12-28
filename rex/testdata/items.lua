@@ -109,3 +109,68 @@ binds = {}
 M.setup({ cache = false, picker = { kill_key = false } })
 assert(next(binds) == nil)
 print("kill ok")
+
+local host_calls, host_clients = {}, nil
+actions, layer = {}, nil
+local reply = { ok = true, code = 0, output = "" }
+rex = {
+  exec = setmetatable({
+    session = function(argv, o)
+      host_calls[#host_calls + 1] = { argv = table.concat(argv, " ", 5), opts = o }
+      return reply
+    end,
+    start = function() end,
+  }, { __call = function() error("ran on the client") end }),
+  call = function(method)
+    if method == "server.whoami" then return { principal = { remote_addr = "ip:2", node = "laptop" } } end
+    return { clients = host_clients }
+  end,
+  block = { call = function() return { foreground = { cwd = "/srv/app" } } end },
+  action = function(a) actions[a.name] = a end,
+  bind = function() end,
+  layout = { block = function(b) return b end },
+  session = {
+    new_layer = function(l) layer = l return true end,
+    view = function() return { active_window_id = "w", windows = {} } end,
+    set_window_label = function() return true end,
+  },
+}
+local function client(id, addr, node, kind)
+  return { client_id = id, info = kind and { kind = kind }, principal = { remote_addr = addr, node = node } }
+end
+local ctx = { server = "devbox", client_id = "local-id", block_id = "b", session_id = "s" }
+host_clients = { client("other", "ip:1", "laptop", "app"), client("mine", "ip:2", "laptop", "app") }
+assert(M.host_client(ctx) == "mine", "matches the connection")
+assert(M.host_client({ client_id = "local-id" }) == "local-id", "local sessions keep the client")
+host_clients = { client("mine", "ip:9", "laptop", "app"), client("cli", "ip:2", "laptop", "cli") }
+assert(M.host_client(ctx) == "mine", "falls back to the only app on the same machine")
+host_clients = { client("x", "ip:8", "laptop", "app"), client("y", "ip:9", "laptop", "app") }
+assert(M.host_client(ctx) == nil, "never guesses between two apps")
+
+host_clients = { client("mine", "ip:2", "laptop", "app") }
+M.setup({ cache = false })
+actions.sesh_last.run(ctx)
+assert(host_calls[1].argv == "sesh last", host_calls[1].argv)
+assert(host_calls[1].opts.env.REX_BLOCK == "b" and host_calls[1].opts.env.SESH_REX_CLIENT == "mine")
+assert(host_calls[1].opts.env.PATH == nil)
+
+reply = { ok = true, code = 0, output = "/srv/app\n" }
+actions.sesh_root.run(ctx)
+assert(host_calls[2].argv == "git -C /srv/app rev-parse --show-toplevel", host_calls[2].argv)
+assert(host_calls[3].argv == "sesh connect /srv/app", host_calls[3].argv)
+
+actions.sesh_picker.run(ctx, {})
+argv = table.concat(layer.layout.options.command, " ")
+assert(argv:find("SESH_REX_CLIENT=mine", 1, true) and argv:find(" sesh picker ", 1, true), argv)
+assert(not argv:find("PATH=", 1, true) and layer.layout.options.shell == nil, argv)
+
+reply = { ok = false, code = 127, output = "not found" }
+ok, err = pcall(actions.sesh_last.run, ctx)
+assert(not ok and err == "sesh isn't on the PATH of devbox", err)
+reply = { ok = false, code = 1, output = "ERROR\n boom" }
+ok, err = pcall(actions.sesh_last.run, ctx)
+assert(not ok and err == "boom", err)
+rex.exec.session = nil
+ok, err = pcall(actions.sesh_last.run, ctx)
+assert(not ok and err:find("needs Rex 1.0.2", 1, true), err)
+print("remote host ok")
