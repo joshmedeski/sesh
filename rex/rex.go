@@ -57,6 +57,7 @@ var (
 	_ mux.Splitter             = (*Rex)(nil)
 	_ mux.TargetedLister       = (*Rex)(nil)
 	_ mux.TargetFocuser        = (*Rex)(nil)
+	_ mux.PanePathFollower     = (*Rex)(nil)
 )
 
 func New(os oswrap.Os, shell shell.Shell, allHosts bool) *Rex {
@@ -86,6 +87,8 @@ func resolveBin(home string, lookPath func(string) (string, error)) string {
 }
 
 func (r *Rex) Name() string { return Name }
+
+func (r *Rex) PathFollowsPane() {}
 
 func (r *Rex) run(args ...string) (string, error) {
 	return r.shell.CmdCapture(r.bin, r.serverArgs(args)...)

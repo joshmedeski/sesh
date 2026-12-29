@@ -117,3 +117,9 @@ type TargetedLister interface {
 type CurrentSessionGetter interface {
 	GetCurrentSession() (string, error)
 }
+
+// PanePathFollower marks backends that report a session's path as the directory
+// its active pane is in now, rather than the one the session was started in.
+type PanePathFollower interface {
+	PathFollowsPane()
+}
