@@ -113,7 +113,7 @@ func TestStatus(t *testing.T) {
 			if tt.setup != nil {
 				tt.setup(mForge, mConn, mOs)
 			}
-			w := NewWorktree(nuConfig(), git.NewMockGit(t), jj.NewMockJj(t), forgeResolver(mForge), mConn, browser.NewMockBrowser(t), clipboard.NewMockClipboard(t), home.NewHome(mOs), mOs, pathwrap.NewPath(), testIssueCache(t))
+			w := NewWorktree(nuConfig(), git.NewMockGit(t), jj.NewMockJj(t), forgeResolver(mForge), mConn, browser.NewMockBrowser(t), clipboard.NewMockClipboard(t), home.NewHome(mOs), mOs, pathwrap.NewPath(), testIssueCache(t), testPrIssueCache(t))
 
 			got, err := w.Status(tt.ref)
 			if tt.wantErr != "" {

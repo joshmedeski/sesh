@@ -61,6 +61,11 @@ worktrees in a row without leaving where you are.
 `sesh` auto-detects whether `<number>` is an issue or a PR via `gh`. For your own
 PRs it resolves the closing issue (falling back to the first `#N` reference in the
 PR title or body); for others' PRs it creates a detached worktree and runs `gh pr checkout`.
+
+When the worktree for an issue URL already exists, `sesh` connects without contacting GitHub
+or fetching. The same goes for your own PRs: `sesh` remembers the issue a PR resolved to for
+24 hours, and the browser extension refreshes it each time you open the PR page.
+
 When invoked outside tmux with `--switch`, `sesh` switches the active tmux client to
 the new session and (on macOS) activates the `terminal` app.
 

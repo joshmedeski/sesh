@@ -56,7 +56,8 @@ type RealWorktree struct {
 	path      pathwrap.Path
 	// issues caches fetched issue titles so listing worktrees does not hit
 	// the network on every keystroke-adjacent invocation.
-	issues *cache.Namespace[forge.Issue]
+	issues   *cache.Namespace[forge.Issue]
+	prIssues *cache.Namespace[int]
 }
 
 func NewWorktree(
@@ -71,8 +72,9 @@ func NewWorktree(
 	os oswrap.Os,
 	p pathwrap.Path,
 	issues *cache.Namespace[forge.Issue],
+	prIssues *cache.Namespace[int],
 ) Worktree {
-	return &RealWorktree{config, g, j, f, c, b, cb, h, os, p, issues}
+	return &RealWorktree{config, g, j, f, c, b, cb, h, os, p, issues, prIssues}
 }
 
 func (w *RealWorktree) ForgeFromConfig(cfg model.WorktreeConfig) (forge.Forge, error) {
@@ -123,65 +125,11 @@ func (w *RealWorktree) Connect(opts model.WorktreeConnectOpts) (string, error) {
 		return "", err
 	}
 
-	isJj := w.isJj(repoPath)
-	if fetchEnabled(cfg) {
-		if isJj {
-			_, _ = w.jj.Fetch(repoPath)
-		} else {
-			_, _ = w.git.Fetch(repoPath)
-		}
-	}
-
-	plan, err := w.planConnect(cfg, opts)
-	if err != nil {
-		return "", err
-	}
-
-	f, err := w.ForgeFromConfig(cfg)
-	if err != nil {
-		return "", err
-	}
-	root := w.worktreeRoot(cfg, repoPath)
-	target := w.path.Join(root, f.WorktreeName(plan.key, plan.prCheckout))
-
-	host, err := forge.Host(cfg)
-	if err != nil {
-		return "", err
-	}
 	created := false
-	if _, statErr := w.os.Stat(target); statErr == nil {
-		// Existing worktree: refresh a PR checkout, then reconnect.
-		if plan.prCheckout && isJj {
-			if err := w.jjRefreshPr(repoPath, target, host, plan.pr); err != nil {
-				return "", err
-			}
-		} else if plan.prCheckout {
-			if _, err := f.PrCheckout(target, host, cfg.Repo, opts.Number); err != nil {
-				return "", err
-			}
-			_, _ = w.git.Pull(target)
-		}
-	} else {
-		created = true
-		if err := w.os.MkdirAll(root, 0o755); err != nil {
+	target, exists := w.existingWorktree(cfg, repoPath, opts)
+	if !exists {
+		if target, created, err = w.prepareWorktree(cfg, repoPath, opts); err != nil {
 			return "", err
-		}
-		if isJj {
-			if err := w.jjAdd(cfg, repoPath, target, plan); err != nil {
-				return "", err
-			}
-		} else if plan.prCheckout {
-			if _, err := w.git.WorktreeAddDetached(repoPath, target, baseBranch(cfg)); err != nil {
-				return "", err
-			}
-			if _, err := f.PrCheckout(target, host, cfg.Repo, opts.Number); err != nil {
-				return "", err
-			}
-		} else {
-			branch := renderBranch(cfg, plan.key)
-			if _, err := w.git.WorktreeAdd(repoPath, target, branch, baseBranch(cfg)); err != nil {
-				return "", err
-			}
 		}
 	}
 
@@ -216,6 +164,72 @@ func (w *RealWorktree) Connect(opts model.WorktreeConnectOpts) (string, error) {
 		Background:  opts.Background,
 		KillSession: opts.KillSession,
 	})
+}
+
+func (w *RealWorktree) prepareWorktree(cfg model.WorktreeConfig, repoPath string, opts model.WorktreeConnectOpts) (string, bool, error) {
+	isJj := w.isJj(repoPath)
+	if fetchEnabled(cfg) {
+		if isJj {
+			_, _ = w.jj.Fetch(repoPath)
+		} else {
+			_, _ = w.git.Fetch(repoPath)
+		}
+	}
+
+	plan, err := w.planConnect(cfg, opts)
+	if err != nil {
+		return "", false, err
+	}
+
+	f, err := w.ForgeFromConfig(cfg)
+	if err != nil {
+		return "", false, err
+	}
+	root := w.worktreeRoot(cfg, repoPath)
+	target := w.path.Join(root, f.WorktreeName(plan.key, plan.prCheckout))
+
+	host, err := forge.Host(cfg)
+	if err != nil {
+		return "", false, err
+	}
+	created := false
+	if _, statErr := w.os.Stat(target); statErr == nil {
+		// Existing worktree: refresh a PR checkout, then reconnect.
+		if plan.prCheckout && isJj {
+			if err := w.jjRefreshPr(repoPath, target, host, plan.pr); err != nil {
+				return "", false, err
+			}
+		} else if plan.prCheckout {
+			if _, err := f.PrCheckout(target, host, cfg.Repo, opts.Number); err != nil {
+				return "", false, err
+			}
+			_, _ = w.git.Pull(target)
+		}
+	} else {
+		created = true
+		if err := w.os.MkdirAll(root, 0o755); err != nil {
+			return "", false, err
+		}
+		if isJj {
+			if err := w.jjAdd(cfg, repoPath, target, plan); err != nil {
+				return "", false, err
+			}
+		} else if plan.prCheckout {
+			if _, err := w.git.WorktreeAddDetached(repoPath, target, baseBranch(cfg)); err != nil {
+				return "", false, err
+			}
+			if _, err := f.PrCheckout(target, host, cfg.Repo, opts.Number); err != nil {
+				return "", false, err
+			}
+		} else {
+			branch := renderBranch(cfg, plan.key)
+			if _, err := w.git.WorktreeAdd(repoPath, target, branch, baseBranch(cfg)); err != nil {
+				return "", false, err
+			}
+		}
+	}
+
+	return target, created, nil
 }
 
 func commandProgram(command string) string {
@@ -318,6 +332,7 @@ func (w *RealWorktree) planConnect(cfg model.WorktreeConfig, opts model.Worktree
 		return connectPlan{}, err
 	}
 	if pr.Author != "" && pr.Author != me {
+		w.rememberPrIssue(host, cfg.Repo, opts.Number, 0)
 		// Foreign PR: detached checkout keyed on the PR number.
 		return connectPlan{key: opts.Number, prCheckout: true, pr: pr}, nil
 	}
@@ -329,6 +344,7 @@ func (w *RealWorktree) planConnect(cfg model.WorktreeConfig, opts model.Worktree
 	} else {
 		issue = firstIssueRef(pr.Title + "\n" + pr.Body)
 	}
+	w.rememberPrIssue(host, cfg.Repo, opts.Number, issue)
 	if issue > 0 {
 		return connectPlan{key: issue, prCheckout: false}, nil
 	}
