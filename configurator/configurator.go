@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/icon"
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/oswrap"
@@ -266,6 +267,29 @@ func validateSources(config *model.Config) error {
 	return nil
 }
 
+// inheritSessionIcons gives a [[worktree]] block with no icon the one from the
+// [[session]] at the same path.
+func inheritSessionIcons(config *model.Config, h home.Home) {
+	icons := make(map[string]string)
+	for _, session := range config.SessionConfigs {
+		if session.Icon == "" || session.Path == "" {
+			continue
+		}
+		if path, err := h.ExpandPath(session.Path); err == nil {
+			icons[filepath.Clean(path)] = session.Icon
+		}
+	}
+	for i := range config.WorktreeConfigs {
+		wt := &config.WorktreeConfigs[i]
+		if wt.Icon != "" || wt.Path == "" || len(icons) == 0 {
+			continue
+		}
+		if path, err := h.ExpandPath(wt.Path); err == nil {
+			wt.Icon = icons[filepath.Clean(path)]
+		}
+	}
+}
+
 // validateWorktrees applies [default_worktree] and normalizes the forge in each worktree config so that
 // the rest of the code can rely on a canonical value. It also rejects configs
 // that can't be normalized, which would otherwise cause errors later.
@@ -327,6 +351,7 @@ func (c *RealConfigurator) loadConfig(file []byte, userHomeDir string) (model.Co
 	}
 
 	c.applyDefaults(&config)
+	inheritSessionIcons(&config, home.NewHome(c.os))
 	if err := validateWorktrees(&config); err != nil {
 		return config, err
 	}

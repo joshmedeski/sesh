@@ -73,6 +73,9 @@ branch_template = "{number}"
 块中的值始终优先。此处的 `worktree_dir` 必须位于仓库内部，因为共用文件夹会混淆编号相同的 issue；
 如需绝对路径，请在块中设置。与 `[default_session]` 一样，它只从主配置文件读取，不从导入的文件读取。
 
+未设置 `icon` 的块会先使用 `path` 相同的 `[[session]]` 的图标，因此每个仓库的图标只需设置一次。
+如果没有，则使用 `[default_worktree]` 的图标。
+
 更改 `worktree_dir` 不会移动已有的 worktree，`sesh` 也不会再找到旧文件夹中的 worktree。
 
 ## Jujutsu (jj) 仓库

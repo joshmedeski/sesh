@@ -1,9 +1,11 @@
 package configurator
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/joshmedeski/sesh/v2/model"
+	"github.com/joshmedeski/sesh/v2/oswrap"
 	"github.com/pelletier/go-toml/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -119,4 +121,58 @@ icon = "O"
 		_, err := load("[default_worktree]\nworktree_dir = \"" + dir + "\"")
 		assert.ErrorContains(t, err, "default_worktree", dir)
 	}
+}
+
+func TestWorktreeInheritsSessionIcon(t *testing.T) {
+	homeDir := t.TempDir()
+	t.Setenv("HOME", homeDir)
+	t.Setenv("USERPROFILE", homeDir)
+
+	config, err := (&RealConfigurator{os: oswrap.NewOs()}).loadConfig([]byte(`
+[default_worktree]
+icon = "D"
+
+[[session]]
+name = "sesh"
+path = "~/c/sesh"
+icon = "S"
+
+[[session]]
+name = "plain"
+path = "~/c/plain"
+
+[[worktree]]
+repo = "a/inherits"
+path = "~/c/sesh"
+
+[[worktree]]
+repo = "a/spelled-differently"
+path = '`+filepath.Join(homeDir, "c", "sesh")+string(filepath.Separator)+`'
+
+[[worktree]]
+repo = "a/overrides"
+path = "~/c/sesh"
+icon = "O"
+
+[[worktree]]
+repo = "a/session-without-icon"
+path = "~/c/plain"
+
+[[worktree]]
+repo = "a/no-session"
+path = "~/c/other"
+`), homeDir)
+	require.NoError(t, err)
+
+	icons := map[string]string{}
+	for _, wt := range config.WorktreeConfigs {
+		icons[wt.Repo] = wt.Icon
+	}
+	assert.Equal(t, map[string]string{
+		"a/inherits":             "S",
+		"a/spelled-differently":  "S",
+		"a/overrides":            "O",
+		"a/session-without-icon": "D",
+		"a/no-session":           "D",
+	}, icons)
 }

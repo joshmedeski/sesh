@@ -80,6 +80,10 @@ inside the repo here, since a shared folder would mix up issues with the same nu
 use an absolute path in a block instead. Like `[default_session]`, it is only read from
 the main config file, not from imports.
 
+A block with no `icon` first takes the one from the `[[session]]` with the same `path`, so
+a repo's icon only has to be set once. The `[default_worktree]` icon is used when there
+isn't one.
+
 Changing `worktree_dir` doesn't move worktrees that already exist, and `sesh` stops
 finding the ones in the old folder.
 

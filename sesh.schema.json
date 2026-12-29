@@ -672,7 +672,7 @@
           },
           "icon": {
             "type": "string",
-            "description": "Icon shown for every session under this repo's worktree root, in the picker and `sesh list --json`/`sesh worktree list --json`. Any string: a nerd font glyph or an emoji."
+            "description": "Icon shown for every session under this repo's worktree root, in the picker and `sesh list --json`/`sesh worktree list --json`. Defaults to the icon of the [[session]] with the same path, then to [default_worktree]. Any string: a nerd font glyph or an emoji."
           }
         },
         "additionalProperties": false
