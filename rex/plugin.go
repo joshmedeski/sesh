@@ -36,6 +36,7 @@ const (
 		last = "cmd+l",
 		root = "cmd+9",
 		scripts = "cmd+r",
+		browse = "cmd+i",
 	},
 })
 `

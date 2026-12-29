@@ -1,0 +1,17 @@
+{
+  "request": {
+    "id": "3",
+    "cmd": "worktree.status",
+    "url": "https://github.com/joshmedeski/sesh/issues/456"
+  },
+  "response": {
+    "id": "3",
+    "ok": true,
+    "worktree": {
+      "state": "running",
+      "repo": "joshmedeski/sesh",
+      "path": "~/c/sesh/w/456",
+      "session": "sesh/w/456"
+    }
+  }
+}

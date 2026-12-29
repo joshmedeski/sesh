@@ -57,6 +57,10 @@ worktree，而不离开当前位置。
 
 `sesh` 通过 `gh` 自动检测 `<number>` 是 issue 还是 PR。对于您自己的 PR，它会解析其关闭的 issue
 （回退到 PR 标题或正文中第一个 `#N` 引用）；对于他人的 PR，它会创建一个分离的 worktree 并运行 `gh pr checkout`。
+
+如果 issue URL 对应的 worktree 已存在，`sesh` 会直接连接，不访问 GitHub，也不执行 fetch。您自己的 PR 也是如此：
+`sesh` 会将 PR 解析到的 issue 记住 24 小时，浏览器扩展会在您每次打开 PR 页面时刷新它。
+
 在 tmux 外部使用 `--switch` 调用时，`sesh` 会将活动的 tmux 客户端切换到新会话，并（在 macOS 上）激活 `terminal` 应用。
 
 ## 所有仓库的默认值
@@ -146,8 +150,8 @@ sesh worktree connect --clipboard   # 或：sesh wt c -l
 
 ## 在浏览器中打开 worktree 的 issue 或 PR
 
-`sesh worktree browse` 方向相反：从您当前聚焦的 tmux 会话出发，打开该 worktree 所属的 issue。
-在 tmux 内部它使用调用所在的会话；从外部（Leader Key 或 Raycast 绑定）调用时，它使用 sesh 解析出的客户端上的会话。
+`sesh worktree browse` 方向相反：从您当前聚焦的会话出发，打开该 worktree 所属的 issue。
+在 tmux 或 Rex 内部它使用调用所在的会话；从外部（Leader Key 或 Raycast 绑定）调用时，它使用 sesh 解析出的客户端上的会话。
 
 ```bash
 sesh worktree browse           # 打开 https://github.com/<repo>/issues/<n>
@@ -157,6 +161,8 @@ sesh worktree browse --print   # 打印 URL 而不是打开它
 
 设置了 `[browser].application` 时（macOS），URL 会在该应用中打开，否则在系统默认浏览器中打开。
 当编号是 PR 时，GitHub 会将 `/issues/<n>` 重定向到 `/pull/<n>`，因此他人 PR 的检出无需 `--pr` 也能正常工作。
+
+在 Rex 中，[插件](multiplexers.md#rex-插件)将它绑定到 <kbd>cmd+i</kbd>。
 
 ## 列出 worktree 及其 issue 标题
 

@@ -104,6 +104,7 @@ require("sesh").setup({
     last = "cmd+l",
     root = "cmd+9",
     scripts = "cmd+r",
+    browse = "cmd+i",
   },
 })
 ```
@@ -120,6 +121,7 @@ require("sesh").setup({
 | `sesh_last` | `last` | 运行 `sesh last`。 |
 | `sesh_root` | `root` | 连接到当前窗格 git 根目录对应的会话。 |
 | `sesh_scripts` | `scripts` | 从当前会话的脚本中选择一个，并用 `sesh scripts run` 运行。会话中没有脚本时显示提示。 |
+| `sesh_browse` | `browse` | 用 `sesh worktree browse` 打开当前窗格所在 worktree 对应的 issue 或 pull request。窗格不在 worktree 中时显示提示。 |
 | `sesh_kill` | `kill` | 在命令面板中列出运行中的会话，并终止你选择的会话。列表会保持打开，方便继续终止其他会话。 |
 
 插件只绑定 `keys` 中列出的快捷键，你可以修改或删除其中任意一个。`cmd+k` 会替换 Rex 自带的 Change Session。这些 action 名称是稳定的，因此也可以在 `init.lua` 的任意位置用 `rex.bind` 绑定它们，或用 `rex do sesh_picker` 运行。

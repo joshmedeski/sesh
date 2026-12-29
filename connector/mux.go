@@ -22,6 +22,13 @@ func muxStrategy(c *RealConnector, name string) (model.Connection, error) {
 	}, nil
 }
 
+func (c *RealConnector) runningSession(name string, path string) (model.SeshSession, bool) {
+	if session, ok := c.lister.FindMuxSessionByBase(name); ok {
+		return session, true
+	}
+	return c.lister.FindMuxSessionByPath(path)
+}
+
 func startupErrorMessage(err error) string {
 	return "sesh: " + err.Error()
 }

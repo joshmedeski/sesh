@@ -154,6 +154,20 @@ assert(host_calls[1].argv == "sesh last", host_calls[1].argv)
 assert(host_calls[1].opts.env.REX_BLOCK == "b" and host_calls[1].opts.env.SESH_REX_CLIENT == "mine")
 assert(host_calls[1].opts.env.PATH == nil)
 
+reply = { ok = true, code = 0, output = "https://github.com/o/r/issues/1\n" }
+local remote_exec, opened = rex.exec, nil
+rex.exec = setmetatable({ session = remote_exec.session, start = remote_exec.start }, {
+  __call = function(_, a) opened = table.concat(a, " ") return { ok = true, stdout = "" } end,
+})
+actions.sesh_browse.run(ctx)
+assert(host_calls[2].argv == "sesh worktree browse --print", host_calls[2].argv)
+assert(opened:find(" url -- https://github.com/o/r/issues/1", 1, true), opened)
+local before = #host_calls
+actions.sesh_browse.run({ client_id = "local-id", block_id = "b" })
+assert(opened:find(" worktree browse", 1, true) and #host_calls == before, opened)
+rex.exec = remote_exec
+table.remove(host_calls, 2)
+
 reply = { ok = true, code = 0, output = "/srv/app\n" }
 actions.sesh_root.run(ctx)
 assert(host_calls[2].argv == "git -C /srv/app rev-parse --show-toplevel", host_calls[2].argv)

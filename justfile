@@ -82,6 +82,10 @@ bench-compare: (_bench-run ".bench/current.txt")
 build version="dev":
     go build -buildvcs=false -ldflags "-X 'main.version={{version}}'" -o `go env GOPATH`/bin/sesh
 
+# Build the browser extension into extension/dist
+ext-build:
+    cd extension && pnpm install --frozen-lockfile && pnpm build
+
 # Regenerate man/sesh.1 and open it (CI fails when it is stale)
 man:
     go run . man > man/sesh.1

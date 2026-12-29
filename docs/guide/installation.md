@@ -163,6 +163,16 @@ programs.sesh = {
 
 **Note:** Do you want this on another package manager? [Create an issue](https://github.com/joshmedeski/sesh/issues/new) and let me know!
 
+## Update sesh
+
+Update sesh with the same tool you installed it with, the way you update everything else. With Homebrew, for example:
+
+```sh
+brew upgrade sesh
+```
+
+If you installed with Go or downloaded a package, repeat the install steps above to get the latest version. Run `sesh --version` to check which version you have.
+
 ## Upgrade notifications
 
 When a newer release is out, `sesh picker` shows it under the filter and `sesh --version` prints it to stderr, along with how to upgrade (`brew upgrade sesh`, `go install`, or a link to the release). Sesh asks GitHub at most once a day and caches the answer at `$XDG_CACHE_HOME/sesh/latest-release.v1.json`. Nix installs never show it, since Nix manages the upgrade. Set `SESH_NO_UPDATE_NOTIFIER=1` to turn it off.

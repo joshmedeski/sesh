@@ -61,6 +61,11 @@ worktrees in a row without leaving where you are.
 `sesh` auto-detects whether `<number>` is an issue or a PR via `gh`. For your own
 PRs it resolves the closing issue (falling back to the first `#N` reference in the
 PR title or body); for others' PRs it creates a detached worktree and runs `gh pr checkout`.
+
+When the worktree for an issue URL already exists, `sesh` connects without contacting GitHub
+or fetching. The same goes for your own PRs: `sesh` remembers the issue a PR resolved to for
+24 hours, and the browser extension refreshes it each time you open the PR page.
+
 When invoked outside tmux with `--switch`, `sesh` switches the active tmux client to
 the new session and (on macOS) activates the `terminal` app.
 
@@ -167,8 +172,8 @@ with an error.
 
 ## Opening a worktree's issue or PR in the browser
 
-`sesh worktree browse` goes the other way: from the tmux session you're focused on,
-it opens the issue the worktree belongs to. Inside tmux it uses the calling session;
+`sesh worktree browse` goes the other way: from the session you're focused on,
+it opens the issue the worktree belongs to. Inside tmux or Rex it uses the calling session;
 from outside (a Leader Key or Raycast binding) it uses the session on the client sesh
 resolves.
 
@@ -181,6 +186,8 @@ sesh worktree browse --print   # print the URL instead of opening it
 The URL opens in `[browser].application` when set (macOS), otherwise in the system
 default browser. GitHub redirects `/issues/<n>` to `/pull/<n>` when the number is a
 PR, so foreign PR checkouts work without `--pr`.
+
+In Rex, the [plugin](multiplexers.md#rex-plugin) binds this to <kbd>cmd+i</kbd>.
 
 ## Listing worktrees with their issue titles
 

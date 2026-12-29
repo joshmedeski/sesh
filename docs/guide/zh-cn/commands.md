@@ -112,6 +112,12 @@ sesh worktree connect -k 134
 bind-key "X" display-popup -E -w 40% -h 50% "sesh picker -k"
 ```
 
+## 重新连接已重命名的会话
+
+连接到某个目录时，即使您重命名过会话，sesh 也会复用该目录正在运行的会话。sesh 先按目录的常规名称查找会话，再查找目录相同的会话。如果有多个匹配，则选择最近使用的那个。`sesh worktree connect` 和浏览器扩展也是如此。
+
+在 `sesh.toml` 中定义的会话只按名称匹配。在 Rex 和 herdr 终端界面中，会话的目录是其活动窗格当前所在的目录，因此当该窗格位于其他目录时，sesh 找不到已重命名的会话。在这两者中，sesh 还会跳过您当前所在的会话，这样在 `cd` 之后运行 `sesh connect .` 仍可启动新会话。
+
 ## 运行项目脚本
 
 `sesh scripts` 会查找当前会话目录中的项目脚本并在其中运行。它按以下顺序查找：

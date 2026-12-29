@@ -151,6 +151,9 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 	issueCache := cache.NewNamespace[forge.Issue](
 		worktree.IssueCacheName, worktree.IssueCacheVersion, worktree.IssueCacheTTL,
 	).WithMissingTTL(worktree.IssueCacheMissingTTL)
+	prIssueCache := cache.NewNamespace[int](
+		worktree.PrIssueCacheName, worktree.PrIssueCacheVersion, worktree.PrIssueCacheTTL,
+	)
 
 	forgeFromConfig := func(cfg model.WorktreeConfig) (forge.Forge, error) {
 		switch cfg.Forge {
@@ -222,7 +225,7 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 	br := browser.NewBrowser(b.Runtime, b.Shell, config.Browser)
 
 	cb := clipboard.NewClipboard()
-	wt = worktree.NewWorktree(config, b.Git, b.Jj, fr, c, br, cb, b.Home, b.Os, b.Path, issueCache)
+	wt = worktree.NewWorktree(config, b.Git, b.Jj, fr, c, br, cb, b.Home, b.Os, b.Path, issueCache, prIssueCache)
 	// Removing an entry from the picker has to be written through to the cache,
 	// or the next launch reads back the directory that was just removed. Nil
 	// when caching is off: the picker refetches every time anyway.

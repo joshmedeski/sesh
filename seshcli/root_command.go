@@ -48,6 +48,7 @@ func NewRootCommand(version string) *cobra.Command {
 		NewURLCommand(base),
 		NewScriptsCommand(base),
 		NewRexCommand(),
+		NewBrowserCommand(base),
 	)
 
 	return rootCmd

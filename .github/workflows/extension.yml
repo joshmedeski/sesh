@@ -1,0 +1,27 @@
+name: Extension
+
+on:
+  pull_request:
+    paths: [extension/**, .github/workflows/extension.yml]
+  push:
+    branches: [main]
+    paths: [extension/**, .github/workflows/extension.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build 🧩
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
