@@ -1,7 +1,6 @@
 package seshcli
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -13,7 +12,6 @@ import (
 	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/nativehost"
 	"github.com/joshmedeski/sesh/v2/rex"
-	"github.com/joshmedeski/sesh/v2/worktree"
 )
 
 func NewBrowserCommand(base *BaseDeps) *cobra.Command {
@@ -106,18 +104,18 @@ func newBrowserHostCommand(base *BaseDeps) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			withWorktree := func(handle func(worktree.Worktree, nativehost.Request) (nativehost.Response, error)) nativehost.Handler {
+			withPages := func(handle func(browserPages, nativehost.Request) (nativehost.Response, error)) nativehost.Handler {
 				return func(req nativehost.Request) (nativehost.Response, error) {
 					deps, err := buildDeps(cmd, base)
 					if err != nil {
 						return nativehost.Response{}, err
 					}
-					return handle(deps.Worktree, req)
+					return handle(newBrowserPages(deps), req)
 				}
 			}
 			return nativehost.Serve(in, out, map[string]nativehost.Handler{
-				"worktree.connect": withWorktree(connectFromBrowser),
-				"worktree.status":  withWorktree(statusForBrowser),
+				"worktree.connect": withPages(browserPages.connect),
+				"worktree.status":  withPages(browserPages.status),
 			})
 		},
 	}
@@ -131,20 +129,4 @@ func takeStdio() (io.Reader, io.Writer, error) {
 	in, out := os.Stdin, os.Stdout
 	os.Stdin, os.Stdout = null, os.Stderr
 	return in, out, nil
-}
-
-func connectFromBrowser(wt worktree.Worktree, req nativehost.Request) (nativehost.Response, error) {
-	if req.URL == "" {
-		return nativehost.Response{}, errors.New("this page has no URL to open a worktree from")
-	}
-	message, err := wt.Connect(model.WorktreeConnectOpts{Ref: req.URL, Switch: true})
-	return nativehost.Response{Message: message}, err
-}
-
-func statusForBrowser(wt worktree.Worktree, req nativehost.Request) (nativehost.Response, error) {
-	status, err := wt.Status(req.URL)
-	if err != nil {
-		return nativehost.Response{}, err
-	}
-	return nativehost.Response{Worktree: &status}, nil
 }

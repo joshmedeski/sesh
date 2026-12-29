@@ -3,10 +3,11 @@ export const HOST_NAME = "com.joshmedeski.sesh";
 export type Request = { id: string; cmd: "worktree.connect" | "worktree.status"; url: string };
 
 export type WorktreeStatus = {
-  state: "unconfigured" | "missing" | "idle" | "running";
+  state: "uncloned" | "missing" | "idle" | "running";
   repo: string;
   path?: string;
   session?: string;
+  main?: boolean;
 };
 
 export type Response =

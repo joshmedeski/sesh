@@ -17,9 +17,14 @@ Here are limitations to keep in mind:
 
 ## Browser extension
 
-The sesh extension opens the worktree for the issue or pull request you're looking at. Click its toolbar button, or press `⌘I` (`Ctrl+I` on Linux), and sesh switches to that worktree's session, creating the worktree first if it doesn't exist. It works on macOS and Linux with Chrome, Chromium, Brave, Edge, Vivaldi, and Helium, plus Arc and Ardia on macOS.
+The sesh extension opens the repo, issue, or pull request you're looking at. Click its toolbar button, or press `⌘I` (`Ctrl+I` on Linux), and sesh switches to the right session:
 
-The repo needs a `[[worktree]]` block, and the same GitHub and GitLab URLs work as for [`sesh worktree connect`](worktrees.md).
+- **Issues and pull requests** open their worktree, which sesh creates first if it doesn't exist. This needs a `[[worktree]]` block for the repo; without one, sesh opens the repo instead.
+- **Any other page of a repo** opens the session for your main checkout.
+
+It works on macOS and Linux with Chrome, Chromium, Brave, Edge, Vivaldi, and Helium, plus Arc and Ardia on macOS.
+
+sesh finds the checkout from its git remotes, looking in your `[[worktree]]` blocks, the directories you've visited, and running sessions. If the checkout has a `[[session]]` in your config, that's the one it opens. Issues and pull requests work with the same GitHub and GitLab URLs as [`sesh worktree connect`](worktrees.md).
 
 The extension isn't in the Chrome Web Store yet, so build it from a checkout of the sesh repo (this needs [pnpm](https://pnpm.io)):
 
@@ -34,7 +39,7 @@ Browsers keep extensions separate for each profile, so load it again in every pr
 
 `sesh browser install` registers sesh with each browser it finds, so the browser can start it. The browser runs sesh only while it handles a click. Nothing stays running and no port is opened. Run the command again after you move sesh or change your `PATH`.
 
-On GitHub issue and pull request pages, a bar at the bottom shows whether the browser can reach sesh and whether the worktree exists. sesh looks it up when the page loads and again when you come back to the tab, without changing anything on your computer. Use the button in the bar to open the worktree, or to create it if there isn't one yet.
+On every page of a GitHub repo, a bar at the bottom shows whether the browser can reach sesh and whether you have the repo or worktree. sesh looks it up when the page loads and again when you come back to the tab, without changing anything on your computer. Use the button in the bar to open the repo or worktree, or to create the worktree if there isn't one yet.
 
 The badge on the toolbar button shows the result: `✓` when the session opened, or `!` when something went wrong. Hover over the button to read the error.
 

@@ -8,9 +8,10 @@ import (
 	"github.com/joshmedeski/sesh/v2/model"
 )
 
-type unconfiguredRepoError string
+// UnconfiguredRepoError names a repo that no [[worktree]] block covers.
+type UnconfiguredRepoError string
 
-func (repo unconfiguredRepoError) Error() string {
+func (repo UnconfiguredRepoError) Error() string {
 	return fmt.Sprintf("no [[worktree]] config found for repo %q", string(repo))
 }
 
@@ -22,7 +23,7 @@ func (w *RealWorktree) Status(ref string) (model.WorktreeStatus, error) {
 	status := model.WorktreeStatus{Repo: opts.Repo}
 
 	cfg, err := w.resolveConfig(model.Repo{Host: opts.Host, Name: opts.Repo})
-	var unconfigured unconfiguredRepoError
+	var unconfigured UnconfiguredRepoError
 	if errors.As(err, &unconfigured) {
 		status.State = model.WorktreeUnconfigured
 		return status, nil

@@ -467,7 +467,7 @@ func (w *RealWorktree) configForRepo(wanted model.Repo) (model.WorktreeConfig, e
 			"no [[worktree]] config found for repo %q on %s (the block for it uses %s; set `host` to change that)",
 			wanted.Name, wanted.Host, otherHost)
 	}
-	return model.WorktreeConfig{}, unconfiguredRepoError(wanted.Name)
+	return model.WorktreeConfig{}, UnconfiguredRepoError(wanted.Name)
 }
 
 func (w *RealWorktree) repoRoot(cwd string) (string, error) {
@@ -634,6 +634,12 @@ var (
 	gitlabRefRe = regexp.MustCompile(`(?:^|https?://)([^/\s:]+(?::\d+)?)/([^\s?#]+?)/-/(issues|merge_requests)/(\d+)`)
 	forgeRefRe  = regexp.MustCompile(`(?:^|https?://)([^/\s:]+(?::\d+)?)/([^/\s]+/[^/\s]+)/(issues|pull)/(\d+)`)
 )
+
+// IsRef reports whether rawURL points at an issue, pull request or merge request.
+func IsRef(rawURL string) bool {
+	_, _, _, ok := parseForgeRef(rawURL)
+	return ok
+}
 
 func parseForgeRef(rawURL string) (repo model.Repo, number int, isPR bool, ok bool) {
 	for _, re := range []*regexp.Regexp{gitlabRefRe, forgeRefRe} {

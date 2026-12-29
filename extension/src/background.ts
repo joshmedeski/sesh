@@ -7,7 +7,7 @@ import {
 } from "./protocol.js";
 
 const SUCCESS_BADGE_MS = 3000;
-const DEFAULT_TITLE = "Open worktree in sesh";
+const DEFAULT_TITLE = "Open in sesh";
 
 const inFlight = new Set<number>();
 
@@ -47,7 +47,7 @@ async function openWorktree(tabId: number, url: string): Promise<void> {
   inFlight.add(tabId);
   try {
     void notifyPage(tabId, { type: "opening", url });
-    await showBadge(tabId, "…", "#6e7781", "Opening worktree…");
+    await showBadge(tabId, "…", "#6e7781", "Opening…");
     const reply = await send("worktree.connect", url);
     void notifyPage(tabId, { type: "settled", url, reply });
     if (!reply.response.ok) {

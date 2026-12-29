@@ -56,8 +56,20 @@ type View = {
   let lookup = 0;
   let opening = false;
 
-  const pageOf = (url: string): string | undefined =>
-    /^\/[^/]+\/[^/]+\/(?:issues|pull)\/\d+(?=\/|$)/.exec(new URL(url).pathname)?.[0];
+  const NOT_OWNERS = new Set([
+    "about", "account", "apps", "codespaces", "collections", "contact", "copilot", "customer-stories", "dashboard",
+    "discussions", "enterprise", "enterprises", "events", "explore", "features", "gist", "issues", "login", "logout",
+    "marketplace", "mcp", "models", "new", "newsroom", "notifications", "orgs", "organizations", "pricing", "projects",
+    "pulls", "readme", "repos", "resources", "search", "security", "sessions", "settings", "signup", "site", "solutions",
+    "spark", "sponsors", "stars", "team", "topics", "trending", "users", "watching", "why-github",
+  ]);
+
+  function pageOf(url: string): string | undefined {
+    const { pathname } = new URL(url);
+    const [, owner, repo] = pathname.split("/");
+    if (!owner || !repo || NOT_OWNERS.has(owner.toLowerCase())) return undefined;
+    return /^\/[^/]+\/[^/]+\/(?:issues|pull)\/\d+(?=\/|$)/.exec(pathname)?.[0] ?? `/${owner}/${repo}`;
+  }
 
   const send = (message: PageMessage) => chrome.runtime.sendMessage<PageMessage, Reply>(message);
 
@@ -77,15 +89,16 @@ type View = {
   }
 
   function describe(worktree: WorktreeStatus): Pick<View, "detail" | "button"> {
+    const openLabel = worktree.main ? "Open repo" : "Open worktree";
     switch (worktree.state) {
-      case "unconfigured":
-        return { detail: `No [[worktree]] block for ${worktree.repo} in your sesh config` };
+      case "uncloned":
+        return { detail: `No checkout of ${worktree.repo} found on this machine` };
       case "missing":
         return { detail: "No worktree yet", button: { label: "Create worktree", run: open } };
       case "idle":
-        return { detail: `${worktree.path} · ready to open`, button: { label: "Open", run: open } };
+        return { detail: `${worktree.path} · ready to open`, button: { label: openLabel, run: open } };
       case "running":
-        return { detail: `${worktree.path} · session ${worktree.session} is running`, button: { label: "Open", run: open } };
+        return { detail: `${worktree.path} · session ${worktree.session} is running`, button: { label: openLabel, run: open } };
     }
   }
 
@@ -97,7 +110,7 @@ type View = {
       render({ ...status, ...describe(response.worktree) });
       return;
     }
-    const error = response.ok ? "sesh sent no worktree status" : response.error;
+    const error = response.ok ? "sesh sent no status" : response.error;
     const outdated = error.startsWith("unknown command");
     render({
       ...status,
@@ -118,7 +131,7 @@ type View = {
   async function check(announce: boolean): Promise<void> {
     if (opening) return;
     const current = ++lookup;
-    if (announce) render({ tone: "busy", connection: "sesh", detail: "Looking for a worktree…" });
+    if (announce) render({ tone: "busy", connection: "sesh", detail: "Looking for this repo…" });
     try {
       const reply = await send({ type: "status", url: location.href });
       if (current === lookup) showReply(reply);
@@ -145,7 +158,7 @@ type View = {
     if (message.type === "opening") {
       opening = true;
       lookup++;
-      render({ tone: "busy", connection: "sesh", detail: "Opening worktree…" });
+      render({ tone: "busy", connection: "sesh", detail: "Opening…" });
       return;
     }
     opening = false;
