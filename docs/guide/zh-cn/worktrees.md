@@ -103,7 +103,8 @@ application = "Helium"
 sesh worktree connect --browser   # 或：sesh wt c -b
 ```
 
-URL 中的 `org/repo`（或 GitLab 的 `group/project`）会按 `repo` 与您的 `[[worktree]]` 条目匹配。
+URL 中的 `org/repo`（或 GitLab 的 `group/project`）会按 `repo` 和主机与您的 `[[worktree]]` 条目匹配。
+未设置 `host` 的条目默认使用 `github.com`（设置 `forge = "gitlab"` 时为 `gitlab.com`），因此自托管实例需要设置 `host`。
 支持 GitHub 的 `/issues/N` 和 `/pull/N` 以及 GitLab 的 `/-/issues/N` 和 `/-/merge_requests/N`
 URL，包括自定义主机。仅限 macOS。
 

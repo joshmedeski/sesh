@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/oswrap"
 	"github.com/joshmedeski/sesh/v2/shell"
 )
@@ -15,6 +16,10 @@ type Jj interface {
 	Clone(url string, dest string, flags ...string) error
 	Fetch(repo string, flags ...string) (string, error)
 	RemoteAdd(repo, name, url string) (string, error)
+	// Remotes lists every git remote with its fetch URL.
+	Remotes(repo string) ([]model.Remote, error)
+	// GitDir returns the git directory that backs repo.
+	GitDir(repo string) (string, error)
 	WorkspaceAdd(repo, name, rev, target string) (string, error)
 	BookmarkCreate(workspace, name, rev string) (string, error)
 	New(workspace, rev string) (string, error)
@@ -79,4 +84,34 @@ func (j *RealJj) BookmarkCreate(workspace, name, rev string) (string, error) {
 
 func (j *RealJj) New(workspace, rev string) (string, error) {
 	return j.shell.CmdWithOutput("jj", "-R", workspace, "new", rev)
+}
+
+func (j *RealJj) Remotes(repo string) ([]model.Remote, error) {
+	out, err := j.shell.Cmd("jj", "-R", repo, "--ignore-working-copy", "git", "remote", "list")
+	if err != nil {
+		return nil, err
+	}
+	var remotes []model.Remote
+	for line := range strings.Lines(out) {
+		name, url, ok := strings.Cut(strings.TrimSpace(line), " ")
+		if !ok {
+			continue
+		}
+		url, _, _ = strings.Cut(url, " (push: ")
+		remotes = append(remotes, model.Remote{Name: name, URL: url})
+	}
+	return remotes, nil
+}
+
+func (j *RealJj) GitDir(repo string) (string, error) {
+	store := filepath.Join(repo, ".jj", "repo", "store")
+	target, err := j.os.ReadFile(filepath.Join(store, "git_target"))
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.FromSlash(strings.TrimSpace(string(target)))
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(store, dir)
+	}
+	return dir, nil
 }

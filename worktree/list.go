@@ -102,10 +102,10 @@ func (w *RealWorktree) List(opts model.WorktreeListOpts) ([]model.WorktreeEntry,
 // detecting the repo from the current directory.
 func (w *RealWorktree) resolveListConfig(opts model.WorktreeListOpts) (model.WorktreeConfig, error) {
 	if opts.Repo != "" {
-		return w.resolveConfig(opts.Repo)
+		return w.resolveConfig(model.Repo{Name: opts.Repo})
 	}
 	if opts.Path == "" {
-		return w.resolveConfig("")
+		return w.resolveConfig(model.Repo{})
 	}
 
 	wanted, err := w.home.ExpandPath(opts.Path)

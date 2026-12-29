@@ -36,6 +36,7 @@ func TestConfigStrategy(t *testing.T) {
 		nil,
 		nil,
 		nil,
+		nil,
 	}
 	mockTmux.On("AttachSession", mock.Anything).Return("attaching", nil)
 	mockZoxide.On("Add", mock.Anything).Return(nil)

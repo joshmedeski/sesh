@@ -110,7 +110,7 @@ func (w *RealWorktree) Connect(opts model.WorktreeConnectOpts) (string, error) {
 		opts = resolved
 	}
 
-	cfg, err := w.resolveConfig(opts.Repo)
+	cfg, err := w.resolveConfig(model.Repo{Host: opts.Host, Name: opts.Repo})
 	if err != nil {
 		return "", err
 	}
@@ -284,7 +284,8 @@ func (w *RealWorktree) resolveFromRef(opts model.WorktreeConnectOpts) (model.Wor
 		return opts, fmt.Errorf("could not parse an issue/PR/MR URL from %q", opts.Ref)
 	}
 	if opts.Repo == "" {
-		opts.Repo = repo
+		opts.Repo = repo.Name
+		opts.Host = repo.Host
 	}
 	opts.Number = number
 	opts.Pr = opts.Pr || isPR
@@ -396,14 +397,9 @@ func jjRevset(base string) string {
 	return remoteRevset(branch, remote)
 }
 
-func (w *RealWorktree) resolveConfig(repoOverride string) (model.WorktreeConfig, error) {
-	if repoOverride != "" {
-		for _, c := range w.config.WorktreeConfigs {
-			if strings.EqualFold(c.Repo, repoOverride) {
-				return c, nil
-			}
-		}
-		return model.WorktreeConfig{}, fmt.Errorf("no [[worktree]] config found for repo %q", repoOverride)
+func (w *RealWorktree) resolveConfig(wanted model.Repo) (model.WorktreeConfig, error) {
+	if wanted.Name != "" {
+		return w.configForRepo(wanted)
 	}
 
 	cwd, err := w.os.Getwd()
@@ -424,6 +420,35 @@ func (w *RealWorktree) resolveConfig(repoOverride string) (model.WorktreeConfig,
 		}
 	}
 	return model.WorktreeConfig{}, fmt.Errorf("no [[worktree]] config matches current repo %q", mainWt)
+}
+
+func (w *RealWorktree) configForRepo(wanted model.Repo) (model.WorktreeConfig, error) {
+	var matches []model.WorktreeConfig
+	var otherHost string
+	for _, c := range w.config.WorktreeConfigs {
+		host, err := forge.Host(c)
+		if err != nil {
+			continue
+		}
+		configured := model.NewRepo(host, c.Repo)
+		if configured.Same(wanted) {
+			if wanted.Host != "" || configured.Host == model.GithubHost {
+				return c, nil
+			}
+			matches = append(matches, c)
+		} else if strings.EqualFold(c.Repo, wanted.Name) {
+			otherHost = configured.Host
+		}
+	}
+	if len(matches) > 0 {
+		return matches[0], nil
+	}
+	if otherHost != "" {
+		return model.WorktreeConfig{}, fmt.Errorf(
+			"no [[worktree]] config found for repo %q on %s (the block for it uses %s; set `host` to change that)",
+			wanted.Name, wanted.Host, otherHost)
+	}
+	return model.WorktreeConfig{}, fmt.Errorf("no [[worktree]] config found for repo %q", wanted.Name)
 }
 
 func (w *RealWorktree) repoRoot(cwd string) (string, error) {
@@ -587,18 +612,18 @@ func firstIssueRef(text string) int {
 var githubRefRe = regexp.MustCompile(`(?:^|https?://)(?:www\.)?github\.com/([^/]+/[^/]+)/(issues|pull)/(\d+)`)
 
 var (
-	gitlabRefRe = regexp.MustCompile(`(?:^|https?://)[^/\s:]+(?::\d+)?/([^\s?#]+?)/-/(issues|merge_requests)/(\d+)`)
-	forgeRefRe  = regexp.MustCompile(`(?:^|https?://)[^/\s:]+(?::\d+)?/([^/\s]+/[^/\s]+)/(issues|pull)/(\d+)`)
+	gitlabRefRe = regexp.MustCompile(`(?:^|https?://)([^/\s:]+(?::\d+)?)/([^\s?#]+?)/-/(issues|merge_requests)/(\d+)`)
+	forgeRefRe  = regexp.MustCompile(`(?:^|https?://)([^/\s:]+(?::\d+)?)/([^/\s]+/[^/\s]+)/(issues|pull)/(\d+)`)
 )
 
-func parseForgeRef(rawURL string) (repo string, number int, isPR bool, ok bool) {
+func parseForgeRef(rawURL string) (repo model.Repo, number int, isPR bool, ok bool) {
 	for _, re := range []*regexp.Regexp{gitlabRefRe, forgeRefRe} {
 		if m := re.FindStringSubmatch(rawURL); m != nil {
-			n, err := strconv.Atoi(m[3])
-			return m[1], n, m[2] != "issues", err == nil
+			n, err := strconv.Atoi(m[4])
+			return model.NewRepo(m[1], m[2]), n, m[3] != "issues", err == nil
 		}
 	}
-	return "", 0, false, false
+	return model.Repo{}, 0, false, false
 }
 
 // ParseGitHubRef extracts repo, number, and kind from a GitHub issue/PR URL.
