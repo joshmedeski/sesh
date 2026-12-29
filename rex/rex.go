@@ -56,6 +56,7 @@ var (
 	_ mux.PaneReader           = (*Rex)(nil)
 	_ mux.Splitter             = (*Rex)(nil)
 	_ mux.TargetedLister       = (*Rex)(nil)
+	_ mux.TargetFocuser        = (*Rex)(nil)
 )
 
 func New(os oswrap.Os, shell shell.Shell, allHosts bool) *Rex {
@@ -192,8 +193,9 @@ func (r *Rex) allSnapshots() ([]snapshotSession, error) {
 }
 
 type rexWindow struct {
-	ID    string `json:"window_id"`
-	Label string `json:"label"`
+	ID       string   `json:"window_id"`
+	Label    string   `json:"label"`
+	BlockIDs []string `json:"block_ids"`
 }
 
 type windowList struct {

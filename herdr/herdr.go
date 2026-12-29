@@ -41,6 +41,7 @@ var (
 	_ mux.Mux           = (*Herdr)(nil)
 	_ mux.SessionKiller = (*Herdr)(nil)
 	_ mux.Splitter      = (*Herdr)(nil)
+	_ mux.TargetFocuser = (*Herdr)(nil)
 )
 
 // NewHerdr builds the backend. bin is the herdr executable used to attach;

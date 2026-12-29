@@ -61,6 +61,14 @@ type PaneNavigator interface {
 // ClientSwitcher moves a specific attached client, which is how sesh switches
 // sessions when it is launched from outside the multiplexer (a GUI launcher,
 // an osascript binding) and there is no current client to act on.
+type TargetFocuser interface {
+	// ResolveTarget finds the window or pane a target names. It reports false
+	// when target isn't written like one, and an error when it is but the
+	// window or pane doesn't exist.
+	ResolveTarget(target string) (model.MuxTarget, bool, error)
+	FocusTarget(target model.MuxTarget) error
+}
+
 type ClientSwitcher interface {
 	ListClients() ([]model.MuxClient, error)
 	// ResolveClient picks the client a switch should move, or "" when there is

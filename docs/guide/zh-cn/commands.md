@@ -212,6 +212,30 @@ number_jump = true
 number_jump_delay = "300ms"
 ```
 
+## 连接到窗口或窗格
+
+`sesh connect` 也接受确切的窗口或窗格。它会切换到所属的会话并聚焦该窗口或窗格：
+
+```sh
+sesh connect sesh:2
+sesh connect --switch "$TMUX_PANE"
+```
+
+| 多路复用器 | 窗格 | 窗口 | 按位置 |
+| --- | --- | --- | --- |
+| tmux | `%63`（`$TMUX_PANE`） | `@4` | `session:window` 或 `session:window.pane` |
+| Rex | `block:<id>`（`$REX_BLOCK`） | `window:<id>` | `session:window` |
+| herdr | `w1:p2` | `w1:t2` | `session:tab` |
+| herdr-app | `t7`（`$HC_TERMINAL_ID`）或 `p12` | 标签页 ID | `session:tab` |
+
+打开或关闭其他窗格时，ID 仍指向同一个窗格，因此适合在窗格中运行、稍后再返回该窗格的脚本，例如可点击的通知。在 Rex 上请使用完整的 ID。如果窗口或窗格已不存在，sesh 会报错退出且不会创建任何内容，因此您可以回退到会话：
+
+```sh
+sesh connect --switch "$REX_BLOCK" || sesh connect --switch my-session
+```
+
+如果会话、配置条目或目录与窗口或窗格同名，则前者优先。
+
 ## 连接到根目录
 
 在嵌套会话中工作时，您可能希望连接到 git worktree 或 git 存储库的根会话。为此，您可以将 `--root` 标志与 `sesh connect` 命令一起使用。
