@@ -1,6 +1,6 @@
 ---
 title: Integrations
-description: Use sesh from Raycast, Ulauncher, Walker, and coding agents
+description: Use sesh from your browser, Raycast, Ulauncher, Walker, and coding agents
 order: 11
 ---
 
@@ -14,6 +14,34 @@ Here are limitations to keep in mind:
 - The extension caches results for a few seconds, so it may not always be up to date
 
 <a title="Install sesh Raycast Extension" href="https://www.raycast.com/joshmedeski/sesh"><img src="https://www.raycast.com/joshmedeski/sesh/install_button@2x.png?v=1.1" height="64" alt="" style="height: 64px;"></a>
+
+## Browser extension
+
+The sesh extension opens the worktree for the issue or pull request you're looking at. Click its toolbar button, or press `⌘I` (`Ctrl+I` on Linux), and sesh switches to that worktree's session, creating the worktree first if it doesn't exist. It works on macOS and Linux with Chrome, Chromium, Brave, Edge, Vivaldi, and Helium, plus Arc and Ardia on macOS.
+
+The repo needs a `[[worktree]]` block, and the same GitHub and GitLab URLs work as for [`sesh worktree connect`](worktrees.md).
+
+The extension isn't in the Chrome Web Store yet, so build it from a checkout of the sesh repo (this needs [pnpm](https://pnpm.io)):
+
+```sh
+just ext-build
+sesh browser install
+```
+
+Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and pick the `extension` folder. In Ardia, use **Load Unpacked Extension** under **Settings › Profiles › Extensions** instead.
+
+Browsers keep extensions separate for each profile, so load it again in every profile you want to use it in. `sesh browser install` covers all of a browser's profiles at once.
+
+`sesh browser install` registers sesh with each browser it finds, so the browser can start it. The browser runs sesh only while it handles a click. Nothing stays running and no port is opened. Run the command again after you move sesh or change your `PATH`.
+
+The badge on the button shows the result: `✓` when the session opened, or `!` when something went wrong. Hover over the button to read the error.
+
+Things to set in your `sesh.toml`:
+
+- `terminal`, so sesh can bring your terminal to the front (macOS)
+- `multiplexer`, if you use anything other than tmux. The browser starts sesh outside your terminal, so `auto` always picks tmux
+
+To change the shortcut, open `chrome://extensions/shortcuts`. In Ardia, you can also get there from **Extension commands** under **Settings › Shortcuts**. While the extension is on, its shortcut replaces the page's own, such as `⌘I` for italics in a GitHub comment.
 
 ## Ulauncher Extension
 

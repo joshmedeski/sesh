@@ -1,6 +1,6 @@
 ---
 title: 集成
-description: 在 Raycast、Ulauncher、Walker 和编码 agent 中使用 sesh
+description: 在浏览器、Raycast、Ulauncher、Walker 和编码 agent 中使用 sesh
 order: 11
 ---
 
@@ -14,6 +14,34 @@ order: 11
 - 扩展会缓存几秒钟的结果，因此可能不总是最新的
 
 <a title="Install sesh Raycast Extension" href="https://www.raycast.com/joshmedeski/sesh"><img src="https://www.raycast.com/joshmedeski/sesh/install_button@2x.png?v=1.1" height="64" alt="" style="height: 64px;"></a>
+
+## 浏览器扩展
+
+sesh 扩展会打开您正在查看的 issue 或 pull request 对应的 worktree。点击工具栏按钮，或按 `⌘I`（Linux 上为 `Ctrl+I`），sesh 就会切换到该 worktree 的会话；如果 worktree 不存在，会先创建它。它支持 macOS 和 Linux 上的 Chrome、Chromium、Brave、Edge、Vivaldi 和 Helium，以及 macOS 上的 Arc 和 Ardia。
+
+仓库需要有 `[[worktree]]` 配置块，支持的 GitHub 和 GitLab URL 与 [`sesh worktree connect`](worktrees.md) 相同。
+
+该扩展尚未上架 Chrome 应用商店，因此请从 sesh 仓库的检出目录构建（需要 [pnpm](https://pnpm.io)）：
+
+```sh
+just ext-build
+sesh browser install
+```
+
+然后打开 `chrome://extensions`，启用 **Developer mode**，选择 **Load unpacked**，并选中 `extension` 文件夹。在 Ardia 中，请改用 **Settings › Profiles › Extensions** 下的 **Load Unpacked Extension**。
+
+浏览器会为每个配置文件单独保存扩展，因此请在每个要使用它的配置文件中分别加载。`sesh browser install` 一次即可覆盖浏览器的所有配置文件。
+
+`sesh browser install` 会在找到的每个浏览器中注册 sesh，使浏览器能够启动它。浏览器只在处理点击时运行 sesh，不会有常驻进程，也不会打开端口。移动 sesh 或更改 `PATH` 后，请重新运行该命令。
+
+按钮上的徽标会显示结果：`✓` 表示会话已打开，`!` 表示出错。将鼠标悬停在按钮上可查看错误信息。
+
+需要在 `sesh.toml` 中设置的选项：
+
+- `terminal`，让 sesh 能将您的终端置于最前面（macOS）
+- `multiplexer`，如果您使用的不是 tmux。浏览器在终端之外启动 sesh，因此 `auto` 总是选择 tmux
+
+要更改快捷键，请打开 `chrome://extensions/shortcuts`。在 Ardia 中，也可以通过 **Settings › Shortcuts** 下的 **Extension commands** 进入该页面。扩展启用时，它的快捷键会取代网页自身的快捷键，例如 GitHub 评论框中用于斜体的 `⌘I`。
 
 ## Ulauncher 扩展
 

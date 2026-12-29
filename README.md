@@ -177,7 +177,7 @@ See [Configuration](docs/guide/configuration.md) for autocomplete, naming, sorti
 
 ### Extensions
 
-[Use sesh outside the terminal](docs/guide/integrations.md) from Raycast, Ulauncher, or Walker.
+[Use sesh outside the terminal](docs/guide/integrations.md) from your browser, Raycast, Ulauncher, or Walker.
 
 ### Agent skill
 

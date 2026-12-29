@@ -1,0 +1,12 @@
+{
+  "request": {
+    "id": "2",
+    "cmd": "worktree.connect",
+    "url": "https://example.com"
+  },
+  "response": {
+    "id": "2",
+    "ok": false,
+    "error": "could not parse an issue/PR/MR URL from \"https://example.com\""
+  }
+}
