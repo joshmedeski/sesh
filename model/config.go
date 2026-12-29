@@ -125,8 +125,9 @@ type (
 	}
 
 	ScriptsConfig struct {
-		Target string `toml:"target"`
-		Keep   bool   `toml:"keep"`
+		Target   string            `toml:"target"`
+		Keep     bool              `toml:"keep"`
+		Defaults map[string]string `toml:"defaults"`
 	}
 
 	RexConfig struct {

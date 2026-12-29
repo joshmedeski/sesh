@@ -115,7 +115,7 @@
     },
     "scripts": {
       "type": "object",
-      "description": "Defaults for `sesh scripts run` and `sesh scripts picker`",
+      "description": "Settings for `sesh scripts`, and scripts available in every session",
       "additionalProperties": false,
       "properties": {
         "target": {
@@ -128,6 +128,11 @@
           "type": "boolean",
           "description": "Keep the split or window open after the script succeeds. In the picker, ctrl+enter flips it for one run",
           "default": false
+        },
+        "defaults": {
+          "type": "object",
+          "description": "Scripts for `sesh scripts` available in every session, keyed by name, e.g. { git = \"lazygit\" }. A [[session]], [[worktree]] or detected script (justfile, Makefile, package.json) with the same name replaces it",
+          "additionalProperties": { "type": "string" }
         }
       }
     },
