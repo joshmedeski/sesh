@@ -496,7 +496,7 @@ func (w *RealWorktree) worktreeRoot(cfg model.WorktreeConfig, repoPath string) s
 
 func (w *RealWorktree) BrowseURL(sessionPath string, pr bool) (string, error) {
 	if sessionPath == "" {
-		return "", fmt.Errorf("no focused tmux session")
+		return "", fmt.Errorf("no focused session")
 	}
 	cfg, number, isExplicitPr, dir, ok := w.worktreeAt(sessionPath)
 	if !ok {

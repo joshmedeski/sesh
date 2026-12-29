@@ -146,8 +146,8 @@ sesh worktree connect --clipboard   # 或：sesh wt c -l
 
 ## 在浏览器中打开 worktree 的 issue 或 PR
 
-`sesh worktree browse` 方向相反：从您当前聚焦的 tmux 会话出发，打开该 worktree 所属的 issue。
-在 tmux 内部它使用调用所在的会话；从外部（Leader Key 或 Raycast 绑定）调用时，它使用 sesh 解析出的客户端上的会话。
+`sesh worktree browse` 方向相反：从您当前聚焦的会话出发，打开该 worktree 所属的 issue。
+在 tmux 或 Rex 内部它使用调用所在的会话；从外部（Leader Key 或 Raycast 绑定）调用时，它使用 sesh 解析出的客户端上的会话。
 
 ```bash
 sesh worktree browse           # 打开 https://github.com/<repo>/issues/<n>
@@ -157,6 +157,8 @@ sesh worktree browse --print   # 打印 URL 而不是打开它
 
 设置了 `[browser].application` 时（macOS），URL 会在该应用中打开，否则在系统默认浏览器中打开。
 当编号是 PR 时，GitHub 会将 `/issues/<n>` 重定向到 `/pull/<n>`，因此他人 PR 的检出无需 `--pr` 也能正常工作。
+
+在 Rex 中，[插件](multiplexers.md#rex-插件)将它绑定到 <kbd>cmd+i</kbd>。
 
 ## 列出 worktree 及其 issue 标题
 
