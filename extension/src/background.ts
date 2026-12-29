@@ -1,19 +1,31 @@
-import { HOST_NAME, type Request, type Response } from "./protocol.js";
+import {
+  HOST_NAME,
+  type PageMessage,
+  type Reply,
+  type Request,
+  type TabMessage,
+} from "./protocol.js";
 
 const SUCCESS_BADGE_MS = 3000;
 const DEFAULT_TITLE = "Open worktree in sesh";
 
 const inFlight = new Set<number>();
 
-async function send(request: Request): Promise<Response> {
+async function send(cmd: Request["cmd"], url: string): Promise<Reply> {
+  const request: Request = { id: crypto.randomUUID(), cmd, url };
   try {
-    const response: Response = await chrome.runtime.sendNativeMessage(HOST_NAME, request);
-    return response;
+    return {
+      connected: true,
+      response: await chrome.runtime.sendNativeMessage(HOST_NAME, request),
+    };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     return {
-      ok: false,
-      error: /not found|forbidden/i.test(reason) ? `${reason} Run "sesh browser install".` : reason,
+      connected: false,
+      response: {
+        ok: false,
+        error: /not found|forbidden/i.test(reason) ? `${reason} Run "sesh browser install".` : reason,
+      },
     };
   }
 }
@@ -26,14 +38,20 @@ async function showBadge(tabId: number, text: string, color: string, title: stri
   ]);
 }
 
+async function notifyPage(tabId: number, message: TabMessage): Promise<void> {
+  await chrome.tabs.sendMessage(tabId, message).catch(() => undefined);
+}
+
 async function openWorktree(tabId: number, url: string): Promise<void> {
   if (inFlight.has(tabId)) return;
   inFlight.add(tabId);
   try {
+    void notifyPage(tabId, { type: "opening", url });
     await showBadge(tabId, "…", "#6e7781", "Opening worktree…");
-    const response = await send({ id: crypto.randomUUID(), cmd: "worktree.connect", url });
-    if (!response.ok) {
-      await showBadge(tabId, "!", "#cf222e", `sesh: ${response.error}`);
+    const reply = await send("worktree.connect", url);
+    void notifyPage(tabId, { type: "settled", url, reply });
+    if (!reply.response.ok) {
+      await showBadge(tabId, "!", "#cf222e", `sesh: ${reply.response.error}`);
       return;
     }
     await showBadge(tabId, "✓", "#1a7f37", DEFAULT_TITLE);
@@ -47,4 +65,13 @@ async function openWorktree(tabId: number, url: string): Promise<void> {
 
 chrome.action.onClicked.addListener((tab) => {
   if (tab.id !== undefined) void openWorktree(tab.id, tab.url ?? "");
+});
+
+chrome.runtime.onMessage.addListener((message: PageMessage, sender, reply: (reply: Reply) => void) => {
+  if (message.type === "status") {
+    void send("worktree.status", message.url).then(reply);
+    return true;
+  }
+  if (sender.tab?.id !== undefined) void openWorktree(sender.tab.id, message.url);
+  return false;
 });

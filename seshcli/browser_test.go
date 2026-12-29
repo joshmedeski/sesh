@@ -17,9 +17,24 @@ func TestConnectFromBrowserSwitchesToTheURL(t *testing.T) {
 	wt := worktree.NewMockWorktree(t)
 	wt.EXPECT().Connect(model.WorktreeConnectOpts{Ref: url, Switch: true}).Return("switched", nil)
 
-	message, err := connectFromBrowser(wt, nativehost.Request{URL: url})
+	res, err := connectFromBrowser(wt, nativehost.Request{URL: url})
 	require.NoError(t, err)
-	assert.Equal(t, "switched", message)
+	assert.Equal(t, "switched", res.Message)
+}
+
+func TestStatusForBrowser(t *testing.T) {
+	url := "https://github.com/joshmedeski/sesh/issues/456"
+	status := model.WorktreeStatus{State: model.WorktreeMissing, Repo: "joshmedeski/sesh"}
+	wt := worktree.NewMockWorktree(t)
+	wt.EXPECT().Status(url).Return(status, nil).Once()
+
+	res, err := statusForBrowser(wt, nativehost.Request{URL: url})
+	require.NoError(t, err)
+	assert.Equal(t, &status, res.Worktree)
+
+	wt.EXPECT().Status(url).Return(model.WorktreeStatus{}, assert.AnError)
+	_, err = statusForBrowser(wt, nativehost.Request{URL: url})
+	assert.ErrorIs(t, err, assert.AnError)
 }
 
 func TestConnectFromBrowserNeedsAURL(t *testing.T) {

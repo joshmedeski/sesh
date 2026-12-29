@@ -50,17 +50,20 @@ func TestServeMatchesTheExtensionProtocol(t *testing.T) {
 			var want Response
 			require.NoError(t, json.Unmarshal(fixture.Response, &want))
 			var got Request
-			handler := func(req Request) (string, error) {
+			handler := func(req Request) (Response, error) {
 				got = req
 				if !want.OK {
-					return "", errors.New(want.Error)
+					return Response{}, errors.New(want.Error)
 				}
-				return want.Message, nil
+				return Response{Message: want.Message, Worktree: want.Worktree}, nil
 			}
 
 			var out bytes.Buffer
 			input := frame(t, string(fixture.Request))
-			require.NoError(t, Serve(bytes.NewReader(input), &out, map[string]Handler{"worktree.connect": handler}))
+			require.NoError(t, Serve(bytes.NewReader(input), &out, map[string]Handler{
+				"worktree.connect": handler,
+				"worktree.status":  handler,
+			}))
 
 			request, err := json.Marshal(got)
 			require.NoError(t, err)
@@ -73,7 +76,7 @@ func TestServeMatchesTheExtensionProtocol(t *testing.T) {
 }
 
 func TestServeAnswersEveryRequestUntilEOF(t *testing.T) {
-	handlers := map[string]Handler{"echo": func(req Request) (string, error) { return req.URL, nil }}
+	handlers := map[string]Handler{"echo": func(req Request) (Response, error) { return Response{Message: req.URL}, nil }}
 	input := append(frame(t, `{"id":"1","cmd":"echo","url":"a"}`), frame(t, `{"id":"2","cmd":"echo","url":"b"}`)...)
 	assert.Equal(t, []Response{
 		{ID: "1", OK: true, Message: "a"},

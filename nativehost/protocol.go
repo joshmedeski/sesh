@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+
+	"github.com/joshmedeski/sesh/v2/model"
 )
 
 const maxMessageSize = 1 << 20
@@ -18,10 +20,11 @@ type Request struct {
 }
 
 type Response struct {
-	ID      string `json:"id,omitempty"`
-	OK      bool   `json:"ok"`
-	Message string `json:"message,omitempty"`
-	Error   string `json:"error,omitempty"`
+	ID       string                `json:"id,omitempty"`
+	OK       bool                  `json:"ok"`
+	Message  string                `json:"message,omitempty"`
+	Worktree *model.WorktreeStatus `json:"worktree,omitempty"`
+	Error    string                `json:"error,omitempty"`
 }
 
 func readMessage(r io.Reader) ([]byte, error) {

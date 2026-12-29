@@ -34,7 +34,9 @@ Browsers keep extensions separate for each profile, so load it again in every pr
 
 `sesh browser install` registers sesh with each browser it finds, so the browser can start it. The browser runs sesh only while it handles a click. Nothing stays running and no port is opened. Run the command again after you move sesh or change your `PATH`.
 
-The badge on the button shows the result: `✓` when the session opened, or `!` when something went wrong. Hover over the button to read the error.
+On GitHub issue and pull request pages, a bar at the bottom shows whether the browser can reach sesh and whether the worktree exists. sesh looks it up when the page loads and again when you come back to the tab, without changing anything on your computer. Use the button in the bar to open the worktree, or to create it if there isn't one yet.
+
+The badge on the toolbar button shows the result: `✓` when the session opened, or `!` when something went wrong. Hover over the button to read the error.
 
 Things to set in your `sesh.toml`:
 

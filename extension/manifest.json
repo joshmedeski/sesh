@@ -7,6 +7,9 @@
   "icons": { "48": "icons/48.png", "128": "icons/128.png" },
   "permissions": ["activeTab", "nativeMessaging"],
   "background": { "service_worker": "dist/background.js", "type": "module" },
+  "content_scripts": [
+    { "matches": ["https://github.com/*"], "js": ["dist/content.js"], "run_at": "document_end" }
+  ],
   "action": { "default_title": "Open worktree in sesh", "default_icon": "icons/48.png" },
   "commands": {
     "_execute_action": {

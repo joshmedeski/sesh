@@ -106,14 +106,18 @@ func newBrowserHostCommand(base *BaseDeps) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return nativehost.Serve(in, out, map[string]nativehost.Handler{
-				"worktree.connect": func(req nativehost.Request) (string, error) {
+			withWorktree := func(handle func(worktree.Worktree, nativehost.Request) (nativehost.Response, error)) nativehost.Handler {
+				return func(req nativehost.Request) (nativehost.Response, error) {
 					deps, err := buildDeps(cmd, base)
 					if err != nil {
-						return "", err
+						return nativehost.Response{}, err
 					}
-					return connectFromBrowser(deps.Worktree, req)
-				},
+					return handle(deps.Worktree, req)
+				}
+			}
+			return nativehost.Serve(in, out, map[string]nativehost.Handler{
+				"worktree.connect": withWorktree(connectFromBrowser),
+				"worktree.status":  withWorktree(statusForBrowser),
 			})
 		},
 	}
@@ -129,9 +133,18 @@ func takeStdio() (io.Reader, io.Writer, error) {
 	return in, out, nil
 }
 
-func connectFromBrowser(wt worktree.Worktree, req nativehost.Request) (string, error) {
+func connectFromBrowser(wt worktree.Worktree, req nativehost.Request) (nativehost.Response, error) {
 	if req.URL == "" {
-		return "", errors.New("this page has no URL to open a worktree from")
+		return nativehost.Response{}, errors.New("this page has no URL to open a worktree from")
 	}
-	return wt.Connect(model.WorktreeConnectOpts{Ref: req.URL, Switch: true})
+	message, err := wt.Connect(model.WorktreeConnectOpts{Ref: req.URL, Switch: true})
+	return nativehost.Response{Message: message}, err
+}
+
+func statusForBrowser(wt worktree.Worktree, req nativehost.Request) (nativehost.Response, error) {
+	status, err := wt.Status(req.URL)
+	if err != nil {
+		return nativehost.Response{}, err
+	}
+	return nativehost.Response{Worktree: &status}, nil
 }

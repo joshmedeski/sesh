@@ -23,6 +23,9 @@ import (
 type Worktree interface {
 	// Connect attaches to the worktree for an issue/PR, adding it if absent.
 	Connect(opts model.WorktreeConnectOpts) (string, error)
+	// Status reports whether the worktree Connect would open for an issue/PR URL
+	// exists and has a running session, without creating or changing anything.
+	Status(ref string) (model.WorktreeStatus, error)
 	// List returns the worktrees for a repo, each paired with its issue title.
 	List(opts model.WorktreeListOpts) ([]model.WorktreeEntry, error)
 	// BrowseURL returns the GitHub URL for the worktree containing
@@ -448,7 +451,7 @@ func (w *RealWorktree) configForRepo(wanted model.Repo) (model.WorktreeConfig, e
 			"no [[worktree]] config found for repo %q on %s (the block for it uses %s; set `host` to change that)",
 			wanted.Name, wanted.Host, otherHost)
 	}
-	return model.WorktreeConfig{}, fmt.Errorf("no [[worktree]] config found for repo %q", wanted.Name)
+	return model.WorktreeConfig{}, unconfiguredRepoError(wanted.Name)
 }
 
 func (w *RealWorktree) repoRoot(cwd string) (string, error) {

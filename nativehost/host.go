@@ -7,8 +7,8 @@ import (
 	"io"
 )
 
-// Handler runs one command and returns the message to show for it.
-type Handler func(Request) (string, error)
+// Handler runs one command and returns its result. Serve fills in ID, OK and Error.
+type Handler func(Request) (Response, error)
 
 // Serve answers requests from in until the browser closes it.
 func Serve(in io.Reader, out io.Writer, handlers map[string]Handler) error {
@@ -35,9 +35,10 @@ func respond(body []byte, handlers map[string]Handler) Response {
 	if !ok {
 		return Response{ID: req.ID, Error: fmt.Sprintf("unknown command %q", req.Cmd)}
 	}
-	message, err := handle(req)
+	res, err := handle(req)
 	if err != nil {
 		return Response{ID: req.ID, Error: err.Error()}
 	}
-	return Response{ID: req.ID, OK: true, Message: message}
+	res.ID, res.OK = req.ID, true
+	return res
 }
