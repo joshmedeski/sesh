@@ -104,6 +104,7 @@ require("sesh").setup({
     last = "cmd+l",
     root = "cmd+9",
     scripts = "cmd+r",
+    browse = "cmd+i",
   },
 })
 ```
@@ -120,6 +121,7 @@ On every config load the loader runs `sesh rex lua`, which prints the plugin bui
 | `sesh_last` | `last` | Runs `sesh last`. |
 | `sesh_root` | `root` | Connects to the session for the focused pane's git root. |
 | `sesh_scripts` | `scripts` | Picks one of the current session's scripts and runs it with `sesh scripts run`. A session with no scripts shows a toast instead. |
+| `sesh_browse` | `browse` | Opens the issue or pull request of the worktree the focused pane is in, with `sesh worktree browse`. A pane outside a worktree shows a toast instead. |
 | `sesh_kill` | `kill` | Lists the running sessions in the command palette and kills the one you pick. The list stays open so you can kill another. |
 
 The plugin binds only the keys listed in `keys`, so change or delete any of them. `cmd+k` replaces Rex's own Change Session. The action names are stable, so you can also bind them anywhere in `init.lua` with `rex.bind` or run them with `rex do sesh_picker`.

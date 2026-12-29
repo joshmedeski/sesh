@@ -10,6 +10,7 @@ M.actions = {
 	root = "sesh_root",
 	scripts = "sesh_scripts",
 	kill = "sesh_kill",
+	browse = "sesh_browse",
 }
 
 M.pickers = { "picker", "worktree_picker", "url", "scripts" }
@@ -498,6 +499,20 @@ local function register(opts)
 			if name then
 				run(ctx, append({ "scripts", "run", name }, opts.scripts.args))
 			end
+		end,
+	})
+
+	rex.action({
+		name = M.actions.browse,
+		title = "Sesh Open Issue in Browser",
+		category = "Sessions",
+		run = function(ctx)
+			if not ctx.server then
+				run(ctx, { "worktree", "browse" })
+				return
+			end
+			local url = run(ctx, { "worktree", "browse", "--print" }):gsub("%s+$", "")
+			run({ client_id = ctx.client_id }, { "url", "--", url })
 		end,
 	})
 

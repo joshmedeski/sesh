@@ -1,6 +1,6 @@
 ---
 title: 集成
-description: 在 Raycast、Ulauncher、Walker 和编码 agent 中使用 sesh
+description: 在浏览器、Raycast、Ulauncher、Walker 和编码 agent 中使用 sesh
 order: 11
 ---
 
@@ -14,6 +14,10 @@ order: 11
 - 扩展会缓存几秒钟的结果，因此可能不总是最新的
 
 <a title="Install sesh Raycast Extension" href="https://www.raycast.com/joshmedeski/sesh"><img src="https://www.raycast.com/joshmedeski/sesh/install_button@2x.png?v=1.1" height="64" alt="" style="height: 64px;"></a>
+
+## 浏览器扩展
+
+在终端中打开您正在查看的 GitHub 仓库、issue 或 pull request。安装方法和工作原理请参阅[浏览器扩展](browser-extension.md)。
 
 ## Ulauncher 扩展
 

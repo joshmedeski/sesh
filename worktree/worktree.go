@@ -23,6 +23,9 @@ import (
 type Worktree interface {
 	// Connect attaches to the worktree for an issue/PR, adding it if absent.
 	Connect(opts model.WorktreeConnectOpts) (string, error)
+	// Status reports whether the worktree Connect would open for an issue/PR URL
+	// exists and has a running session, without creating or changing anything.
+	Status(ref string) (model.WorktreeStatus, error)
 	// List returns the worktrees for a repo, each paired with its issue title.
 	List(opts model.WorktreeListOpts) ([]model.WorktreeEntry, error)
 	// BrowseURL returns the GitHub URL for the worktree containing
@@ -53,7 +56,8 @@ type RealWorktree struct {
 	path      pathwrap.Path
 	// issues caches fetched issue titles so listing worktrees does not hit
 	// the network on every keystroke-adjacent invocation.
-	issues *cache.Namespace[forge.Issue]
+	issues   *cache.Namespace[forge.Issue]
+	prIssues *cache.Namespace[int]
 }
 
 func NewWorktree(
@@ -68,8 +72,9 @@ func NewWorktree(
 	os oswrap.Os,
 	p pathwrap.Path,
 	issues *cache.Namespace[forge.Issue],
+	prIssues *cache.Namespace[int],
 ) Worktree {
-	return &RealWorktree{config, g, j, f, c, b, cb, h, os, p, issues}
+	return &RealWorktree{config, g, j, f, c, b, cb, h, os, p, issues, prIssues}
 }
 
 func (w *RealWorktree) ForgeFromConfig(cfg model.WorktreeConfig) (forge.Forge, error) {
@@ -120,65 +125,11 @@ func (w *RealWorktree) Connect(opts model.WorktreeConnectOpts) (string, error) {
 		return "", err
 	}
 
-	isJj := w.isJj(repoPath)
-	if fetchEnabled(cfg) {
-		if isJj {
-			_, _ = w.jj.Fetch(repoPath)
-		} else {
-			_, _ = w.git.Fetch(repoPath)
-		}
-	}
-
-	plan, err := w.planConnect(cfg, opts)
-	if err != nil {
-		return "", err
-	}
-
-	f, err := w.ForgeFromConfig(cfg)
-	if err != nil {
-		return "", err
-	}
-	root := w.worktreeRoot(cfg, repoPath)
-	target := w.path.Join(root, f.WorktreeName(plan.key, plan.prCheckout))
-
-	host, err := forge.Host(cfg)
-	if err != nil {
-		return "", err
-	}
 	created := false
-	if _, statErr := w.os.Stat(target); statErr == nil {
-		// Existing worktree: refresh a PR checkout, then reconnect.
-		if plan.prCheckout && isJj {
-			if err := w.jjRefreshPr(repoPath, target, host, plan.pr); err != nil {
-				return "", err
-			}
-		} else if plan.prCheckout {
-			if _, err := f.PrCheckout(target, host, cfg.Repo, opts.Number); err != nil {
-				return "", err
-			}
-			_, _ = w.git.Pull(target)
-		}
-	} else {
-		created = true
-		if err := w.os.MkdirAll(root, 0o755); err != nil {
+	target, exists := w.existingWorktree(cfg, repoPath, opts)
+	if !exists {
+		if target, created, err = w.prepareWorktree(cfg, repoPath, opts); err != nil {
 			return "", err
-		}
-		if isJj {
-			if err := w.jjAdd(cfg, repoPath, target, plan); err != nil {
-				return "", err
-			}
-		} else if plan.prCheckout {
-			if _, err := w.git.WorktreeAddDetached(repoPath, target, baseBranch(cfg)); err != nil {
-				return "", err
-			}
-			if _, err := f.PrCheckout(target, host, cfg.Repo, opts.Number); err != nil {
-				return "", err
-			}
-		} else {
-			branch := renderBranch(cfg, plan.key)
-			if _, err := w.git.WorktreeAdd(repoPath, target, branch, baseBranch(cfg)); err != nil {
-				return "", err
-			}
 		}
 	}
 
@@ -213,6 +164,72 @@ func (w *RealWorktree) Connect(opts model.WorktreeConnectOpts) (string, error) {
 		Background:  opts.Background,
 		KillSession: opts.KillSession,
 	})
+}
+
+func (w *RealWorktree) prepareWorktree(cfg model.WorktreeConfig, repoPath string, opts model.WorktreeConnectOpts) (string, bool, error) {
+	isJj := w.isJj(repoPath)
+	if fetchEnabled(cfg) {
+		if isJj {
+			_, _ = w.jj.Fetch(repoPath)
+		} else {
+			_, _ = w.git.Fetch(repoPath)
+		}
+	}
+
+	plan, err := w.planConnect(cfg, opts)
+	if err != nil {
+		return "", false, err
+	}
+
+	f, err := w.ForgeFromConfig(cfg)
+	if err != nil {
+		return "", false, err
+	}
+	root := w.worktreeRoot(cfg, repoPath)
+	target := w.path.Join(root, f.WorktreeName(plan.key, plan.prCheckout))
+
+	host, err := forge.Host(cfg)
+	if err != nil {
+		return "", false, err
+	}
+	created := false
+	if _, statErr := w.os.Stat(target); statErr == nil {
+		// Existing worktree: refresh a PR checkout, then reconnect.
+		if plan.prCheckout && isJj {
+			if err := w.jjRefreshPr(repoPath, target, host, plan.pr); err != nil {
+				return "", false, err
+			}
+		} else if plan.prCheckout {
+			if _, err := f.PrCheckout(target, host, cfg.Repo, opts.Number); err != nil {
+				return "", false, err
+			}
+			_, _ = w.git.Pull(target)
+		}
+	} else {
+		created = true
+		if err := w.os.MkdirAll(root, 0o755); err != nil {
+			return "", false, err
+		}
+		if isJj {
+			if err := w.jjAdd(cfg, repoPath, target, plan); err != nil {
+				return "", false, err
+			}
+		} else if plan.prCheckout {
+			if _, err := w.git.WorktreeAddDetached(repoPath, target, baseBranch(cfg)); err != nil {
+				return "", false, err
+			}
+			if _, err := f.PrCheckout(target, host, cfg.Repo, opts.Number); err != nil {
+				return "", false, err
+			}
+		} else {
+			branch := renderBranch(cfg, plan.key)
+			if _, err := w.git.WorktreeAdd(repoPath, target, branch, baseBranch(cfg)); err != nil {
+				return "", false, err
+			}
+		}
+	}
+
+	return target, created, nil
 }
 
 func commandProgram(command string) string {
@@ -315,6 +332,7 @@ func (w *RealWorktree) planConnect(cfg model.WorktreeConfig, opts model.Worktree
 		return connectPlan{}, err
 	}
 	if pr.Author != "" && pr.Author != me {
+		w.rememberPrIssue(host, cfg.Repo, opts.Number, 0)
 		// Foreign PR: detached checkout keyed on the PR number.
 		return connectPlan{key: opts.Number, prCheckout: true, pr: pr}, nil
 	}
@@ -326,6 +344,7 @@ func (w *RealWorktree) planConnect(cfg model.WorktreeConfig, opts model.Worktree
 	} else {
 		issue = firstIssueRef(pr.Title + "\n" + pr.Body)
 	}
+	w.rememberPrIssue(host, cfg.Repo, opts.Number, issue)
 	if issue > 0 {
 		return connectPlan{key: issue, prCheckout: false}, nil
 	}
@@ -448,7 +467,7 @@ func (w *RealWorktree) configForRepo(wanted model.Repo) (model.WorktreeConfig, e
 			"no [[worktree]] config found for repo %q on %s (the block for it uses %s; set `host` to change that)",
 			wanted.Name, wanted.Host, otherHost)
 	}
-	return model.WorktreeConfig{}, fmt.Errorf("no [[worktree]] config found for repo %q", wanted.Name)
+	return model.WorktreeConfig{}, UnconfiguredRepoError(wanted.Name)
 }
 
 func (w *RealWorktree) repoRoot(cwd string) (string, error) {
@@ -493,7 +512,7 @@ func (w *RealWorktree) worktreeRoot(cfg model.WorktreeConfig, repoPath string) s
 
 func (w *RealWorktree) BrowseURL(sessionPath string, pr bool) (string, error) {
 	if sessionPath == "" {
-		return "", fmt.Errorf("no focused tmux session")
+		return "", fmt.Errorf("no focused session")
 	}
 	cfg, number, isExplicitPr, dir, ok := w.worktreeAt(sessionPath)
 	if !ok {
@@ -615,6 +634,12 @@ var (
 	gitlabRefRe = regexp.MustCompile(`(?:^|https?://)([^/\s:]+(?::\d+)?)/([^\s?#]+?)/-/(issues|merge_requests)/(\d+)`)
 	forgeRefRe  = regexp.MustCompile(`(?:^|https?://)([^/\s:]+(?::\d+)?)/([^/\s]+/[^/\s]+)/(issues|pull)/(\d+)`)
 )
+
+// IsRef reports whether rawURL points at an issue, pull request or merge request.
+func IsRef(rawURL string) bool {
+	_, _, _, ok := parseForgeRef(rawURL)
+	return ok
+}
 
 func parseForgeRef(rawURL string) (repo model.Repo, number int, isPR bool, ok bool) {
 	for _, re := range []*regexp.Regexp{gitlabRefRe, forgeRefRe} {

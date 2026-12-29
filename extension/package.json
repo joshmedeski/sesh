@@ -1,0 +1,14 @@
+{
+  "name": "sesh-browser-extension",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.14.0",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.3.10",
+    "typescript": "7.1.2"
+  }
+}

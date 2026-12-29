@@ -319,6 +319,7 @@ func TestCachingLister_DelegatesTheOtherListerMethods(t *testing.T) {
 	session := model.SeshSession{Src: "running", Name: "test"}
 	inner.On("FindMuxSession", "test").Return(session, true)
 	inner.On("FindMuxSessionByBase", "test").Return(session, true)
+	inner.On("FindMuxSessionByPath", "/path").Return(session, true)
 	inner.On("GetAttachedMuxSession").Return(session, true)
 	inner.On("GetLastMuxSession").Return(session, true)
 	inner.On("FindConfigSession", "test").Return(session, true)
@@ -333,6 +334,8 @@ func TestCachingLister_DelegatesTheOtherListerMethods(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, "test", s.Name)
 	_, ok = cl.FindMuxSessionByBase("test")
+	assert.True(t, ok)
+	_, ok = cl.FindMuxSessionByPath("/path")
 	assert.True(t, ok)
 	_, ok = cl.GetAttachedMuxSession()
 	assert.True(t, ok)

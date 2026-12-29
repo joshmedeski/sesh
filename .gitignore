@@ -32,3 +32,4 @@ share/
 
 # Local benchmark runs charted by `just bench-compare`
 .bench/
+node_modules/

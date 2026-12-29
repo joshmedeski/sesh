@@ -112,6 +112,12 @@ For a picker that replaces the current session, bind it next to your usual one:
 bind-key "X" display-popup -E -w 40% -h 50% "sesh picker -k"
 ```
 
+## Reconnect to a renamed session
+
+Connecting to a directory reuses its running session even after you rename the session. Sesh looks for a session with the directory's usual name first, then for one whose directory matches. If several match, it picks the most recently used. The same goes for `sesh worktree connect` and the browser extension.
+
+Sessions defined in `sesh.toml` are only matched by name. In Rex and the herdr terminal UI, a session's directory is the one its active pane is in, so a renamed session isn't found while that pane is somewhere else. Sesh also skips the session you're in there, so that `sesh connect .` can start a new session after you `cd`.
+
 ## Run project scripts
 
 `sesh scripts` finds the project scripts in the current session's directory and runs them there. It looks in these sources, in order:

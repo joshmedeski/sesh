@@ -1,6 +1,6 @@
 ---
 title: Integrations
-description: Use sesh from Raycast, Ulauncher, Walker, and coding agents
+description: Use sesh from your browser, Raycast, Ulauncher, Walker, and coding agents
 order: 11
 ---
 
@@ -14,6 +14,10 @@ Here are limitations to keep in mind:
 - The extension caches results for a few seconds, so it may not always be up to date
 
 <a title="Install sesh Raycast Extension" href="https://www.raycast.com/joshmedeski/sesh"><img src="https://www.raycast.com/joshmedeski/sesh/install_button@2x.png?v=1.1" height="64" alt="" style="height: 64px;"></a>
+
+## Browser extension
+
+Open the GitHub repo, issue, or pull request you're looking at in your terminal. See [Browser extension](browser-extension.md) for how to install it and how it works.
 
 ## Ulauncher Extension
 

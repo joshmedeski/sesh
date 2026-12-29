@@ -248,6 +248,10 @@ func (cl *CachingLister) FindMuxSessionByBase(base string) (model.SeshSession, b
 	return cl.inner.FindMuxSessionByBase(base)
 }
 
+func (cl *CachingLister) FindMuxSessionByPath(path string) (model.SeshSession, bool) {
+	return cl.inner.FindMuxSessionByPath(path)
+}
+
 func (cl *CachingLister) GetAttachedMuxSession() (model.SeshSession, bool) {
 	return cl.inner.GetAttachedMuxSession()
 }

@@ -48,7 +48,7 @@ func TestConnectFromClipboardIssueURL(t *testing.T) {
 	mGit.EXPECT().WorktreeAdd("/repo", wPath, "jam/2345-1", "origin/main").Return("", nil)
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "nu_install"}).Return("", nil)
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{FromClipboard: true, Switch: true})
 	require.NoError(t, err)
 }
@@ -84,7 +84,7 @@ func TestConnectFromClipboardPRURL(t *testing.T) {
 	mGh.EXPECT().PrCheckout(wPath, "github.com", "nutiliti/nutiliti", 678).Return("", nil)
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "nu_install"}).Return("", nil)
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{FromClipboard: true, Switch: true})
 	require.NoError(t, err)
 }
@@ -118,7 +118,7 @@ func TestConnectFromClipboardBareNumber(t *testing.T) {
 	mGit.EXPECT().WorktreeAdd("/repo", wPath, "jam/2345-1", "origin/main").Return("", nil)
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "nu_install"}).Return("", nil)
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{
 		FromClipboard: true,
 		Repo:          "nutiliti/nutiliti",
@@ -160,7 +160,7 @@ func TestConnectFromClipboardRepoOverrideWins(t *testing.T) {
 	mGit.EXPECT().WorktreeAdd("/repo", wPath, "jam/2345-1", "origin/main").Return("", nil)
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "nu_install"}).Return("", nil)
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{
 		FromClipboard: true,
 		Repo:          "nutiliti/nutiliti",
@@ -208,7 +208,7 @@ func TestConnectFromClipboardBareNumberWithoutRepo(t *testing.T) {
 	mGit.EXPECT().WorktreeAdd("/repo", wPath, "jam/2345-1", "origin/main").Return("", nil)
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "nu_install"}).Return("", nil)
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{FromClipboard: true, Switch: true})
 	require.NoError(t, err)
 }
@@ -221,7 +221,7 @@ func TestConnectFromClipboardUnparseableURL(t *testing.T) {
 		nuConfig(),
 		git.NewMockGit(t), jj.NewMockJj(t), forgeResolver(forge.NewMockForge(t)), connector.NewMockConnector(t),
 		browser.NewMockBrowser(t), mClipboard, home.NewHome(oswrap.NewMockOs(t)), oswrap.NewMockOs(t),
-		pathwrap.NewPath(), testIssueCache(t),
+		pathwrap.NewPath(), testIssueCache(t), testPrIssueCache(t),
 	)
 	_, err := w.Connect(model.WorktreeConnectOpts{FromClipboard: true})
 	require.EqualError(t, err, "could not parse an issue/PR/MR URL from \"https://example.com/\"")
@@ -237,7 +237,7 @@ func TestConnectFromClipboardReadError(t *testing.T) {
 		nuConfig(),
 		git.NewMockGit(t), jj.NewMockJj(t), forgeResolver(forge.NewMockForge(t)), connector.NewMockConnector(t),
 		browser.NewMockBrowser(t), mClipboard, home.NewHome(oswrap.NewMockOs(t)), oswrap.NewMockOs(t),
-		pathwrap.NewPath(), testIssueCache(t),
+		pathwrap.NewPath(), testIssueCache(t), testPrIssueCache(t),
 	)
 	_, err := w.Connect(model.WorktreeConnectOpts{FromClipboard: true})
 	require.EqualError(t, err, "clipboard unavailable")

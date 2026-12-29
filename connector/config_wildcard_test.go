@@ -12,6 +12,7 @@ import (
 	"github.com/joshmedeski/sesh/v2/tmux"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 )
 
 func TestConfigWildcardStrategy(t *testing.T) {
@@ -48,6 +49,7 @@ func TestConfigWildcardStrategy(t *testing.T) {
 		}, true)
 		mockNamer.On("Name", "/Users/test/projects/myapp").Return("myapp", nil)
 		mockLister.On("FindMuxSessionByBase", "myapp").Return(model.SeshSession{}, false)
+		mockLister.On("FindMuxSessionByPath", mock.Anything).Return(model.SeshSession{}, false)
 
 		connection, err := configWildcardStrategy(c, "~/projects/myapp")
 		assert.Nil(t, err)
@@ -70,6 +72,7 @@ func TestConfigWildcardStrategy(t *testing.T) {
 		}, true)
 		mockNamer.On("Name", "/Users/test/dev/my-app-dir").Return("my-app-dir", nil)
 		mockLister.On("FindMuxSessionByBase", "my-app-dir").Return(model.SeshSession{}, false)
+		mockLister.On("FindMuxSessionByPath", mock.Anything).Return(model.SeshSession{}, false)
 
 		connection, err := configWildcardStrategy(c, "dev/my-app-dir")
 		assert.Nil(t, err)
@@ -87,6 +90,7 @@ func TestConfigWildcardStrategy(t *testing.T) {
 		}, true)
 		mockNamer.On("Name", "/Users/test/projects/quiet").Return("quiet", nil)
 		mockLister.On("FindMuxSessionByBase", "quiet").Return(model.SeshSession{}, false)
+		mockLister.On("FindMuxSessionByPath", mock.Anything).Return(model.SeshSession{}, false)
 
 		connection, err := configWildcardStrategy(c, "~/projects/quiet")
 		assert.Nil(t, err)

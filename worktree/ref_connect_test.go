@@ -46,7 +46,7 @@ func TestConnectFromRefIssueURL(t *testing.T) {
 	mGit.EXPECT().WorktreeAdd("/repo", wPath, "jam/2345-1", "origin/main").Return("", nil)
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "nu_install"}).Return("", nil)
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{
 		Ref:    "https://github.com/nutiliti/nutiliti/issues/2345",
 		Switch: true,
@@ -82,7 +82,7 @@ func TestConnectFromRefRepoOverrideWins(t *testing.T) {
 	mGit.EXPECT().WorktreeAdd("/repo", wPath, "jam/2345-1", "origin/main").Return("", nil)
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "nu_install"}).Return("", nil)
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{
 		Ref:    "https://github.com/someone/other/issues/2345",
 		Repo:   "nutiliti/nutiliti",
@@ -121,7 +121,7 @@ func TestConnectFromRefPRURL(t *testing.T) {
 	mGh.EXPECT().PrCheckout(wPath, "github.com", "nutiliti/nutiliti", 678).Return("", nil)
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "nu_install"}).Return("", nil)
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{
 		Ref:    "https://github.com/nutiliti/nutiliti/pull/678",
 		Switch: true,
@@ -134,7 +134,7 @@ func TestConnectFromRefUnparseableURL(t *testing.T) {
 		nuConfig(),
 		git.NewMockGit(t), jj.NewMockJj(t), forgeResolver(forge.NewMockForge(t)), connector.NewMockConnector(t),
 		browser.NewMockBrowser(t), clipboard.NewMockClipboard(t), home.NewHome(oswrap.NewMockOs(t)), oswrap.NewMockOs(t),
-		pathwrap.NewPath(), testIssueCache(t),
+		pathwrap.NewPath(), testIssueCache(t), testPrIssueCache(t),
 	)
 	_, err := w.Connect(model.WorktreeConnectOpts{Ref: "https://example.com/"})
 	require.EqualError(t, err, "could not parse an issue/PR/MR URL from \"https://example.com/\"")

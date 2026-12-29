@@ -163,6 +163,16 @@ programs.sesh = {
 
 **注意：** 您希望在其他包管理器上使用它吗？[创建一个 issue](https://github.com/joshmedeski/sesh/issues/new) 让我知道！
 
+## 更新 sesh
+
+请使用安装 sesh 时所用的工具进行更新，方法与更新其他软件相同。以 Homebrew 为例：
+
+```sh
+brew upgrade sesh
+```
+
+如果您是通过 Go 安装或下载软件包安装的，请重复上面的安装步骤以获取最新版本。运行 `sesh --version` 可查看当前版本。
+
 ## 升级通知
 
 当有新版本发布时，`sesh picker` 会在过滤输入框下方显示提示，`sesh --version` 会将其输出到 stderr，并附上升级方式（`brew upgrade sesh`、`go install` 或发布页面链接）。sesh 每天最多向 GitHub 查询一次，并将结果缓存在 `$XDG_CACHE_HOME/sesh/latest-release.v1.json`。通过 Nix 安装时不会显示该提示，因为升级由 Nix 管理。设置 `SESH_NO_UPDATE_NOTIFIER=1` 可将其关闭。

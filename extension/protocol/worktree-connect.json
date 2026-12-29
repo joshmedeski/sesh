@@ -1,0 +1,12 @@
+{
+  "request": {
+    "id": "1",
+    "cmd": "worktree.connect",
+    "url": "https://github.com/joshmedeski/sesh/issues/456"
+  },
+  "response": {
+    "id": "1",
+    "ok": true,
+    "message": "switching to tmux session: sesh/456"
+  }
+}
