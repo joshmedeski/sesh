@@ -14,6 +14,17 @@ local function tiled_block(w)
   return first or w.focused_block_id
 end
 
+local function block_ids(w)
+  local ids
+  for _, l in ipairs(w.layers or {}) do
+    for _, b in ipairs(l.blocks or {}) do
+      ids = ids or {}
+      ids[#ids + 1] = b.block_id
+    end
+  end
+  return ids
+end
+
 local sessions = {}
 for _, s in ipairs(list.sessions or {}) do
   local item = { id = s.session_id, label = s.label }
@@ -22,7 +33,7 @@ for _, s in ipairs(list.sessions or {}) do
     item.active_window_id = view.active_window_id
     for _, w in ipairs(view.windows or {}) do
       item.windows = item.windows or {}
-      item.windows[#item.windows + 1] = { window_id = w.window_id, label = w.label }
+      item.windows[#item.windows + 1] = { window_id = w.window_id, label = w.label, block_ids = block_ids(w) }
       if w.window_id == view.active_window_id then item.block_id = tiled_block(w) end
     end
   end

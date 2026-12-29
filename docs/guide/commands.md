@@ -218,6 +218,30 @@ number_jump = true
 number_jump_delay = "300ms"
 ```
 
+## Connect to a window or pane
+
+`sesh connect` also accepts an exact window or pane. It switches to the session that has it and focuses it:
+
+```sh
+sesh connect sesh:2
+sesh connect --switch "$TMUX_PANE"
+```
+
+| Multiplexer | Pane | Window | By position |
+| --- | --- | --- | --- |
+| tmux | `%63` (`$TMUX_PANE`) | `@4` | `session:window` or `session:window.pane` |
+| Rex | `block:<id>` (`$REX_BLOCK`) | `window:<id>` | `session:window` |
+| herdr | `w1:p2` | `w1:t2` | `session:tab` |
+| herdr-app | `t7` (`$HC_TERMINAL_ID`) or `p12` | tab ID | `session:tab` |
+
+IDs keep pointing at the same pane when others open or close, so they suit scripts that run in a pane and come back to it later, like a notification you click. Use full IDs on Rex. If the window or pane no longer exists, sesh exits with an error and creates nothing, so you can fall back to the session:
+
+```sh
+sesh connect --switch "$REX_BLOCK" || sesh connect --switch my-session
+```
+
+A session, config entry, or directory with the same name wins over a window or pane.
+
 ## Connect to root
 
 While working in a nested session, you may way to connect to the root session of a git worktree or git repository. To do this, you can use the `--root` flag with the `sesh connect` command.

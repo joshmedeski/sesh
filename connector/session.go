@@ -35,6 +35,9 @@ func (c *RealConnector) ensureSession(name string) (model.SeshSession, error) {
 	if connection.Session.Src == "pane" {
 		return model.SeshSession{}, fmt.Errorf("'%s' is a pane, not a session", name)
 	}
+	if connection.Session.Src == "target" {
+		return model.SeshSession{}, fmt.Errorf("'%s' is a window or pane, not a session", name)
+	}
 	if connection.AddToZoxide {
 		_ = c.zoxide.Add(connection.Session.Path)
 	}
