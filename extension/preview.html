@@ -11,7 +11,7 @@
       figure { margin: 0 0 16px; }
       figcaption { margin-bottom: 6px; color: #9198a1; }
       .themes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-      .glance { display: grid; grid-template-columns: 130px repeat(4, minmax(0, 1fr)); margin-bottom: 40px; border: 1px solid #3d444d; border-radius: 8px; overflow: hidden; }
+      .glance { display: grid; grid-template-columns: 130px repeat(2, minmax(0, 1fr)); margin-bottom: 40px; border: 1px solid #3d444d; border-radius: 8px; overflow: hidden; }
       .glance > * { display: flex; align-items: center; min-width: 0; padding: 8px 12px; }
       .glance > .name { font-weight: 600; }
       .surface > div { position: static; max-width: 100%; }
@@ -61,12 +61,12 @@
         "Animated: opening": {
           "Opening a session or creating a worktree": seshOpeningView(),
         },
-        "Red: connected, but something failed": {
+        "Red exclamation mark: connected, but something failed": {
           "Error from sesh": failed(true, "gh: could not resolve to a PullRequest with the number of 456"),
           "sesh is too old": failed(true, 'unknown command "worktree.status"'),
           "No status in the reply": seshReplyView({ connected: true, response: { ok: true } }, actions),
         },
-        "🚫 Not connected": {
+        "Red cross: not connected": {
           "Native host not installed": failed(false, 'Specified native messaging host not found. Run "sesh browser install".'),
           "sesh stopped before replying": failed(false, "Native host has exited."),
           "Extension updated while the page was open": seshOrphanedView(actions),
@@ -104,19 +104,18 @@
 
       const surfaces = [
         ["Light", "light", "#ffffff"],
-        ["Light, gray area", "light", "#f6f8fa"],
         ["Dark", "dark", "#0d1117"],
-        ["Dark, dimmed", "dark", "#212830"],
       ];
       const glance = {
         "Running": groups["Green: session running"]["Issue or pull request"],
-        "Ready": groups["Blue: on this machine, no session"]["Issue or pull request"],
+        "Worktree ready": groups["Blue: on this machine, no session"]["Issue or pull request"],
+        "Repo ready": groups["Blue: on this machine, no session"]["Repo"],
         "No worktree": groups["Yellow: not on this machine yet"]["Issue or pull request without a worktree"],
         "Not cloned": groups["Yellow: not on this machine yet"]["Repo without a checkout"],
         "Looking up": seshLookingView(),
         "Opening": seshOpeningView(),
-        "Error": groups["Red: connected, but something failed"]["sesh is too old"],
-        "Not connected": groups["🚫 Not connected"]["sesh stopped before replying"],
+        "Error": groups["Red exclamation mark: connected, but something failed"]["sesh is too old"],
+        "Not connected": groups["Red cross: not connected"]["sesh stopped before replying"],
       };
       const grid = document.createElement("div");
       grid.className = "glance";

@@ -37,12 +37,12 @@ sesh browser install
 
 ## 状态卡片
 
-每个 GitHub 仓库页面的左下角都会显示 sesh 图标。图标上的圆点表示您电脑上已有的内容：
+每个 GitHub 仓库页面的左下角都会显示 sesh 图标。图标上的徽标表示您电脑上已有的内容：
 
 <div style="box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: fit-content; max-width: 100%; margin: 8px 0 24px; color: #f0f6fc; font: 13px/1.45 -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; padding: 0;">
 <span style="position: relative; flex: none; width: 32px; height: 32px;">
 <img src="https://raw.githubusercontent.com/joshmedeski/sesh/main/extension/icons/48.png" width="32" height="32" alt="" style="display: block; width: 32px; height: 32px; margin: 0; border-radius: 8px; box-shadow: 0 0 0 1px #3d444d;">
-<span style="position: absolute; right: -4px; bottom: -4px; width: 9px; height: 9px; border-radius: 50%; background: #3fb950; box-shadow: 0 0 0 2px #151b23;"></span>
+<svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true" style="position: absolute; right: -6px; bottom: -6px; display: block; width: 17px; height: 17px; margin: 0; border-radius: 50%; background: #3fb950; box-shadow: 0 0 0 2px #151b23; fill: none; stroke: #0d1117; stroke-linecap: round; stroke-linejoin: round;"><path d="M4.7 5.2 7.4 8l-2.7 2.8M8.8 11h2.6" stroke-width="1.7"></path></svg>
 </span>
 </div>
 
@@ -50,71 +50,83 @@ sesh browser install
 
 您会看到以下状态：
 
-**绿色：** 会话正在运行。
+**绿色提示符：** 会话正在运行。
 
 <div style="box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: fit-content; max-width: 100%; margin: 8px 0 24px; border: 1px solid #3d444d; border-radius: 12px; background: #151b23; color: #f0f6fc; font: 13px/1.45 -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; padding: 10px;">
 <span style="position: relative; flex: none; width: 34px; height: 34px;">
 <img src="https://raw.githubusercontent.com/joshmedeski/sesh/main/extension/icons/48.png" width="34" height="34" alt="" style="display: block; width: 34px; height: 34px; margin: 0; border-radius: 7px; box-shadow: 0 0 0 1px #3d444d;">
-<span style="position: absolute; right: -4px; bottom: -4px; width: 9px; height: 9px; border-radius: 50%; background: #3fb950; box-shadow: 0 0 0 2px #151b23;"></span>
+<svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true" style="position: absolute; right: -6px; bottom: -6px; display: block; width: 17px; height: 17px; margin: 0; border-radius: 50%; background: #3fb950; box-shadow: 0 0 0 2px #151b23; fill: none; stroke: #0d1117; stroke-linecap: round; stroke-linejoin: round;"><path d="M4.7 5.2 7.4 8l-2.7 2.8M8.8 11h2.6" stroke-width="1.7"></path></svg>
 </span>
 <span style="min-width: 0;"><strong style="color: inherit;">~/c/sesh/w/456</strong><br><span style="color: #9198a1;">Session sesh/w/456 is running</span></span>
 <kbd style="flex: none; padding: 4px 10px; border: 1px solid #3d444d; border-radius: 6px; background: #212830; box-shadow: none; color: inherit; font: inherit; font-weight: 500; white-space: nowrap;">Open worktree <span style="margin-left: 4px; color: #9198a1; font: 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">⌘+i</span></kbd>
 </div>
 
-**蓝色：** 仓库或 worktree 已在您的电脑上，但还没有会话。
+**蓝色分支：** worktree 已在您的电脑上，但还没有会话。
 
 <div style="box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: fit-content; max-width: 100%; margin: 8px 0 24px; border: 1px solid #3d444d; border-radius: 12px; background: #151b23; color: #f0f6fc; font: 13px/1.45 -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; padding: 10px;">
 <span style="position: relative; flex: none; width: 34px; height: 34px;">
 <img src="https://raw.githubusercontent.com/joshmedeski/sesh/main/extension/icons/48.png" width="34" height="34" alt="" style="display: block; width: 34px; height: 34px; margin: 0; border-radius: 7px; box-shadow: 0 0 0 1px #3d444d;">
-<span style="position: absolute; right: -4px; bottom: -4px; width: 9px; height: 9px; border-radius: 50%; background: #4493f8; box-shadow: 0 0 0 2px #151b23;"></span>
+<svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true" style="position: absolute; right: -6px; bottom: -6px; display: block; width: 17px; height: 17px; margin: 0; border-radius: 50%; background: #4493f8; box-shadow: 0 0 0 2px #151b23; fill: none; stroke: #0d1117; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.6 4.7h.01M5.6 11.3h.01M10.8 5.6h.01" stroke-width="3"></path><path d="M5.6 5v6M10.8 6c0 2.8-5.2 1.6-5.2 4.6" stroke-width="1.3"></path></svg>
+</span>
+<span style="min-width: 0;"><strong style="color: inherit;">~/c/sesh/w/456</strong><br><span style="color: #9198a1;">Ready to open</span></span>
+<kbd style="flex: none; padding: 4px 10px; border: 1px solid #3d444d; border-radius: 6px; background: #212830; box-shadow: none; color: inherit; font: inherit; font-weight: 500; white-space: nowrap;">Open worktree <span style="margin-left: 4px; color: #9198a1; font: 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">⌘+i</span></kbd>
+</div>
+
+**蓝色文件夹：** 仓库已在您的电脑上，但还没有会话。
+
+<div style="box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: fit-content; max-width: 100%; margin: 8px 0 24px; border: 1px solid #3d444d; border-radius: 12px; background: #151b23; color: #f0f6fc; font: 13px/1.45 -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; padding: 10px;">
+<span style="position: relative; flex: none; width: 34px; height: 34px;">
+<img src="https://raw.githubusercontent.com/joshmedeski/sesh/main/extension/icons/48.png" width="34" height="34" alt="" style="display: block; width: 34px; height: 34px; margin: 0; border-radius: 7px; box-shadow: 0 0 0 1px #3d444d;">
+<svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true" style="position: absolute; right: -6px; bottom: -6px; display: block; width: 17px; height: 17px; margin: 0; border-radius: 50%; background: #4493f8; box-shadow: 0 0 0 2px #151b23; fill: none; stroke: #0d1117; stroke-linecap: round; stroke-linejoin: round;"><path d="M4 5.2h3l1 1.2h4v4.8H4z" stroke-width="1" fill="#0d1117"></path></svg>
 </span>
 <span style="min-width: 0;"><strong style="color: inherit;">~/c/sesh</strong><br><span style="color: #9198a1;">Ready to open</span></span>
 <kbd style="flex: none; padding: 4px 10px; border: 1px solid #3d444d; border-radius: 6px; background: #212830; box-shadow: none; color: inherit; font: inherit; font-weight: 500; white-space: nowrap;">Open repo <span style="margin-left: 4px; color: #9198a1; font: 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">⌘+i</span></kbd>
 </div>
 
-**黄色：** 该 issue 或 pull request 还没有 worktree。点击按钮即可创建。
+**黄色加号：** 该 issue 或 pull request 还没有 worktree。点击按钮即可创建。
 
 <div style="box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: fit-content; max-width: 100%; margin: 8px 0 24px; border: 1px solid #3d444d; border-radius: 12px; background: #151b23; color: #f0f6fc; font: 13px/1.45 -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; padding: 10px;">
 <span style="position: relative; flex: none; width: 34px; height: 34px;">
 <img src="https://raw.githubusercontent.com/joshmedeski/sesh/main/extension/icons/48.png" width="34" height="34" alt="" style="display: block; width: 34px; height: 34px; margin: 0; border-radius: 7px; box-shadow: 0 0 0 1px #3d444d;">
-<span style="position: absolute; right: -4px; bottom: -4px; width: 9px; height: 9px; border-radius: 50%; background: #d29922; box-shadow: 0 0 0 2px #151b23;"></span>
+<svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true" style="position: absolute; right: -6px; bottom: -6px; display: block; width: 17px; height: 17px; margin: 0; border-radius: 50%; background: #d29922; box-shadow: 0 0 0 2px #151b23; fill: none; stroke: #0d1117; stroke-linecap: round; stroke-linejoin: round;"><path d="M8 4.6v6.8M4.6 8h6.8" stroke-width="1.7"></path></svg>
 </span>
 <span style="min-width: 0;"><strong style="color: inherit;">joshmedeski/sesh</strong><br><span style="color: #9198a1;">No worktree yet</span></span>
 <kbd style="flex: none; padding: 4px 10px; border: 1px solid #3d444d; border-radius: 6px; background: #212830; box-shadow: none; color: inherit; font: inherit; font-weight: 500; white-space: nowrap;">Create worktree <span style="margin-left: 4px; color: #9198a1; font: 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">⌘+i</span></kbd>
 </div>
 
-黄色也表示 sesh 没有找到该仓库的检出目录。请先克隆它。
+**黄色箭头：** sesh 没有找到该仓库的检出目录。请先克隆它。
 
 <div style="box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: fit-content; max-width: 100%; margin: 8px 0 24px; border: 1px solid #3d444d; border-radius: 12px; background: #151b23; color: #f0f6fc; font: 13px/1.45 -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; padding: 10px;">
 <span style="position: relative; flex: none; width: 34px; height: 34px;">
 <img src="https://raw.githubusercontent.com/joshmedeski/sesh/main/extension/icons/48.png" width="34" height="34" alt="" style="display: block; width: 34px; height: 34px; margin: 0; border-radius: 7px; box-shadow: 0 0 0 1px #3d444d;">
-<span style="position: absolute; right: -4px; bottom: -4px; width: 9px; height: 9px; border-radius: 50%; background: #d29922; box-shadow: 0 0 0 2px #151b23;"></span>
+<svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true" style="position: absolute; right: -6px; bottom: -6px; display: block; width: 17px; height: 17px; margin: 0; border-radius: 50%; background: #d29922; box-shadow: 0 0 0 2px #151b23; fill: none; stroke: #0d1117; stroke-linecap: round; stroke-linejoin: round;"><path d="M8 4.4v6.8M5 8.4l3 3 3-3" stroke-width="1.7"></path></svg>
 </span>
 <span style="min-width: 0;"><strong style="color: inherit;">someone/other</strong><br><span style="color: #9198a1;">No checkout found on this machine</span></span>
 </div>
 
-**红色：** 浏览器已连接到 sesh，但出现了错误。
+**红色感叹号：** 浏览器已连接到 sesh，但出现了错误。
 
 <div style="box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: fit-content; max-width: 100%; margin: 8px 0 24px; border: 1px solid #3d444d; border-radius: 12px; background: #151b23; color: #f0f6fc; font: 13px/1.45 -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; padding: 10px;">
 <span style="position: relative; flex: none; width: 34px; height: 34px;">
 <img src="https://raw.githubusercontent.com/joshmedeski/sesh/main/extension/icons/48.png" width="34" height="34" alt="" style="display: block; width: 34px; height: 34px; margin: 0; border-radius: 7px; box-shadow: 0 0 0 1px #3d444d;">
-<span style="position: absolute; right: -4px; bottom: -4px; width: 9px; height: 9px; border-radius: 50%; background: #f85149; box-shadow: 0 0 0 2px #151b23;"></span>
+<svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true" style="position: absolute; right: -6px; bottom: -6px; display: block; width: 17px; height: 17px; margin: 0; border-radius: 50%; background: #f85149; box-shadow: 0 0 0 2px #151b23; fill: none; stroke: #0d1117; stroke-linecap: round; stroke-linejoin: round;"><path d="M8 4.3v4.2" stroke-width="1.7"></path><path d="M8 11.4h.01" stroke-width="2.2"></path></svg>
 </span>
 <span style="min-width: 0;"><strong style="color: inherit;">Something went wrong</strong><br><span style="color: #9198a1;">This version of sesh is too old for the extension. Update sesh.</span></span>
 <kbd style="flex: none; padding: 4px 10px; border: 1px solid #3d444d; border-radius: 6px; background: #212830; box-shadow: none; color: inherit; font: inherit; font-weight: 500; white-space: nowrap;">Retry</kbd>
 </div>
 
-**未连接：** 浏览器无法连接到 sesh。
+**红色叉号：** 浏览器无法连接到 sesh。
 
 <div style="box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: fit-content; max-width: 100%; margin: 8px 0 24px; border: 1px solid #3d444d; border-radius: 12px; background: #151b23; color: #f0f6fc; font: 13px/1.45 -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; padding: 10px;">
 <span style="position: relative; flex: none; width: 34px; height: 34px;">
 <img src="https://raw.githubusercontent.com/joshmedeski/sesh/main/extension/icons/48.png" width="34" height="34" alt="" style="display: block; width: 34px; height: 34px; margin: 0; border-radius: 7px; box-shadow: 0 0 0 1px #3d444d;">
+<svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true" style="position: absolute; right: -6px; bottom: -6px; display: block; width: 17px; height: 17px; margin: 0; border-radius: 50%; background: #f85149; box-shadow: 0 0 0 2px #151b23; fill: none; stroke: #0d1117; stroke-linecap: round; stroke-linejoin: round;"><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke-width="1.7"></path></svg>
 </span>
-<span style="min-width: 0;"><strong style="color: inherit;">🚫 sesh not connected</strong><br><span style="color: #9198a1;">Native host has exited.</span></span>
+<span style="min-width: 0;"><strong style="color: inherit;">sesh not connected</strong><br><span style="color: #9198a1;">Native host has exited.</span></span>
 <kbd style="flex: none; padding: 4px 10px; border: 1px solid #3d444d; border-radius: 6px; background: #212830; box-shadow: none; color: inherit; font: inherit; font-weight: 500; white-space: nowrap;">Retry</kbd>
 </div>
 
-如果设置了快捷键，按钮上会显示当前的快捷键。sesh 查询仓库时，圆点为灰色；打开会话时，会显示绿色的点阵动画。正在打开会话或出现错误时，详细信息会自动展开。sesh 会在页面加载时以及您返回该标签页时查询仓库。查询不会更改您电脑上的任何内容。
+如果设置了快捷键，按钮上会显示当前的快捷键。sesh 查询仓库时，徽标为灰色并显示旋转的圆弧；打开会话时，徽标为绿色并显示环绕的圆点。sesh 会在页面加载时以及您返回该标签页时查询仓库。查询不会更改您电脑上的任何内容。
 
 工具栏按钮上的徽标会显示结果：`✓` 表示会话已打开，`!` 表示出错。将鼠标悬停在按钮上可查看错误信息。
 
