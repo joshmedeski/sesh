@@ -33,7 +33,7 @@
     <main></main>
     <script src="dist/bar.js"></script>
     <script>
-      const actions = { open() {}, retry() {}, reload() {} };
+      const actions = { open() {}, retry() {}, reload() {}, update() {} };
       const found = (worktree, shortcut = "⌘I") => seshReplyView({ connected: true, response: { ok: true, worktree }, shortcut }, actions);
       const failed = (connected, error) => seshReplyView({ connected, response: { ok: false, error } }, actions);
       const repo = "joshmedeski/sesh";
@@ -63,8 +63,11 @@
         },
         "Red exclamation mark: connected, but something failed": {
           "Error from sesh": failed(true, "gh: could not resolve to a PullRequest with the number of 456"),
-          "sesh is too old": failed(true, 'unknown command "worktree.status"'),
           "No status in the reply": seshReplyView({ connected: true, response: { ok: true } }, actions),
+        },
+        "Purple question mark: update needed": {
+          "sesh is too old": failed(true, 'unknown command "worktree.status"'),
+          "The extension is too old": found({ state: "from-the-future", repo, path: "~/c/sesh" }),
         },
         "Red cross: not connected": {
           "Native host not installed": failed(false, 'Specified native messaging host not found. Run "sesh browser install".'),
@@ -114,7 +117,8 @@
         "Not cloned": groups["Yellow: not on this machine yet"]["Repo without a checkout"],
         "Looking up": seshLookingView(),
         "Opening": seshOpeningView(),
-        "Error": groups["Red exclamation mark: connected, but something failed"]["sesh is too old"],
+        "Error": groups["Red exclamation mark: connected, but something failed"]["Error from sesh"],
+        "Update needed": groups["Purple question mark: update needed"]["sesh is too old"],
         "Not connected": groups["Red cross: not connected"]["sesh stopped before replying"],
       };
       const grid = document.createElement("div");

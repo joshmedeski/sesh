@@ -2,12 +2,15 @@ type Reply = import("./protocol.js").Reply;
 type PageMessage = import("./protocol.js").PageMessage;
 type TabMessage = import("./protocol.js").TabMessage;
 
+const UPDATE_GUIDE = "https://www.joshmedeski.com/projects/sesh/installation/#update-sesh";
+
 (() => {
   const bar = createSeshBar(chrome.runtime.getURL("icons/128.png"));
   const actions: BarActions = {
     open: () => void send({ type: "connect", url: location.href }).catch(showOrphaned),
     retry: () => void check(true),
     reload: () => location.reload(),
+    update: () => void window.open(UPDATE_GUIDE, "_blank", "noopener"),
   };
 
   let page: string | undefined;

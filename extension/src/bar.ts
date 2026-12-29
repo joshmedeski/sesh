@@ -1,17 +1,17 @@
 type BarReply = import("./protocol.js").Reply;
 type BarWorktree = import("./protocol.js").WorktreeStatus;
 
-type BarIcon = "prompt" | "branch" | "folder" | "plus" | "download" | "arc" | "exclamation" | "cross" | "orbit";
+type BarIcon = "prompt" | "branch" | "folder" | "plus" | "download" | "arc" | "exclamation" | "cross" | "question" | "orbit";
 
 type BarView = {
-  tone: "busy" | "opening" | "running" | "ready" | "absent" | "error" | "disconnected";
+  tone: "busy" | "opening" | "running" | "ready" | "absent" | "error" | "outdated" | "disconnected";
   icon: BarIcon;
   title?: string;
   detail: string;
   button?: { label: string; shortcut?: string; run: () => void };
 };
 
-type BarActions = { open: () => void; retry: () => void; reload: () => void };
+type BarActions = { open: () => void; retry: () => void; reload: () => void; update: () => void };
 
 type Bar = { host: HTMLElement; render: (view: BarView) => void; toggleDetails: () => void };
 
@@ -29,6 +29,7 @@ const SESH_BAR_STYLES = `
     --ready: light-dark(#0969da, #4493f8);
     --absent: light-dark(#bf8700, #d29922);
     --error: light-dark(#cf222e, #f85149);
+    --outdated: light-dark(#8250df, #ab7df8);
     --glyph: light-dark(#ffffff, #0d1117);
   }
   .card {
@@ -52,6 +53,7 @@ const SESH_BAR_STYLES = `
   .running, .opening { background: var(--running); }
   .ready { background: var(--ready); }
   .absent { background: var(--absent); }
+  .outdated { background: var(--outdated); }
   .error, .disconnected { background: var(--error); }
   .details {
     display: flex; align-items: center; gap: 12px; width: 0; min-width: 0; height: 32px; overflow: hidden; opacity: 0;
@@ -113,6 +115,10 @@ const SESH_ICONS: Record<BarIcon, BarIconStroke[]> = {
     { path: "M8 11.4h.01", width: 2.2 },
   ],
   cross: [{ path: "M5.5 5.5l5 5M10.5 5.5l-5 5", width: 1.7 }],
+  question: [
+    { path: "M6.1 6.1a1.95 1.95 0 1 1 2.9 1.7c-.7.4-1 .8-1 1.4", width: 1.6 },
+    { path: "M8 11.7h.01", width: 2.1 },
+  ],
   orbit: SESH_ORBIT_DOTS.map(([x, y], index) => ({
     path: `M${x} ${y}h.01`,
     width: 2.4,
@@ -232,18 +238,28 @@ function seshWorktreeView(worktree: BarWorktree, { open }: BarActions, shortcut?
       return { tone: "ready", icon: worktree.main ? "folder" : "branch", title: worktree.path, detail: "Ready to open", button };
     case "running":
       return { tone: "running", icon: "prompt", title: worktree.path, detail: `Session ${worktree.session} is running`, button };
+    default:
+      return { tone: "outdated", icon: "question", title: "Update the sesh extension", detail: "Your version of sesh is newer than the extension" };
   }
 }
 
 function seshReplyView({ connected, response, shortcut }: BarReply, actions: BarActions): BarView {
   if (response.ok && response.worktree) return seshWorktreeView(response.worktree, actions, shortcut);
   const error = response.ok ? "sesh sent no status" : response.error;
-  const outdated = error.startsWith("unknown command");
+  if (error.startsWith("unknown command")) {
+    return {
+      tone: "outdated",
+      icon: "question",
+      title: "Update sesh to use this",
+      detail: "The extension needs the latest version of sesh",
+      button: { label: "How to update", run: actions.update },
+    };
+  }
   return {
     tone: connected ? "error" : "disconnected",
     icon: connected ? "exclamation" : "cross",
     title: connected ? "Something went wrong" : SESH_DISCONNECTED_TITLE,
-    detail: outdated ? "This version of sesh is too old for the extension. Update sesh." : error,
+    detail: error,
     button: { label: "Retry", run: actions.retry },
   };
 }

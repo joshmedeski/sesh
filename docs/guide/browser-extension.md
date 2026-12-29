@@ -111,8 +111,19 @@ These are the states you'll see:
 <img src="https://raw.githubusercontent.com/joshmedeski/sesh/main/extension/icons/48.png" width="34" height="34" alt="" style="display: block; width: 34px; height: 34px; margin: 0; border-radius: 7px; box-shadow: 0 0 0 1px #3d444d;">
 <svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true" style="position: absolute; right: -6px; bottom: -6px; display: block; width: 17px; height: 17px; margin: 0; border-radius: 50%; background: #f85149; box-shadow: 0 0 0 2px #151b23; fill: none; stroke: #0d1117; stroke-linecap: round; stroke-linejoin: round;"><path d="M8 4.3v4.2" stroke-width="1.7"></path><path d="M8 11.4h.01" stroke-width="2.2"></path></svg>
 </span>
-<span style="min-width: 0;"><strong style="color: inherit;">Something went wrong</strong><br><span style="color: #9198a1;">This version of sesh is too old for the extension. Update sesh.</span></span>
+<span style="min-width: 0;"><strong style="color: inherit;">Something went wrong</strong><br><span style="color: #9198a1;">gh: could not resolve to a PullRequest with the number of 456</span></span>
 <kbd style="flex: none; padding: 4px 10px; border: 1px solid #3d444d; border-radius: 6px; background: #212830; box-shadow: none; color: inherit; font: inherit; font-weight: 500; white-space: nowrap;">Retry</kbd>
+</div>
+
+**Purple question mark:** sesh is too old for this feature. The button shows how to update it. If the extension is the older one, the card asks you to update that instead.
+
+<div style="box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: fit-content; max-width: 100%; margin: 8px 0 24px; border: 1px solid #3d444d; border-radius: 12px; background: #151b23; color: #f0f6fc; font: 13px/1.45 -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; padding: 10px;">
+<span style="position: relative; flex: none; width: 34px; height: 34px;">
+<img src="https://raw.githubusercontent.com/joshmedeski/sesh/main/extension/icons/48.png" width="34" height="34" alt="" style="display: block; width: 34px; height: 34px; margin: 0; border-radius: 7px; box-shadow: 0 0 0 1px #3d444d;">
+<svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true" style="position: absolute; right: -6px; bottom: -6px; display: block; width: 17px; height: 17px; margin: 0; border-radius: 50%; background: #ab7df8; box-shadow: 0 0 0 2px #151b23; fill: none; stroke: #0d1117; stroke-linecap: round; stroke-linejoin: round;"><path d="M6.1 6.1a1.95 1.95 0 1 1 2.9 1.7c-.7.4-1 .8-1 1.4" stroke-width="1.6"></path><path d="M8 11.7h.01" stroke-width="2.1"></path></svg>
+</span>
+<span style="min-width: 0;"><strong style="color: inherit;">Update sesh to use this</strong><br><span style="color: #9198a1;">The extension needs the latest version of sesh</span></span>
+<kbd style="flex: none; padding: 4px 10px; border: 1px solid #3d444d; border-radius: 6px; background: #212830; box-shadow: none; color: inherit; font: inherit; font-weight: 500; white-space: nowrap;">How to update</kbd>
 </div>
 
 **Red cross:** the browser can't reach sesh.
