@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -265,10 +266,15 @@ func validateSources(config *model.Config) error {
 	return nil
 }
 
-// validateWorktrees normalizes the forge in each worktree config so that
+// validateWorktrees applies [default_worktree] and normalizes the forge in each worktree config so that
 // the rest of the code can rely on a canonical value. It also rejects configs
 // that can't be normalized, which would otherwise cause errors later.
 func validateWorktrees(config *model.Config) error {
+	if dir := config.DefaultWorktreeConfig.WorktreeDir; dir != "" && (!filepath.IsLocal(dir) || strings.HasPrefix(dir, "~")) {
+		return fmt.Errorf(
+			"invalid [default_worktree] worktree_dir %q: must be a path inside each repo, or repos would share one folder", dir,
+		)
+	}
 	for i := range config.WorktreeConfigs {
 		wt := &config.WorktreeConfigs[i]
 
@@ -279,6 +285,7 @@ func validateWorktrees(config *model.Config) error {
 			)
 		}
 		wt.Forge = normalized
+		*wt = wt.WithDefaults(config.DefaultWorktreeConfig)
 	}
 	return nil
 }

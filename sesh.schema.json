@@ -385,6 +385,40 @@
       },
       "additionalProperties": { "$ref": "#/definitions/sourceIcon", "description": "Icon for a [[source]] by its name" }
     },
+    "default_worktree": {
+      "type": "object",
+      "description": "Default settings applied to every [[worktree]] block that leaves them unset",
+      "properties": {
+        "worktree_dir": {
+          "type": "string",
+          "description": "Where worktrees are created, relative to each repo. Must stay inside the repo; only a [[worktree]] block can use an absolute path",
+          "default": ".wk"
+        },
+        "branch_template": {
+          "type": "string",
+          "description": "Branch name template; {number} is replaced with the issue/PR number",
+          "default": "{number}"
+        },
+        "fetch": {
+          "type": "boolean",
+          "description": "Run git fetch before creating the worktree",
+          "default": true
+        },
+        "startup_command": {
+          "type": "string",
+          "description": "Shell command to run when connecting to a worktree that already existed"
+        },
+        "create_command": {
+          "type": "string",
+          "description": "Shell command to run instead of startup_command on the connect that creates the worktree"
+        },
+        "icon": {
+          "type": "string",
+          "description": "Icon shown for every session under a worktree root. Any string: a nerd font glyph or an emoji."
+        }
+      },
+      "additionalProperties": false
+    },
     "default_session": {
       "type": "object",
       "description": "Default settings applied to all sessions",

@@ -64,6 +64,25 @@ PR title or body); for others' PRs it creates a detached worktree and runs `gh p
 When invoked outside tmux with `--switch`, `sesh` switches the active tmux client to
 the new session and (on macOS) activates the `terminal` app.
 
+## Defaults for every repo
+
+`[default_worktree]` sets what a `[[worktree]]` block leaves out:
+
+```toml
+[default_worktree]
+worktree_dir = "w"
+branch_template = "{number}"
+```
+
+It accepts `worktree_dir`, `branch_template`, `fetch`, `startup_command`,
+`create_command` and `icon`. A value in a block always wins. `worktree_dir` has to stay
+inside the repo here, since a shared folder would mix up issues with the same number;
+use an absolute path in a block instead. Like `[default_session]`, it is only read from
+the main config file, not from imports.
+
+Changing `worktree_dir` doesn't move worktrees that already exist, and `sesh` stops
+finding the ones in the old folder.
+
 ## Jujutsu (jj) repositories
 
 When `path` contains a `.jj` directory (jj-only or colocated), `sesh worktree` creates

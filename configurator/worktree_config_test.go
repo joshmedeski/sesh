@@ -75,3 +75,48 @@ path = "~/work/project"
 	assert.Equal(t, model.ForgeGitlab, selfHosted.Forge)
 	assert.Equal(t, "gitlab.example.com", selfHosted.Host)
 }
+
+func TestDefaultWorktree(t *testing.T) {
+	load := func(input string) (model.Config, error) {
+		return (&RealConfigurator{}).loadConfig([]byte(input), "/home/me")
+	}
+
+	config, err := load(`
+[default_worktree]
+worktree_dir = "w"
+branch_template = "me/{number}"
+fetch = false
+startup_command = "nvim"
+create_command = "make setup"
+icon = "D"
+
+[[worktree]]
+repo = "a/inherits"
+
+[[worktree]]
+repo = "a/overrides"
+worktree_dir = "/abs/trees"
+branch_template = "{number}"
+fetch = true
+startup_command = "claude"
+create_command = "npm i"
+icon = "O"
+`)
+	require.NoError(t, err)
+	off, on := false, true
+	assert.Equal(t, []model.WorktreeConfig{
+		{
+			Repo: "a/inherits", Forge: model.ForgeGithub, WorktreeDir: "w", BranchTemplate: "me/{number}",
+			Fetch: &off, StartupCommand: "nvim", CreateCommand: "make setup", Icon: "D",
+		},
+		{
+			Repo: "a/overrides", Forge: model.ForgeGithub, WorktreeDir: "/abs/trees", BranchTemplate: "{number}",
+			Fetch: &on, StartupCommand: "claude", CreateCommand: "npm i", Icon: "O",
+		},
+	}, config.WorktreeConfigs)
+
+	for _, dir := range []string{"/abs", "~/trees", "../trees"} {
+		_, err := load("[default_worktree]\nworktree_dir = \"" + dir + "\"")
+		assert.ErrorContains(t, err, "default_worktree", dir)
+	}
+}
