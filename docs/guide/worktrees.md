@@ -64,6 +64,29 @@ PR title or body); for others' PRs it creates a detached worktree and runs `gh p
 When invoked outside tmux with `--switch`, `sesh` switches the active tmux client to
 the new session and (on macOS) activates the `terminal` app.
 
+## Defaults for every repo
+
+`[default_worktree]` sets what a `[[worktree]]` block leaves out:
+
+```toml
+[default_worktree]
+worktree_dir = "w"
+branch_template = "{number}"
+```
+
+It accepts `worktree_dir`, `branch_template`, `fetch`, `startup_command`,
+`create_command` and `icon`. A value in a block always wins. `worktree_dir` has to stay
+inside the repo here, since a shared folder would mix up issues with the same number;
+use an absolute path in a block instead. Like `[default_session]`, it is only read from
+the main config file, not from imports.
+
+A block with no `icon` first takes the one from the `[[session]]` with the same `path`, so
+a repo's icon only has to be set once. The `[default_worktree]` icon is used when there
+isn't one.
+
+Changing `worktree_dir` doesn't move worktrees that already exist, and `sesh` stops
+finding the ones in the old folder.
+
 ## Jujutsu (jj) repositories
 
 When `path` contains a `.jj` directory (jj-only or colocated), `sesh worktree` creates
@@ -118,7 +141,8 @@ sesh worktree connect --browser   # or: sesh wt c -b
 ```
 
 The URL's `org/repo` (or GitLab `group/project`) is matched against your `[[worktree]]`
-entries by `repo`. GitHub `/issues/N` and `/pull/N` and GitLab `/-/issues/N` and
+entries by `repo` and host. A block without `host` is on `github.com`, or `gitlab.com`
+with `forge = "gitlab"`, so set `host` for a self-hosted instance. GitHub `/issues/N` and `/pull/N` and GitLab `/-/issues/N` and
 `/-/merge_requests/N` URLs are supported, including custom hosts. macOS only.
 
 On other platforms, you can copy the browser URL and either paste it as positional

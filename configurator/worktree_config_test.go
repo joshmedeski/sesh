@@ -1,9 +1,11 @@
 package configurator
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/joshmedeski/sesh/v2/model"
+	"github.com/joshmedeski/sesh/v2/oswrap"
 	"github.com/pelletier/go-toml/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -74,4 +76,103 @@ path = "~/work/project"
 	assert.Equal(t, "~/work/project", selfHosted.Path)
 	assert.Equal(t, model.ForgeGitlab, selfHosted.Forge)
 	assert.Equal(t, "gitlab.example.com", selfHosted.Host)
+}
+
+func TestDefaultWorktree(t *testing.T) {
+	load := func(input string) (model.Config, error) {
+		return (&RealConfigurator{}).loadConfig([]byte(input), "/home/me")
+	}
+
+	config, err := load(`
+[default_worktree]
+worktree_dir = "w"
+branch_template = "me/{number}"
+fetch = false
+startup_command = "nvim"
+create_command = "make setup"
+icon = "D"
+
+[[worktree]]
+repo = "a/inherits"
+
+[[worktree]]
+repo = "a/overrides"
+worktree_dir = "/abs/trees"
+branch_template = "{number}"
+fetch = true
+startup_command = "claude"
+create_command = "npm i"
+icon = "O"
+`)
+	require.NoError(t, err)
+	off, on := false, true
+	assert.Equal(t, []model.WorktreeConfig{
+		{
+			Repo: "a/inherits", Forge: model.ForgeGithub, WorktreeDir: "w", BranchTemplate: "me/{number}",
+			Fetch: &off, StartupCommand: "nvim", CreateCommand: "make setup", Icon: "D",
+		},
+		{
+			Repo: "a/overrides", Forge: model.ForgeGithub, WorktreeDir: "/abs/trees", BranchTemplate: "{number}",
+			Fetch: &on, StartupCommand: "claude", CreateCommand: "npm i", Icon: "O",
+		},
+	}, config.WorktreeConfigs)
+
+	for _, dir := range []string{"/abs", "~/trees", "../trees"} {
+		_, err := load("[default_worktree]\nworktree_dir = \"" + dir + "\"")
+		assert.ErrorContains(t, err, "default_worktree", dir)
+	}
+}
+
+func TestWorktreeInheritsSessionIcon(t *testing.T) {
+	homeDir := t.TempDir()
+	t.Setenv("HOME", homeDir)
+	t.Setenv("USERPROFILE", homeDir)
+
+	config, err := (&RealConfigurator{os: oswrap.NewOs()}).loadConfig([]byte(`
+[default_worktree]
+icon = "D"
+
+[[session]]
+name = "sesh"
+path = "~/c/sesh"
+icon = "S"
+
+[[session]]
+name = "plain"
+path = "~/c/plain"
+
+[[worktree]]
+repo = "a/inherits"
+path = "~/c/sesh"
+
+[[worktree]]
+repo = "a/spelled-differently"
+path = '`+filepath.Join(homeDir, "c", "sesh")+string(filepath.Separator)+`'
+
+[[worktree]]
+repo = "a/overrides"
+path = "~/c/sesh"
+icon = "O"
+
+[[worktree]]
+repo = "a/session-without-icon"
+path = "~/c/plain"
+
+[[worktree]]
+repo = "a/no-session"
+path = "~/c/other"
+`), homeDir)
+	require.NoError(t, err)
+
+	icons := map[string]string{}
+	for _, wt := range config.WorktreeConfigs {
+		icons[wt.Repo] = wt.Icon
+	}
+	assert.Equal(t, map[string]string{
+		"a/inherits":             "S",
+		"a/spelled-differently":  "S",
+		"a/overrides":            "O",
+		"a/session-without-icon": "D",
+		"a/no-session":           "D",
+	}, icons)
 }

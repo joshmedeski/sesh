@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/oswrap"
 	"github.com/joshmedeski/sesh/v2/shell"
 	"github.com/stretchr/testify/assert"
@@ -56,4 +57,35 @@ func TestClone(t *testing.T) {
 
 	assert.NoError(t, j.Clone("https://github.com/joshmedeski/sesh", "/code/sesh", "--colocate"))
 	mockShell.AssertExpectations(t)
+}
+
+func TestRemotes(t *testing.T) {
+	mockShell := shell.NewMockShell(t)
+	mockShell.EXPECT().Cmd("jj", "-R", "/repo", "--ignore-working-copy", "git", "remote", "list").
+		Return("origin https://github.com/me/app.git (push: git@github.com:me/push.git)\nupstream https://github.com/org/app", nil)
+
+	remotes, err := NewJj(nil, mockShell).Remotes("/repo")
+
+	assert.NoError(t, err)
+	assert.Equal(t, []model.Remote{
+		{Name: "origin", URL: "https://github.com/me/app.git"},
+		{Name: "upstream", URL: "https://github.com/org/app"},
+	}, remotes)
+}
+
+func TestGitDir(t *testing.T) {
+	repo := t.TempDir()
+	store := filepath.Join(repo, ".jj", "repo", "store")
+	assert.NoError(t, os.MkdirAll(store, 0o755))
+	j := NewJj(oswrap.NewOs(), nil)
+
+	for target, want := range map[string]string{
+		"git":           filepath.Join(store, "git"),
+		"../../../.git": filepath.Join(repo, ".git"),
+	} {
+		assert.NoError(t, os.WriteFile(filepath.Join(store, "git_target"), []byte(target), 0o644))
+		dir, err := j.GitDir(repo)
+		assert.NoError(t, err)
+		assert.Equal(t, want, dir)
+	}
 }

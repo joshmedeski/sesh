@@ -31,6 +31,14 @@ type RealConnector struct {
 	shell   shell.Shell
 	sources []model.SourceConfig
 	focuser focuser.Focuser
+	onOpen  func(path string)
+}
+
+type Option func(*RealConnector)
+
+// OnOpen calls fn with the directory of each session just before connecting to it.
+func OnOpen(fn func(path string)) Option {
+	return func(c *RealConnector) { c.onOpen = fn }
 }
 
 func NewConnector(
@@ -45,8 +53,9 @@ func NewConnector(
 	sh shell.Shell,
 	sources []model.SourceConfig,
 	focuser focuser.Focuser,
+	opts ...Option,
 ) Connector {
-	return &RealConnector{
+	c := &RealConnector{
 		config,
 		dir,
 		home,
@@ -58,5 +67,10 @@ func NewConnector(
 		sh,
 		sources,
 		focuser,
+		nil,
 	}
+	for _, opt := range opts {
+		opt(c)
+	}
+	return c
 }

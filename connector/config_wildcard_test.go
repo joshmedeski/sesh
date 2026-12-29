@@ -35,6 +35,7 @@ func TestConfigWildcardStrategy(t *testing.T) {
 		nil,
 		nil,
 		nil,
+		nil,
 	}
 
 	t.Run("should connect via wildcard when pattern matches a directory", func(t *testing.T) {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/shell"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -193,4 +194,19 @@ func TestRemoteHost(t *testing.T) {
 			assert.Equal(t, c.want, host)
 		})
 	}
+}
+
+func TestRemotes(t *testing.T) {
+	g := NewGit(&fakeShell{out: "origin\tgit@github.com:me/app.git (fetch) [blob:none]\n" +
+		"origin\tgit@github.com:me/push.git (push)\n" +
+		"upstream\thttps://github.com/org/app (fetch)\n" +
+		"upstream\thttps://github.com/org/app (push)"})
+
+	remotes, err := g.Remotes("/repo")
+
+	require.NoError(t, err)
+	assert.Equal(t, []model.Remote{
+		{Name: "origin", URL: "git@github.com:me/app.git"},
+		{Name: "upstream", URL: "https://github.com/org/app"},
+	}, remotes)
 }

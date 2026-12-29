@@ -64,6 +64,9 @@ func (c *RealConnector) Connect(name string, opts model.ConnectOpts) (string, er
 	if connection.AddToZoxide {
 		_ = c.zoxide.Add(connection.Session.Path)
 	}
+	if c.onOpen != nil && connection.Session.Path != "" {
+		c.onOpen(connection.Session.Path)
+	}
 	connect, ok := connectStrategy[connection.Session.Src]
 	if !ok {
 		connect = connectToSource

@@ -59,6 +59,25 @@ worktree，而不离开当前位置。
 （回退到 PR 标题或正文中第一个 `#N` 引用）；对于他人的 PR，它会创建一个分离的 worktree 并运行 `gh pr checkout`。
 在 tmux 外部使用 `--switch` 调用时，`sesh` 会将活动的 tmux 客户端切换到新会话，并（在 macOS 上）激活 `terminal` 应用。
 
+## 所有仓库的默认值
+
+`[default_worktree]` 用于设置 `[[worktree]]` 块中未填写的选项：
+
+```toml
+[default_worktree]
+worktree_dir = "w"
+branch_template = "{number}"
+```
+
+它支持 `worktree_dir`、`branch_template`、`fetch`、`startup_command`、`create_command` 和 `icon`。
+块中的值始终优先。此处的 `worktree_dir` 必须位于仓库内部，因为共用文件夹会混淆编号相同的 issue；
+如需绝对路径，请在块中设置。与 `[default_session]` 一样，它只从主配置文件读取，不从导入的文件读取。
+
+未设置 `icon` 的块会先使用 `path` 相同的 `[[session]]` 的图标，因此每个仓库的图标只需设置一次。
+如果没有，则使用 `[default_worktree]` 的图标。
+
+更改 `worktree_dir` 不会移动已有的 worktree，`sesh` 也不会再找到旧文件夹中的 worktree。
+
 ## Jujutsu (jj) 仓库
 
 当 `path` 包含 `.jj` 目录（仅 jj 或共置仓库）时，`sesh worktree` 会创建 jj workspace 而不是 git worktree：
@@ -103,7 +122,8 @@ application = "Helium"
 sesh worktree connect --browser   # 或：sesh wt c -b
 ```
 
-URL 中的 `org/repo`（或 GitLab 的 `group/project`）会按 `repo` 与您的 `[[worktree]]` 条目匹配。
+URL 中的 `org/repo`（或 GitLab 的 `group/project`）会按 `repo` 和主机与您的 `[[worktree]]` 条目匹配。
+未设置 `host` 的条目默认使用 `github.com`（设置 `forge = "gitlab"` 时为 `gitlab.com`），因此自托管实例需要设置 `host`。
 支持 GitHub 的 `/issues/N` 和 `/pull/N` 以及 GitLab 的 `/-/issues/N` 和 `/-/merge_requests/N`
 URL，包括自定义主机。仅限 macOS。
 
