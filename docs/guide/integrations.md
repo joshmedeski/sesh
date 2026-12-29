@@ -17,38 +17,7 @@ Here are limitations to keep in mind:
 
 ## Browser extension
 
-The sesh extension opens the repo, issue, or pull request you're looking at. Click its toolbar button, or press `⌘I` (`Ctrl+I` on Linux), and sesh switches to the right session:
-
-- **Issues and pull requests** open their worktree, which sesh creates first if it doesn't exist. This needs a `[[worktree]]` block for the repo; without one, sesh opens the repo instead.
-- **Any other page of a repo** opens the session for your main checkout.
-
-It works on macOS and Linux with Chrome, Chromium, Brave, Edge, Vivaldi, and Helium, plus Arc and Ardia on macOS.
-
-sesh finds the checkout from its git remotes, looking in your `[[worktree]]` blocks, the directories you've visited, and running sessions. If the checkout has a `[[session]]` in your config, that's the one it opens. Issues and pull requests work with the same GitHub and GitLab URLs as [`sesh worktree connect`](worktrees.md).
-
-The extension isn't in the Chrome Web Store yet, so build it from a checkout of the sesh repo (this needs [pnpm](https://pnpm.io)):
-
-```sh
-just ext-build
-sesh browser install
-```
-
-Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and pick the `extension` folder. In Ardia, use **Load Unpacked Extension** under **Settings › Profiles › Extensions** instead.
-
-Browsers keep extensions separate for each profile, so load it again in every profile you want to use it in. `sesh browser install` covers all of a browser's profiles at once.
-
-`sesh browser install` registers sesh with each browser it finds, so the browser can start it. The browser runs sesh only while it handles a click. Nothing stays running and no port is opened. Run the command again after you move sesh or change your `PATH`.
-
-On every page of a GitHub repo, a bar at the bottom shows whether the browser can reach sesh and whether you have the repo or worktree. sesh looks it up when the page loads and again when you come back to the tab, without changing anything on your computer. Use the button in the bar to open the repo or worktree, or to create the worktree if there isn't one yet.
-
-The badge on the toolbar button shows the result: `✓` when the session opened, or `!` when something went wrong. Hover over the button to read the error.
-
-Things to set in your `sesh.toml`:
-
-- `terminal`, so sesh can bring your terminal to the front (macOS)
-- `multiplexer`, if you use anything other than tmux. The browser starts sesh outside your terminal, so `auto` always picks tmux
-
-To change the shortcut, open `chrome://extensions/shortcuts`. In Ardia, you can also get there from **Extension commands** under **Settings › Shortcuts**. While the extension is on, its shortcut replaces the page's own, such as `⌘I` for italics in a GitHub comment.
+Open the GitHub repo, issue, or pull request you're looking at in your terminal. See [Browser extension](browser-extension.md) for how to install it and how it works.
 
 ## Ulauncher Extension
 

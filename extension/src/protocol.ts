@@ -14,10 +14,11 @@ export type Response =
   | { id?: string; ok: true; message?: string; worktree?: WorktreeStatus }
   | { id?: string; ok: false; error: string };
 
-export type Reply = { connected: boolean; response: Response };
+export type Reply = { connected: boolean; response: Response; shortcut?: string };
 
 export type PageMessage = { type: "status" | "connect"; url: string };
 
 export type TabMessage =
+  | { type: "toggle-details" }
   | { type: "opening"; url: string }
   | { type: "settled"; url: string; reply: Reply };

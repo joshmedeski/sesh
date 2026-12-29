@@ -177,7 +177,7 @@ startup_command = "nvim"
 
 ### 扩展
 
-通过浏览器、Raycast、Ulauncher 或 Walker [在终端之外使用 sesh](docs/guide/zh-cn/integrations.md)。
+通过[浏览器](docs/guide/zh-cn/browser-extension.md)、Raycast、Ulauncher 或 Walker [在终端之外使用 sesh](docs/guide/zh-cn/integrations.md)。
 
 ### Agent skill
 

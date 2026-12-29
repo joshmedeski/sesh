@@ -8,12 +8,19 @@
   "permissions": ["activeTab", "nativeMessaging"],
   "background": { "service_worker": "dist/background.js", "type": "module" },
   "content_scripts": [
-    { "matches": ["https://github.com/*"], "js": ["dist/content.js"], "run_at": "document_end" }
+    { "matches": ["https://github.com/*"], "js": ["dist/bar.js", "dist/content.js"], "run_at": "document_end" }
+  ],
+  "web_accessible_resources": [
+    { "resources": ["icons/128.png"], "matches": ["https://github.com/*"] }
   ],
   "action": { "default_title": "Open in sesh", "default_icon": "icons/48.png" },
   "commands": {
     "_execute_action": {
       "suggested_key": { "default": "Ctrl+I", "mac": "Command+I" }
+    },
+    "toggle-details": {
+      "suggested_key": { "default": "Alt+I" },
+      "description": "Show or hide details on the page"
     }
   }
 }

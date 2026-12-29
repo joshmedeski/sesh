@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>sesh bar states</title>
+    <style>
+      body { margin: 0 auto; max-width: 1240px; padding: 32px 24px; background: #0d1117; color: #f0f6fc; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      h1 { margin: 0 0 24px; font-size: 20px; }
+      h2 { margin: 32px 0 12px; font-size: 15px; }
+      figure { margin: 0 0 16px; }
+      figcaption { margin-bottom: 6px; color: #9198a1; }
+      .themes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .glance { display: grid; grid-template-columns: 130px repeat(4, minmax(0, 1fr)); margin-bottom: 40px; border: 1px solid #3d444d; border-radius: 8px; overflow: hidden; }
+      .glance > * { display: flex; align-items: center; min-width: 0; padding: 8px 12px; }
+      .glance > .name { font-weight: 600; }
+      .surface > div { position: static; max-width: 100%; }
+      .light-surface > div { color-scheme: light; }
+      .dark-surface > div { color-scheme: dark; }
+      .theme { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border: 1px solid #3d444d; border-radius: 8px; }
+      .light { background: #ffffff; }
+      .dark { background: #0d1117; }
+      .theme > div { position: static; max-width: 100%; }
+      .light > div { color-scheme: light; }
+      .dark > div { color-scheme: dark; }
+      #missing-build { color: #f85149; }
+    </style>
+  </head>
+  <body>
+    <h1>sesh bar states</h1>
+    <p>The grid shows every state as it appears on the page. Below it, each state is shown at rest, then with its details open. The card in the corner follows your system's light or dark setting. Hover over it to see it grow.</p>
+    <p id="missing-build">Run <code>just ext-build</code>, then reload this page.</p>
+    <main></main>
+    <script src="dist/bar.js"></script>
+    <script>
+      const actions = { open() {}, retry() {}, reload() {} };
+      const found = (worktree, shortcut = "⌘I") => seshReplyView({ connected: true, response: { ok: true, worktree }, shortcut }, actions);
+      const failed = (connected, error) => seshReplyView({ connected, response: { ok: false, error } }, actions);
+      const repo = "joshmedeski/sesh";
+
+      const groups = {
+        "Green: session running": {
+          "Repo": found({ state: "running", repo, path: "~/c/sesh", session: "sesh", main: true }),
+          "Issue or pull request": found({ state: "running", repo, path: "~/c/sesh/w/456", session: "sesh/w/456" }),
+          "Long path and session name": found({ state: "running", repo, path: "~/code/clients/a-very-long-organization-name/a-very-long-repository-name/worktrees/12203", session: "a-very-long-session-name-that-describes-the-work-being-done-in-this-worktree" }),
+        },
+        "Blue: on this machine, no session": {
+          "Repo": found({ state: "idle", repo, path: "~/c/sesh", main: true }),
+          "Issue or pull request": found({ state: "idle", repo, path: "~/c/sesh/w/456" }),
+          "Linux shortcut": found({ state: "idle", repo, path: "~/c/sesh", main: true }, "Ctrl+I"),
+          "Shortcut with several modifiers": found({ state: "idle", repo, path: "~/c/sesh", main: true }, "⇧⌘O"),
+          "No shortcut set": found({ state: "idle", repo, path: "~/c/sesh", main: true }, ""),
+        },
+        "Yellow: not on this machine yet": {
+          "Issue or pull request without a worktree": found({ state: "missing", repo, path: "~/c/sesh/w/456" }),
+          "Repo without a checkout": found({ state: "uncloned", repo: "someone/other", main: true }),
+        },
+        "Gray: looking up": {
+          "Looking up the page": seshLookingView(),
+        },
+        "Animated: opening": {
+          "Opening a session or creating a worktree": seshOpeningView(),
+        },
+        "Red: connected, but something failed": {
+          "Error from sesh": failed(true, "gh: could not resolve to a PullRequest with the number of 456"),
+          "sesh is too old": failed(true, 'unknown command "worktree.status"'),
+          "No status in the reply": seshReplyView({ connected: true, response: { ok: true } }, actions),
+        },
+        "🚫 Not connected": {
+          "Native host not installed": failed(false, 'Specified native messaging host not found. Run "sesh browser install".'),
+          "sesh stopped before replying": failed(false, "Native host has exited."),
+          "Extension updated while the page was open": seshOrphanedView(actions),
+        },
+      };
+
+      document.querySelector("#missing-build").remove();
+      for (const [title, states] of Object.entries(groups)) {
+        const section = document.createElement("section");
+        const heading = document.createElement("h2");
+        heading.textContent = title;
+        section.append(heading);
+        for (const [name, view] of Object.entries(states)) {
+          const figure = document.createElement("figure");
+          const caption = document.createElement("figcaption");
+          caption.textContent = name;
+          const themes = document.createElement("div");
+          themes.className = "themes";
+          for (const theme of ["light", "dark"]) {
+            const frame = document.createElement("div");
+            frame.className = `theme ${theme}`;
+            const resting = createSeshBar("icons/128.png");
+            const open = createSeshBar("icons/128.png");
+            resting.render(view);
+            open.render(view);
+            open.toggleDetails();
+            frame.append(resting.host, open.host);
+            themes.append(frame);
+          }
+          figure.append(caption, themes);
+          section.append(figure);
+        }
+        document.querySelector("main").append(section);
+      }
+
+      const surfaces = [
+        ["Light", "light", "#ffffff"],
+        ["Light, gray area", "light", "#f6f8fa"],
+        ["Dark", "dark", "#0d1117"],
+        ["Dark, dimmed", "dark", "#212830"],
+      ];
+      const glance = {
+        "Running": groups["Green: session running"]["Issue or pull request"],
+        "Ready": groups["Blue: on this machine, no session"]["Issue or pull request"],
+        "No worktree": groups["Yellow: not on this machine yet"]["Issue or pull request without a worktree"],
+        "Not cloned": groups["Yellow: not on this machine yet"]["Repo without a checkout"],
+        "Looking up": seshLookingView(),
+        "Opening": seshOpeningView(),
+        "Error": groups["Red: connected, but something failed"]["sesh is too old"],
+        "Not connected": groups["🚫 Not connected"]["sesh stopped before replying"],
+      };
+      const grid = document.createElement("div");
+      grid.className = "glance";
+      const nameCell = (text) => {
+        const cell = document.createElement("div");
+        cell.className = "name";
+        cell.textContent = text;
+        return cell;
+      };
+      grid.append(nameCell("State"), ...surfaces.map(([name]) => nameCell(name)));
+      for (const [name, view] of Object.entries(glance)) {
+        grid.append(nameCell(name));
+        for (const [, scheme, color] of surfaces) {
+          const cell = document.createElement("div");
+          const bar = createSeshBar("icons/128.png");
+          cell.className = `surface ${scheme}-surface`;
+          cell.style.background = color;
+          bar.render(view);
+          cell.append(bar.host);
+          grid.append(cell);
+        }
+      }
+      document.querySelector("main").prepend(grid);
+
+      const corner = createSeshBar("icons/128.png");
+      corner.render(groups["Green: session running"]["Issue or pull request"]);
+      document.body.append(corner.host);
+    </script>
+  </body>
+</html>

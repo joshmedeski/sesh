@@ -30,6 +30,19 @@ async function send(cmd: Request["cmd"], url: string): Promise<Reply> {
   }
 }
 
+async function openShortcut(): Promise<string | undefined> {
+  const commands = await chrome.commands.getAll();
+  return commands.find(({ name }) => name === "_execute_action")?.shortcut || undefined;
+}
+
+async function lookUp(url: string): Promise<Reply> {
+  const [reply, shortcut] = await Promise.all([
+    send("worktree.status", url),
+    openShortcut().catch(() => undefined),
+  ]);
+  return { ...reply, shortcut };
+}
+
 async function showBadge(tabId: number, text: string, color: string, title: string): Promise<void> {
   await Promise.allSettled([
     chrome.action.setBadgeBackgroundColor({ tabId, color }),
@@ -67,9 +80,13 @@ chrome.action.onClicked.addListener((tab) => {
   if (tab.id !== undefined) void openWorktree(tab.id, tab.url ?? "");
 });
 
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === "toggle-details" && tab?.id !== undefined) void notifyPage(tab.id, { type: "toggle-details" });
+});
+
 chrome.runtime.onMessage.addListener((message: PageMessage, sender, reply: (reply: Reply) => void) => {
   if (message.type === "status") {
-    void send("worktree.status", message.url).then(reply);
+    void lookUp(message.url).then(reply);
     return true;
   }
   if (sender.tab?.id !== undefined) void openWorktree(sender.tab.id, message.url);
