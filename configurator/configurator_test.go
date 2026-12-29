@@ -675,6 +675,13 @@ func TestGetConfig_Scripts(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, model.ScriptsConfig{Target: model.ScriptWindow, Keep: true}, config.Scripts)
 
+	config, err = configFromTOML(t, "strict_mode = true\n[scripts]\ntarget = \"window\"\n[scripts.defaults]\nhud = \"hud --page repo\"\n")
+	assert.NoError(t, err)
+	assert.Equal(t, model.ScriptsConfig{
+		Target:   model.ScriptWindow,
+		Defaults: map[string]string{"hud": "hud --page repo"},
+	}, config.Scripts)
+
 	_, err = configFromTOML(t, "[scripts]\ntarget = \"pane\"\n")
 	assert.ErrorContains(t, err, `invalid [scripts] target "pane"`)
 }

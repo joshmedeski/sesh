@@ -126,6 +126,7 @@ bind-key "X" display-popup -E -w 40% -h 50% "sesh picker -k"
 2. `justfile` 中的 recipe（用 `just` 运行，跳过私有 recipe）
 3. `Makefile` 中的目标（用 `make` 运行）
 4. `package.json` 中的脚本，用当前文件夹或上级文件夹中最近的锁文件对应的包管理器运行（因此 monorepo 中的包会使用工作区的包管理器）：`bun`、`pnpm`、`yarn` 或 `npm`，没有锁文件时使用 `npm`
+5. `sesh.toml` 中的 `[scripts.defaults]` 表，在每个会话中都可用
 
 当多个来源有同名脚本时，按上述顺序排在前面的来源优先，因此会话 `scripts` 表中的脚本会替换检测到的同名脚本。
 
@@ -137,6 +138,14 @@ repo = "joshmedeski/sesh"
 path = "~/c/sesh"
 worktree_dir = "w"
 scripts = { hud = "hud --no-pages --page sesh && exit" }
+```
+
+`[scripts.defaults]` 下的脚本在每个会话中都可用，包括没有配置的会话，例如从 zoxide 打开的会话。它们在上述顺序中排在最后，因此默认的 `build` 只在项目没有自己的 `build` 时才生效：
+
+```toml
+[scripts.defaults]
+git = "lazygit"
+hud = "hud --no-pages --page repo && exit"
 ```
 
 ```sh
@@ -153,7 +162,7 @@ sesh scripts run test -w -k  # 在新窗口中运行，并保持打开
 
 `--foreground`（`-f`）则在当前终端中、在会话目录下运行脚本，并等待它结束。失败时同样会暂停，因此运行它的弹窗或快捷键不会在您看到错误之前就消失。
 
-默认值在 `[scripts]` 中设置；`--split`（`-s`）和 `--window` 会覆盖 `target`，`--keep` 会开启保持打开：
+脚本的运行位置以及是否保持打开在 `[scripts]` 中设置；`--split`（`-s`）和 `--window` 会覆盖 `target`，`--keep` 会开启保持打开：
 
 ```toml
 [scripts]

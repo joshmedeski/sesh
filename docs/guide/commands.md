@@ -126,6 +126,7 @@ Sessions defined in `sesh.toml` are only matched by name. In Rex and the herdr t
 2. recipes in a `justfile` (run with `just`, skipping private recipes)
 3. targets in a `Makefile` (run with `make`)
 4. scripts in `package.json`, run with the package manager of the nearest lockfile in this folder or a parent (so a package in a monorepo uses the workspace's): `bun`, `pnpm`, `yarn` or `npm`, and `npm` when there's none
+5. the `[scripts.defaults]` table in `sesh.toml`, available in every session
 
 When two sources have a script with the same name, the first source in this order wins, so a script in the session's `scripts` table replaces a detected one.
 
@@ -137,6 +138,14 @@ repo = "joshmedeski/sesh"
 path = "~/c/sesh"
 worktree_dir = "w"
 scripts = { hud = "hud --no-pages --page sesh && exit" }
+```
+
+Scripts under `[scripts.defaults]` are available in every session, including ones with no config, such as those opened from zoxide. They come last in the order above, so a default `build` only fills in when the project doesn't have its own:
+
+```toml
+[scripts.defaults]
+git = "lazygit"
+hud = "hud --no-pages --page repo && exit"
 ```
 
 ```sh
@@ -153,7 +162,7 @@ A split or window closes when its script succeeds and stays open when it fails, 
 
 `--foreground` (`-f`) runs the script in the current terminal instead, in the session's directory, and waits for it to finish. It pauses on failure the same way, so a popup or a key binding that runs it doesn't vanish before you can read the error.
 
-Set the defaults under `[scripts]`; `--split` (`-s`) and `--window` override `target`, and `--keep` turns keep on:
+Set where scripts run and whether they stay open under `[scripts]`; `--split` (`-s`) and `--window` override `target`, and `--keep` turns keep on:
 
 ```toml
 [scripts]

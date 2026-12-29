@@ -39,8 +39,8 @@ func NewScriptsCommand(base *BaseDeps) *cobra.Command {
 		Use:   "scripts",
 		Short: "List, pick, and run the current session's project scripts",
 		Long: "Project scripts come from the session's `scripts` config, then justfile recipes,\n" +
-			"Makefile targets, and package.json scripts. A configured script replaces any\n" +
-			"detected script with the same name.",
+			"Makefile targets, and package.json scripts, then the [scripts.defaults] config\n" +
+			"available in every session. When two share a name, the first in that order wins.",
 	}
 	cmd.AddCommand(newScriptsRunCommand(base))
 	cmd.AddCommand(newScriptsListCommand(base))
@@ -240,19 +240,14 @@ func sessionConfigScripts(config model.Config, h home.Home, session model.SeshSe
 }
 
 func listScripts(config model.Config, o oswrap.Os, h home.Home, sh shell.Shell, session model.SeshSession) []model.Script {
-	commands := configuredScripts(config, h, session)
-	var configured []model.Script
-	for _, name := range slices.Sorted(maps.Keys(commands)) {
-		configured = append(configured, model.Script{Name: name, Source: "config", Command: commands[name]})
-	}
-
 	var scripts []model.Script
 	seen := map[string]bool{}
 	for _, source := range [][]model.Script{
-		configured,
+		scriptsFromConfig("config", configuredScripts(config, h, session)),
 		justScripts(o, sh, session.Path),
 		makeScripts(o, session.Path),
 		packageScripts(o, session.Path),
+		scriptsFromConfig("defaults", config.Scripts.Defaults),
 	} {
 		for _, s := range source {
 			if !seen[s.Name] {
@@ -260,6 +255,14 @@ func listScripts(config model.Config, o oswrap.Os, h home.Home, sh shell.Shell, 
 				scripts = append(scripts, s)
 			}
 		}
+	}
+	return scripts
+}
+
+func scriptsFromConfig(source string, commands map[string]string) []model.Script {
+	var scripts []model.Script
+	for _, name := range slices.Sorted(maps.Keys(commands)) {
+		scripts = append(scripts, model.Script{Name: name, Source: source, Command: commands[name]})
 	}
 	return scripts
 }
