@@ -224,6 +224,18 @@ func (l *RealLister) GetLastMuxSession() (model.SeshSession, bool) {
 		}
 	}
 
+	if _, stale := l.mux.(mux.StaleSessionOrderer); stale {
+		current := muxKey(currentSessionName(l.mux))
+		if _, found := sessions.Directory[current]; found {
+			for _, index := range filtered {
+				if index != current {
+					return sessions.Directory[index], true
+				}
+			}
+			return model.SeshSession{}, false
+		}
+	}
+
 	if len(filtered) < 2 {
 		return model.SeshSession{}, false
 	}

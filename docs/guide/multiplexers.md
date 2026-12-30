@@ -69,7 +69,7 @@ Sesh can drive [Rex](https://www.superlogical.com/rex). A sesh session becomes a
 Notes when running on Rex:
 
 - `sesh list --panes`, pane targets (`window/pane`), `sesh window`, `[[window]]` configs, and tmuxinator are tmux-only.
-- `sesh last` goes back to the session the Rex app showed before the current one.
+- `sesh last` goes back to the session you were in before the current one. Rex doesn't report when a session was last shown, so sesh records the switches it makes itself. If you visit a session using only Rex's own sidebar or shortcuts, `sesh last` can skip it.
 
 ### Sessions on other machines
 

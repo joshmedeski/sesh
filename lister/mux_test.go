@@ -8,6 +8,7 @@ import (
 
 	"github.com/joshmedeski/sesh/v2/home"
 	"github.com/joshmedeski/sesh/v2/model"
+	"github.com/joshmedeski/sesh/v2/mux"
 	"github.com/joshmedeski/sesh/v2/tmux"
 	"github.com/joshmedeski/sesh/v2/zoxide"
 	"github.com/stretchr/testify/assert"
@@ -306,4 +307,47 @@ func TestGetAttachedMuxSessionOutsideMuxUsesFirstAttached(t *testing.T) {
 
 	assert.True(t, ok)
 	assert.Equal(t, "attached", session.Name)
+}
+
+type staleOrderMux struct {
+	*mux.MockMux
+	current string
+}
+
+func (m *staleOrderMux) SessionOrderMayBeStale() {}
+
+func (m *staleOrderMux) GetCurrentSession() (string, error) { return m.current, nil }
+
+func TestGetLastMuxSessionExcludesCurrentWhenOrderIsStale(t *testing.T) {
+	tests := []struct {
+		name      string
+		current   string
+		sessions  []string
+		blacklist []string
+		want      string
+	}{
+		{name: "two sessions toggle back", current: "a", sessions: []string{"b", "a"}, want: "b"},
+		{name: "current listed first", current: "a", sessions: []string{"a", "b"}, want: "b"},
+		{name: "three sessions pick the most recent other", current: "c", sessions: []string{"b", "a", "c"}, want: "b"},
+		{name: "blacklisted current", current: "a", sessions: []string{"b", "a", "c"}, blacklist: []string{"a"}, want: "b"},
+		{name: "unknown current falls back to order", current: "", sessions: []string{"b", "a"}, want: "a"},
+		{name: "only the current session", current: "a", sessions: []string{"a"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sessions := []*model.MuxSession{}
+			for _, name := range tt.sessions {
+				sessions = append(sessions, &model.MuxSession{Name: name})
+			}
+			m := mux.NewMockMux(t)
+			m.EXPECT().ListSessions().Return(sessions, nil)
+			m.EXPECT().IsAttached().Return(true)
+			l := &RealLister{config: model.Config{Blacklist: tt.blacklist}, mux: &staleOrderMux{MockMux: m, current: tt.current}}
+
+			got, ok := l.GetLastMuxSession()
+
+			assert.Equal(t, tt.want != "", ok)
+			assert.Equal(t, tt.want, got.Name)
+		})
+	}
 }
