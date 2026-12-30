@@ -76,6 +76,22 @@ async function openWorktree(tabId: number, url: string): Promise<void> {
   }
 }
 
+async function injectIntoOpenTabs(): Promise<void> {
+  for (const { matches, js } of chrome.runtime.getManifest().content_scripts ?? []) {
+    if (!matches || !js) continue;
+    const tabs = await chrome.tabs.query({ url: matches, discarded: false });
+    await Promise.allSettled(
+      tabs.map(async ({ id }) => {
+        if (id !== undefined) await chrome.scripting.executeScript({ target: { tabId: id }, files: js });
+      }),
+    );
+  }
+}
+
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === "install" || reason === "update") void injectIntoOpenTabs();
+});
+
 chrome.action.onClicked.addListener((tab) => {
   if (tab.id !== undefined) void openWorktree(tab.id, tab.url ?? "");
 });

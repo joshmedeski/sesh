@@ -29,8 +29,6 @@ sesh browser install
 
 **3. 在浏览器中加载扩展。** 打开 `chrome://extensions`，启用 **Developer mode**，选择 **Load unpacked**，并选中 `extension` 文件夹。在 Ardia 中，请改用 **Settings › Profiles › Extensions** 下的 **Load Unpacked Extension**。
 
-**4. 重新加载** 已经打开的 GitHub 标签页。
-
 该扩展支持 macOS 和 Linux 上的 Chrome、Chromium、Brave、Edge、Vivaldi 和 Helium，以及 macOS 上的 Arc 和 Ardia。
 
 浏览器会为每个配置文件单独保存扩展，因此请在每个要使用它的配置文件中分别加载。`sesh browser install` 一次即可覆盖浏览器的所有配置文件。
@@ -137,7 +135,7 @@ sesh browser install
 <kbd style="flex: none; padding: 4px 10px; border: 1px solid #3d444d; border-radius: 6px; background: #212830; box-shadow: none; color: inherit; font: inherit; font-weight: 500; white-space: nowrap;">Retry</kbd>
 </div>
 
-如果设置了快捷键，按钮上会显示当前的快捷键。sesh 查询仓库时，徽标为灰色并显示旋转的圆弧；打开会话时，徽标为绿色并显示环绕的圆点。sesh 会在页面加载时以及您返回该标签页时查询仓库。查询不会更改您电脑上的任何内容。
+如果设置了快捷键，按钮上会显示当前的快捷键。sesh 查询仓库时，徽标为灰色并显示旋转的圆弧；打开会话时，徽标为绿色并显示环绕的圆点。sesh 会在页面加载时以及您返回该标签页或浏览器窗口时查询仓库。查询不会更改您电脑上的任何内容。
 
 工具栏按钮上的徽标会显示结果：`✓` 表示会话已打开，`!` 表示出错。将鼠标悬停在按钮上可查看错误信息。
 

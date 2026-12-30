@@ -29,8 +29,6 @@ sesh browser install
 
 **3. Load it in your browser.** Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and pick the `extension` folder. In Ardia, use **Load Unpacked Extension** under **Settings › Profiles › Extensions** instead.
 
-**4. Reload any GitHub tabs** you already had open.
-
 The extension works on macOS and Linux with Chrome, Chromium, Brave, Edge, Vivaldi, and Helium, plus Arc and Ardia on macOS.
 
 Browsers keep extensions separate for each profile, so load it again in every profile you want to use it in. `sesh browser install` covers all of a browser's profiles at once.
@@ -137,7 +135,7 @@ These are the states you'll see:
 <kbd style="flex: none; padding: 4px 10px; border: 1px solid #3d444d; border-radius: 6px; background: #212830; box-shadow: none; color: inherit; font: inherit; font-weight: 500; white-space: nowrap;">Retry</kbd>
 </div>
 
-The button shows the current shortcut, if one is set. The badge is gray with a spinning arc while sesh looks up the repo, and green with circling dots while it opens a session. The lookup runs when the page loads and again when you come back to the tab. Looking it up doesn't change anything on your computer.
+The button shows the current shortcut, if one is set. The badge is gray with a spinning arc while sesh looks up the repo, and green with circling dots while it opens a session. The lookup runs when the page loads and again when you come back to the tab or the browser window. Looking it up doesn't change anything on your computer.
 
 The badge on the toolbar button shows the result: `✓` when the session opened, or `!` when something went wrong. Hover over the button to read the error.
 
