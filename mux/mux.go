@@ -118,6 +118,13 @@ type CurrentSessionGetter interface {
 	GetCurrentSession() (string, error)
 }
 
+// StaleSessionOrderer marks backends whose LastAttached times can lag behind
+// what the user is looking at, so the first session listed isn't reliably the
+// current one.
+type StaleSessionOrderer interface {
+	SessionOrderMayBeStale()
+}
+
 // PanePathFollower marks backends that report a session's path as the directory
 // its active pane is in now, rather than the one the session was started in.
 type PanePathFollower interface {

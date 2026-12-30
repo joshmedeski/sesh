@@ -69,7 +69,7 @@ Sesh 可以驱动 [Rex](https://www.superlogical.com/rex)。一个 sesh 会话�
 在 Rex 上运行时的注意事项：
 
 - `sesh list --panes`、窗格目标（`window/pane`）、`sesh window`、`[[window]]` 配置以及 tmuxinator 仅适用于 tmux。
-- `sesh last` 会回到 Rex 应用在当前会话之前显示的会话。
+- `sesh last` 会回到你在当前会话之前所在的会话。Rex 不提供会话最近一次显示的时间，因此 sesh 会记录自己执行的切换。如果你只通过 Rex 自带的侧边栏或快捷键访问过某个会话，`sesh last` 可能会跳过它。
 
 ### 其他机器上的会话
 

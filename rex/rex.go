@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	stdos "os"
 	"os/exec"
 	"path/filepath"
@@ -46,6 +47,7 @@ type Rex struct {
 	server   string
 	hosts    func() []string
 	ids      map[string]string
+	switches *switchHistory
 }
 
 var (
@@ -58,6 +60,7 @@ var (
 	_ mux.TargetedLister       = (*Rex)(nil)
 	_ mux.TargetFocuser        = (*Rex)(nil)
 	_ mux.PanePathFollower     = (*Rex)(nil)
+	_ mux.StaleSessionOrderer  = (*Rex)(nil)
 )
 
 func New(os oswrap.Os, shell shell.Shell, allHosts bool) *Rex {
@@ -89,6 +92,8 @@ func resolveBin(home string, lookPath func(string) (string, error)) string {
 func (r *Rex) Name() string { return Name }
 
 func (r *Rex) PathFollowsPane() {}
+
+func (r *Rex) SessionOrderMayBeStale() {}
 
 func (r *Rex) run(args ...string) (string, error) {
 	return r.shell.CmdCapture(r.bin, r.serverArgs(args)...)
@@ -253,7 +258,7 @@ func (r *Rex) ListSessions() ([]*model.MuxSession, error) {
 	if err != nil {
 		return nil, err
 	}
-	return toMuxSessions(snaps), nil
+	return toMuxSessions(r.switches.apply(snaps)), nil
 }
 
 func (r *Rex) ListSessionsFor(target string) ([]*model.MuxSession, error) {
@@ -268,7 +273,7 @@ func (r *Rex) ListSessionsFor(target string) ([]*model.MuxSession, error) {
 			r.ids[snap.Sessions[i].Label] = snap.Sessions[i].ID
 		}
 	}
-	return toMuxSessions(snap.Sessions), nil
+	return toMuxSessions(r.switches.apply(snap.Sessions)), nil
 }
 
 func toMuxSessions(snaps []snapshotSession) []*model.MuxSession {
@@ -376,7 +381,24 @@ func (r *Rex) selectSession(client string, name string) (string, error) {
 	if client != "" {
 		args = append([]string{"-C", client}, args...)
 	}
-	return scoped.run(args...)
+	out, err := scoped.run(args...)
+	if err == nil {
+		r.recordSwitch(id)
+	}
+	return out, err
+}
+
+func (r *Rex) recordSwitch(to string) {
+	if r.switches == nil {
+		return
+	}
+	from := ""
+	if r.IsAttached() {
+		from, _ = r.currentSessionID()
+	}
+	if err := r.switches.record(from, to); err != nil {
+		slog.Debug("rex: could not record session switch", "error", err)
+	}
 }
 
 type app struct {
@@ -683,30 +705,38 @@ func (r *Rex) SelectWindow(target string) (string, error) {
 	return r.run("window", "focus", "-s", session, window)
 }
 
-func (r *Rex) currentSession() (snapshotSession, error) {
+func (r *Rex) currentSessionID() (string, error) {
 	out, err := r.run("--autostart=false", "whoami", "--json")
 	if err != nil {
-		return snapshotSession{}, err
+		return "", err
 	}
 	var who struct {
 		SessionID string `json:"session_id"`
 	}
 	if err := json.Unmarshal([]byte(out), &who); err != nil {
-		return snapshotSession{}, fmt.Errorf("rex: decoding whoami: %w", err)
+		return "", fmt.Errorf("rex: decoding whoami: %w", err)
 	}
 	if who.SessionID == "" {
-		return snapshotSession{}, errors.New("rex: not running inside a rex session")
+		return "", errors.New("rex: not running inside a rex session")
+	}
+	return who.SessionID, nil
+}
+
+func (r *Rex) currentSession() (snapshotSession, error) {
+	id, err := r.currentSessionID()
+	if err != nil {
+		return snapshotSession{}, err
 	}
 	snap, err := r.snapshot()
 	if err != nil {
 		return snapshotSession{}, err
 	}
 	for _, s := range snap.Sessions {
-		if s.ID == who.SessionID {
+		if s.ID == id {
 			return s, nil
 		}
 	}
-	return snapshotSession{}, fmt.Errorf("rex: session %s not found", who.SessionID)
+	return snapshotSession{}, fmt.Errorf("rex: session %s not found", id)
 }
 
 func (r *Rex) CaptureCurrentPane(history int) (string, error) {
