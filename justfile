@@ -86,6 +86,25 @@ build version="dev":
 ext-build:
     cd extension && pnpm install --frozen-lockfile && pnpm build
 
+# Build the browser extension and reload it in every open Ardia profile
+ext-reload: ext-build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! profiles="$(ardia call profiles.list --json 2>/dev/null)"; then
+      echo "Built the extension; Ardia isn't reachable, so nothing was reloaded"
+      exit 0
+    fi
+    reloaded=""
+    skipped=""
+    while IFS=$'\t' read -r id name; do
+      if ardia call extensions.reload -p id=obhoilgiikhneoakmdilaijocnpomdfm -p profile="$id" < /dev/null; then
+        reloaded="${reloaded:+$reloaded, }$name"
+      else
+        skipped="${skipped:+$skipped, }$name"
+      fi
+    done < <(jq -r '(.profiles? // .)[] | [.id, .name] | @tsv' <<< "$profiles")
+    echo "Built the extension; reloaded in Ardia: ${reloaded:-none}${skipped:+ (skipped: $skipped)}"
+
 # Regenerate man/sesh.1 and open it (CI fails when it is stale)
 man:
     go run . man > man/sesh.1

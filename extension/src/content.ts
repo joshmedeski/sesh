@@ -4,7 +4,13 @@ type TabMessage = import("./protocol.js").TabMessage;
 
 const UPDATE_GUIDE = "https://www.joshmedeski.com/projects/sesh/installation/#update-sesh";
 
+const REFRESH_DELAY_MS = 50;
+const REPLACED_EVENT = "sesh:replaced";
+
 (() => {
+  document.dispatchEvent(new Event(REPLACED_EVENT));
+  const replaced = new AbortController();
+  const { signal } = replaced;
   const bar = createSeshBar(chrome.runtime.getURL("icons/128.png"));
   const actions: BarActions = {
     open: () => void send({ type: "connect", url: location.href }).catch(showOrphaned),
@@ -16,6 +22,7 @@ const UPDATE_GUIDE = "https://www.joshmedeski.com/projects/sesh/installation/#up
   let page: string | undefined;
   let lookup = 0;
   let opening = false;
+  let refreshTimer: number | undefined;
 
   const NOT_OWNERS = new Set([
     "about", "account", "apps", "codespaces", "collections", "contact", "copilot", "customer-stories", "dashboard",
@@ -54,6 +61,13 @@ const UPDATE_GUIDE = "https://www.joshmedeski.com/projects/sesh/installation/#up
     }
   }
 
+  function refresh(): void {
+    window.clearTimeout(refreshTimer);
+    refreshTimer = window.setTimeout(() => {
+      if (page && document.visibilityState === "visible") void check(false);
+    }, REFRESH_DELAY_MS);
+  }
+
   function onNavigate(): void {
     const next = pageOf(location.href);
     if (next === page) {
@@ -84,10 +98,18 @@ const UPDATE_GUIDE = "https://www.joshmedeski.com/projects/sesh/installation/#up
     else showReply(message.reply);
   });
 
-  document.addEventListener("visibilitychange", () => {
-    if (page && document.visibilityState === "visible") void check(false);
-  });
-  window.navigation.addEventListener("currententrychange", onNavigate);
-  document.addEventListener("turbo:render", onNavigate);
+  function retire(): void {
+    replaced.abort();
+    window.clearTimeout(refreshTimer);
+    lookup++;
+    page = undefined;
+    bar.host.remove();
+  }
+
+  document.addEventListener(REPLACED_EVENT, retire, { signal });
+  document.addEventListener("visibilitychange", refresh, { signal });
+  window.addEventListener("focus", refresh, { signal });
+  window.navigation.addEventListener("currententrychange", onNavigate, { signal });
+  document.addEventListener("turbo:render", onNavigate, { signal });
   onNavigate();
 })();

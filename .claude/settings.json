@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/reload-extension.sh",
+            "timeout": 120,
+            "statusMessage": "Checking the browser extension..."
+          }
+        ]
+      }
+    ]
+  }
+}
