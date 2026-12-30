@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/joshmedeski/sesh/v2/model"
 	"github.com/joshmedeski/sesh/v2/shell"
 )
 
@@ -27,6 +28,8 @@ type Git interface {
 	StatusSummary(path string) (StatusSummary, error)
 	RemoteUrl(path string, remote string) (bool, string, error)
 	RemoteHost(path string, remote string) (bool, string, error)
+	// Remotes lists every remote with its fetch URL.
+	Remotes(path string) ([]model.Remote, error)
 }
 
 type RealGit struct {
@@ -164,4 +167,22 @@ func (g *RealGit) RemoteHost(path string, remote string) (bool, string, error) {
 		return false, "", nil
 	}
 	return true, host, nil
+}
+
+func (g *RealGit) Remotes(path string) ([]model.Remote, error) {
+	out, err := g.shell.Cmd("git", "-C", path, "remote", "-v")
+	if err != nil {
+		return nil, err
+	}
+	var remotes []model.Remote
+	for line := range strings.Lines(out) {
+		name, rest, ok := strings.Cut(line, "\t")
+		if !ok {
+			continue
+		}
+		if url, _, isFetch := strings.Cut(rest, " (fetch)"); isFetch {
+			remotes = append(remotes, model.Remote{Name: name, URL: url})
+		}
+	}
+	return remotes, nil
 }

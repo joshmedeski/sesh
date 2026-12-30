@@ -1,0 +1,16 @@
+{
+  "request": {
+    "id": "5",
+    "cmd": "worktree.status",
+    "url": "https://github.com/someone/other"
+  },
+  "response": {
+    "id": "5",
+    "ok": true,
+    "worktree": {
+      "state": "uncloned",
+      "repo": "someone/other",
+      "main": true
+    }
+  }
+}

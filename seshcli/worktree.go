@@ -3,6 +3,7 @@ package seshcli
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"strconv"
 
 	"github.com/spf13/cobra"
@@ -31,8 +32,8 @@ func newWorktreeBrowseCommand(base *BaseDeps) *cobra.Command {
 		Short:   "Open the focused worktree session's issue/PR in the browser",
 		Long: `Open the GitHub issue for the worktree session you're focused on.
 
-The worktree is found from the focused tmux session's path: the calling session
-inside tmux, or the resolved client's session outside it. --pr opens the pull
+The worktree is found from the focused session's path: the calling session
+inside tmux or Rex, or the resolved client's session outside it. --pr opens the pull
 request for the worktree's branch instead. The URL opens in [browser].application
 when set, otherwise in the system default browser.`,
 		Args: cobra.NoArgs,
@@ -45,19 +46,7 @@ when set, otherwise in the system default browser.`,
 			pr, _ := cmd.Flags().GetBool("pr")
 			printOnly, _ := cmd.Flags().GetBool("print")
 
-			sessionPath, err := deps.Tmux.FocusedSessionPath()
-			if err != nil {
-				return fmt.Errorf("couldn't find the focused tmux session: %w", err)
-			}
-			url, err := deps.Worktree.BrowseURL(sessionPath, pr)
-			if err != nil {
-				return err
-			}
-			if printOnly {
-				fmt.Println(url)
-				return nil
-			}
-			return deps.Browser.Open(url)
+			return browseWorktree(cmd.OutOrStdout(), deps, pr, printOnly)
 		},
 	}
 
@@ -65,6 +54,22 @@ when set, otherwise in the system default browser.`,
 	cmd.Flags().Bool("print", false, "Print the URL instead of opening it")
 
 	return cmd
+}
+
+func browseWorktree(out io.Writer, deps *Deps, pr, printOnly bool) error {
+	sessionPath, err := deps.Pane.FocusedSessionPath()
+	if err != nil {
+		return fmt.Errorf("couldn't find the focused session: %w", err)
+	}
+	url, err := deps.Worktree.BrowseURL(sessionPath, pr)
+	if err != nil {
+		return err
+	}
+	if printOnly {
+		_, err = fmt.Fprintln(out, url)
+		return err
+	}
+	return deps.Browser.Open(url)
 }
 
 func newWorktreePickerCommand(base *BaseDeps) *cobra.Command {
@@ -316,7 +321,7 @@ func newWorktreeConnectCommand(base *BaseDeps) *cobra.Command {
 	cmd.Flags().BoolP("switch", "s", false, "Switch the session rather than attach (for use outside tmux)")
 	cmd.Flags().BoolP("browser", "b", false, "Read the issue/PR from the active browser tab (macOS)")
 	cmd.Flags().BoolP("clipboard", "l", false, "Read the issue/PR from the clipboard")
-	cmd.Flags().StringP("command", "c", "", "Run a command in a new window named after its program")
+	cmd.Flags().StringP("command", "c", "", "Command to run (replaces startup command on cold start; opens a new window if already running)")
 	cmd.Flags().Bool("background", false, "Create the session without attaching or switching the client")
 	addKillCurrentFlag(cmd)
 

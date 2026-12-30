@@ -61,6 +61,14 @@ type PaneNavigator interface {
 // ClientSwitcher moves a specific attached client, which is how sesh switches
 // sessions when it is launched from outside the multiplexer (a GUI launcher,
 // an osascript binding) and there is no current client to act on.
+type TargetFocuser interface {
+	// ResolveTarget finds the window or pane a target names. It reports false
+	// when target isn't written like one, and an error when it is but the
+	// window or pane doesn't exist.
+	ResolveTarget(target string) (model.MuxTarget, bool, error)
+	FocusTarget(target model.MuxTarget) error
+}
+
 type ClientSwitcher interface {
 	ListClients() ([]model.MuxClient, error)
 	// ResolveClient picks the client a switch should move, or "" when there is
@@ -100,6 +108,18 @@ type SessionKiller interface {
 	KillSession(target string) (string, error)
 }
 
+// TargetedLister lists only the sessions on the host a target names, so a
+// lookup of one session doesn't wait on every host.
+type TargetedLister interface {
+	ListSessionsFor(target string) ([]*model.MuxSession, error)
+}
+
 type CurrentSessionGetter interface {
 	GetCurrentSession() (string, error)
+}
+
+// PanePathFollower marks backends that report a session's path as the directory
+// its active pane is in now, rather than the one the session was started in.
+type PanePathFollower interface {
+	PathFollowsPane()
 }

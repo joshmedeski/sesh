@@ -23,6 +23,9 @@ import (
 type Worktree interface {
 	// Connect attaches to the worktree for an issue/PR, adding it if absent.
 	Connect(opts model.WorktreeConnectOpts) (string, error)
+	// Status reports whether the worktree Connect would open for an issue/PR URL
+	// exists and has a running session, without creating or changing anything.
+	Status(ref string) (model.WorktreeStatus, error)
 	// List returns the worktrees for a repo, each paired with its issue title.
 	List(opts model.WorktreeListOpts) ([]model.WorktreeEntry, error)
 	// BrowseURL returns the GitHub URL for the worktree containing
@@ -53,7 +56,8 @@ type RealWorktree struct {
 	path      pathwrap.Path
 	// issues caches fetched issue titles so listing worktrees does not hit
 	// the network on every keystroke-adjacent invocation.
-	issues *cache.Namespace[forge.Issue]
+	issues   *cache.Namespace[forge.Issue]
+	prIssues *cache.Namespace[int]
 }
 
 func NewWorktree(
@@ -68,8 +72,9 @@ func NewWorktree(
 	os oswrap.Os,
 	p pathwrap.Path,
 	issues *cache.Namespace[forge.Issue],
+	prIssues *cache.Namespace[int],
 ) Worktree {
-	return &RealWorktree{config, g, j, f, c, b, cb, h, os, p, issues}
+	return &RealWorktree{config, g, j, f, c, b, cb, h, os, p, issues, prIssues}
 }
 
 func (w *RealWorktree) ForgeFromConfig(cfg model.WorktreeConfig) (forge.Forge, error) {
@@ -110,7 +115,7 @@ func (w *RealWorktree) Connect(opts model.WorktreeConnectOpts) (string, error) {
 		opts = resolved
 	}
 
-	cfg, err := w.resolveConfig(opts.Repo)
+	cfg, err := w.resolveConfig(model.Repo{Host: opts.Host, Name: opts.Repo})
 	if err != nil {
 		return "", err
 	}
@@ -120,6 +125,48 @@ func (w *RealWorktree) Connect(opts model.WorktreeConnectOpts) (string, error) {
 		return "", err
 	}
 
+	created := false
+	target, exists := w.existingWorktree(cfg, repoPath, opts)
+	if !exists {
+		if target, created, err = w.prepareWorktree(cfg, repoPath, opts); err != nil {
+			return "", err
+		}
+	}
+
+	if opts.Command == "" {
+		return w.connector.Connect(target, model.ConnectOpts{
+			Switch:      opts.Switch,
+			Command:     connectCommand(cfg, created),
+			Background:  opts.Background,
+			KillSession: opts.KillSession,
+		})
+	}
+
+	resolved, err := w.connector.Resolve(target)
+	if err != nil {
+		return "", err
+	}
+	if resolved.Found && !resolved.New {
+		return w.connector.ConnectWindow(model.WindowConnectOpts{
+			Name:        commandProgram(opts.Command),
+			New:         true,
+			Session:     resolved.Session.Name,
+			Command:     opts.Command,
+			Background:  opts.Background,
+			Switch:      opts.Switch,
+			KillSession: opts.KillSession,
+		})
+	}
+
+	return w.connector.Connect(target, model.ConnectOpts{
+		Switch:      opts.Switch,
+		Command:     connectCommandWithOverride(cfg, created, opts.Command),
+		Background:  opts.Background,
+		KillSession: opts.KillSession,
+	})
+}
+
+func (w *RealWorktree) prepareWorktree(cfg model.WorktreeConfig, repoPath string, opts model.WorktreeConnectOpts) (string, bool, error) {
 	isJj := w.isJj(repoPath)
 	if fetchEnabled(cfg) {
 		if isJj {
@@ -131,75 +178,58 @@ func (w *RealWorktree) Connect(opts model.WorktreeConnectOpts) (string, error) {
 
 	plan, err := w.planConnect(cfg, opts)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 
 	f, err := w.ForgeFromConfig(cfg)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	root := w.worktreeRoot(cfg, repoPath)
 	target := w.path.Join(root, f.WorktreeName(plan.key, plan.prCheckout))
 
 	host, err := forge.Host(cfg)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	created := false
 	if _, statErr := w.os.Stat(target); statErr == nil {
 		// Existing worktree: refresh a PR checkout, then reconnect.
 		if plan.prCheckout && isJj {
 			if err := w.jjRefreshPr(repoPath, target, host, plan.pr); err != nil {
-				return "", err
+				return "", false, err
 			}
 		} else if plan.prCheckout {
 			if _, err := f.PrCheckout(target, host, cfg.Repo, opts.Number); err != nil {
-				return "", err
+				return "", false, err
 			}
 			_, _ = w.git.Pull(target)
 		}
 	} else {
 		created = true
 		if err := w.os.MkdirAll(root, 0o755); err != nil {
-			return "", err
+			return "", false, err
 		}
 		if isJj {
 			if err := w.jjAdd(cfg, repoPath, target, plan); err != nil {
-				return "", err
+				return "", false, err
 			}
 		} else if plan.prCheckout {
 			if _, err := w.git.WorktreeAddDetached(repoPath, target, baseBranch(cfg)); err != nil {
-				return "", err
+				return "", false, err
 			}
 			if _, err := f.PrCheckout(target, host, cfg.Repo, opts.Number); err != nil {
-				return "", err
+				return "", false, err
 			}
 		} else {
 			branch := renderBranch(cfg, plan.key)
 			if _, err := w.git.WorktreeAdd(repoPath, target, branch, baseBranch(cfg)); err != nil {
-				return "", err
+				return "", false, err
 			}
 		}
 	}
 
-	sessionName, err := w.connector.Connect(target, model.ConnectOpts{
-		Switch:      opts.Switch,
-		Command:     connectCommand(cfg, created),
-		Background:  opts.Background || opts.Command != "",
-		KillSession: opts.KillSession,
-	})
-	if err != nil || opts.Command == "" {
-		return sessionName, err
-	}
-	return w.connector.ConnectWindow(model.WindowConnectOpts{
-		Name:        commandProgram(opts.Command),
-		New:         true,
-		Session:     sessionName,
-		Command:     opts.Command,
-		Background:  opts.Background,
-		Switch:      opts.Switch,
-		KillSession: opts.KillSession,
-	})
+	return target, created, nil
 }
 
 func commandProgram(command string) string {
@@ -223,6 +253,16 @@ func connectCommand(cfg model.WorktreeConfig, created bool) string {
 		return cfg.CreateCommand
 	}
 	return cfg.StartupCommand
+}
+
+// connectCommandWithOverride builds the cold-start command when the caller
+// passed -c: it replaces startup_command, while preserving one-time
+// create_command setup ahead of the caller's command in the same window.
+func connectCommandWithOverride(cfg model.WorktreeConfig, created bool, override string) string {
+	if created && cfg.CreateCommand != "" {
+		return cfg.CreateCommand + " && " + override
+	}
+	return override
 }
 
 // resolveFromBrowser reads the active browser tab URL and fills Number/Repo/Pr
@@ -261,7 +301,8 @@ func (w *RealWorktree) resolveFromRef(opts model.WorktreeConnectOpts) (model.Wor
 		return opts, fmt.Errorf("could not parse an issue/PR/MR URL from %q", opts.Ref)
 	}
 	if opts.Repo == "" {
-		opts.Repo = repo
+		opts.Repo = repo.Name
+		opts.Host = repo.Host
 	}
 	opts.Number = number
 	opts.Pr = opts.Pr || isPR
@@ -291,6 +332,7 @@ func (w *RealWorktree) planConnect(cfg model.WorktreeConfig, opts model.Worktree
 		return connectPlan{}, err
 	}
 	if pr.Author != "" && pr.Author != me {
+		w.rememberPrIssue(host, cfg.Repo, opts.Number, 0)
 		// Foreign PR: detached checkout keyed on the PR number.
 		return connectPlan{key: opts.Number, prCheckout: true, pr: pr}, nil
 	}
@@ -302,6 +344,7 @@ func (w *RealWorktree) planConnect(cfg model.WorktreeConfig, opts model.Worktree
 	} else {
 		issue = firstIssueRef(pr.Title + "\n" + pr.Body)
 	}
+	w.rememberPrIssue(host, cfg.Repo, opts.Number, issue)
 	if issue > 0 {
 		return connectPlan{key: issue, prCheckout: false}, nil
 	}
@@ -373,14 +416,9 @@ func jjRevset(base string) string {
 	return remoteRevset(branch, remote)
 }
 
-func (w *RealWorktree) resolveConfig(repoOverride string) (model.WorktreeConfig, error) {
-	if repoOverride != "" {
-		for _, c := range w.config.WorktreeConfigs {
-			if strings.EqualFold(c.Repo, repoOverride) {
-				return c, nil
-			}
-		}
-		return model.WorktreeConfig{}, fmt.Errorf("no [[worktree]] config found for repo %q", repoOverride)
+func (w *RealWorktree) resolveConfig(wanted model.Repo) (model.WorktreeConfig, error) {
+	if wanted.Name != "" {
+		return w.configForRepo(wanted)
 	}
 
 	cwd, err := w.os.Getwd()
@@ -401,6 +439,35 @@ func (w *RealWorktree) resolveConfig(repoOverride string) (model.WorktreeConfig,
 		}
 	}
 	return model.WorktreeConfig{}, fmt.Errorf("no [[worktree]] config matches current repo %q", mainWt)
+}
+
+func (w *RealWorktree) configForRepo(wanted model.Repo) (model.WorktreeConfig, error) {
+	var matches []model.WorktreeConfig
+	var otherHost string
+	for _, c := range w.config.WorktreeConfigs {
+		host, err := forge.Host(c)
+		if err != nil {
+			continue
+		}
+		configured := model.NewRepo(host, c.Repo)
+		if configured.Same(wanted) {
+			if wanted.Host != "" || configured.Host == model.GithubHost {
+				return c, nil
+			}
+			matches = append(matches, c)
+		} else if strings.EqualFold(c.Repo, wanted.Name) {
+			otherHost = configured.Host
+		}
+	}
+	if len(matches) > 0 {
+		return matches[0], nil
+	}
+	if otherHost != "" {
+		return model.WorktreeConfig{}, fmt.Errorf(
+			"no [[worktree]] config found for repo %q on %s (the block for it uses %s; set `host` to change that)",
+			wanted.Name, wanted.Host, otherHost)
+	}
+	return model.WorktreeConfig{}, UnconfiguredRepoError(wanted.Name)
 }
 
 func (w *RealWorktree) repoRoot(cwd string) (string, error) {
@@ -445,7 +512,7 @@ func (w *RealWorktree) worktreeRoot(cfg model.WorktreeConfig, repoPath string) s
 
 func (w *RealWorktree) BrowseURL(sessionPath string, pr bool) (string, error) {
 	if sessionPath == "" {
-		return "", fmt.Errorf("no focused tmux session")
+		return "", fmt.Errorf("no focused session")
 	}
 	cfg, number, isExplicitPr, dir, ok := w.worktreeAt(sessionPath)
 	if !ok {
@@ -564,18 +631,24 @@ func firstIssueRef(text string) int {
 var githubRefRe = regexp.MustCompile(`(?:^|https?://)(?:www\.)?github\.com/([^/]+/[^/]+)/(issues|pull)/(\d+)`)
 
 var (
-	gitlabRefRe = regexp.MustCompile(`(?:^|https?://)[^/\s:]+(?::\d+)?/([^\s?#]+?)/-/(issues|merge_requests)/(\d+)`)
-	forgeRefRe  = regexp.MustCompile(`(?:^|https?://)[^/\s:]+(?::\d+)?/([^/\s]+/[^/\s]+)/(issues|pull)/(\d+)`)
+	gitlabRefRe = regexp.MustCompile(`(?:^|https?://)([^/\s:]+(?::\d+)?)/([^\s?#]+?)/-/(issues|merge_requests)/(\d+)`)
+	forgeRefRe  = regexp.MustCompile(`(?:^|https?://)([^/\s:]+(?::\d+)?)/([^/\s]+/[^/\s]+)/(issues|pull)/(\d+)`)
 )
 
-func parseForgeRef(rawURL string) (repo string, number int, isPR bool, ok bool) {
+// IsRef reports whether rawURL points at an issue, pull request or merge request.
+func IsRef(rawURL string) bool {
+	_, _, _, ok := parseForgeRef(rawURL)
+	return ok
+}
+
+func parseForgeRef(rawURL string) (repo model.Repo, number int, isPR bool, ok bool) {
 	for _, re := range []*regexp.Regexp{gitlabRefRe, forgeRefRe} {
 		if m := re.FindStringSubmatch(rawURL); m != nil {
-			n, err := strconv.Atoi(m[3])
-			return m[1], n, m[2] != "issues", err == nil
+			n, err := strconv.Atoi(m[4])
+			return model.NewRepo(m[1], m[2]), n, m[3] != "issues", err == nil
 		}
 	}
-	return "", 0, false, false
+	return model.Repo{}, 0, false, false
 }
 
 // ParseGitHubRef extracts repo, number, and kind from a GitHub issue/PR URL.

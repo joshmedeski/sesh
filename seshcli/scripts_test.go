@@ -148,6 +148,48 @@ func TestListScripts(t *testing.T) {
 		}
 	})
 
+	t.Run("defaults reach a session with no config", func(t *testing.T) {
+		config := model.Config{Scripts: model.ScriptsConfig{Defaults: map[string]string{"hud": "hud", "git": "lazygit"}}}
+
+		got := listScripts(config, oswrap.NewOs(), home.NewMockHome(t), shell.NewMockShell(t), model.SeshSession{Name: "proj", Path: t.TempDir()})
+
+		assert.Equal(t, []model.Script{
+			{Name: "git", Source: "defaults", Command: "lazygit"},
+			{Name: "hud", Source: "defaults", Command: "hud"},
+		}, got)
+	})
+
+	t.Run("defaults rank below session, worktree and detected scripts", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFiles(t, dir, map[string]string{
+			"justfile":     "",
+			"Makefile":     "lint:\n",
+			"package.json": `{"scripts": {"dev": "vite"}}`,
+		})
+		sh := shell.NewMockShell(t)
+		sh.EXPECT().CmdInDir(dir, "just", "--dump", "--dump-format", "json").Return(`{"recipes": {"build": {"namepath": "build"}}}`, nil)
+		h := home.NewMockHome(t)
+		h.EXPECT().ExpandPath("~/proj").Return(dir, nil)
+		config := model.Config{
+			SessionConfigs:  []model.SessionConfig{{Name: "proj", Scripts: map[string]string{"hud": "session hud"}}},
+			WorktreeConfigs: []model.WorktreeConfig{{Path: "~/proj", Scripts: map[string]string{"logs": "worktree logs"}}},
+			Scripts: model.ScriptsConfig{Defaults: map[string]string{
+				"hud": "nope", "logs": "nope", "build": "nope", "lint": "nope", "dev": "nope", "git": "lazygit",
+			}},
+		}
+
+		got := listScripts(config, oswrap.NewOs(), h, sh, model.SeshSession{Name: "proj", Path: dir})
+
+		assert.Equal(t, []model.Script{
+			{Name: "hud", Source: "config", Command: "session hud"},
+			{Name: "logs", Source: "config", Command: "worktree logs"},
+			{Name: "build", Source: "just", Command: "just 'build'"},
+			{Name: "lint", Source: "make", Command: "make 'lint'"},
+			{Name: "dev", Source: "package.json", Command: "npm run 'dev'", Description: "vite"},
+			{Name: "git", Source: "defaults", Command: "lazygit"},
+		}, got)
+	})
+
 	t.Run("a name match wins over a path match", func(t *testing.T) {
 		dir := t.TempDir()
 		config := model.Config{SessionConfigs: []model.SessionConfig{

@@ -38,9 +38,11 @@ type Herdr struct {
 }
 
 var (
-	_ mux.Mux           = (*Herdr)(nil)
-	_ mux.SessionKiller = (*Herdr)(nil)
-	_ mux.Splitter      = (*Herdr)(nil)
+	_ mux.Mux              = (*Herdr)(nil)
+	_ mux.PanePathFollower = (*Herdr)(nil)
+	_ mux.SessionKiller    = (*Herdr)(nil)
+	_ mux.Splitter         = (*Herdr)(nil)
+	_ mux.TargetFocuser    = (*Herdr)(nil)
 )
 
 // NewHerdr builds the backend. bin is the herdr executable used to attach;
@@ -57,6 +59,8 @@ func NewHerdr(os oswrap.Os, shell shell.Shell, client Client, bin string) *Herdr
 }
 
 func (h *Herdr) Name() string { return Name }
+
+func (h *Herdr) PathFollowsPane() {}
 
 // IsAttached is true inside a herdr pane, where herdr injects HERDR_ENV=1 and
 // the pane's coordinates into the environment.

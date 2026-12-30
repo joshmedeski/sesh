@@ -2,6 +2,8 @@ package lister
 
 import (
 	"fmt"
+	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -53,7 +55,21 @@ func cloneTime(t *time.Time) *time.Time {
 }
 
 func listMux(l *RealLister) (model.SeshSessions, error) {
-	tmuxSessions, err := l.mux.ListSessions()
+	return muxSessionsToSesh(l, l.mux.ListSessions)
+}
+
+func listMuxFor(l *RealLister, target string) (model.SeshSessions, error) {
+	targeted, ok := l.mux.(mux.TargetedLister)
+	if !ok {
+		return listMux(l)
+	}
+	return muxSessionsToSesh(l, func() ([]*model.MuxSession, error) {
+		return targeted.ListSessionsFor(target)
+	})
+}
+
+func muxSessionsToSesh(l *RealLister, list func() ([]*model.MuxSession, error)) (model.SeshSessions, error) {
+	tmuxSessions, err := list()
 	if err != nil {
 		return model.SeshSessions{}, fmt.Errorf("couldn't list tmux sessions: %q", err)
 	}
@@ -104,7 +120,7 @@ func attachWindowNames(sessions model.SeshSessions, windowNames map[string][]str
 }
 
 func (l *RealLister) FindMuxSession(name string) (model.SeshSession, bool) {
-	sessions, err := listMux(l)
+	sessions, err := listMuxFor(l, name)
 	if err != nil {
 		return model.SeshSession{}, false
 	}
@@ -122,7 +138,7 @@ func (l *RealLister) FindMuxSession(name string) (model.SeshSession, bool) {
 // (e.g. "base — issue title"). A base containing "." also matches a session
 // created before dots were allowed, when "." was converted to "_".
 func (l *RealLister) FindMuxSessionByBase(base string) (model.SeshSession, bool) {
-	sessions, err := listMux(l)
+	sessions, err := listMuxFor(l, base)
 	if err != nil {
 		return model.SeshSession{}, false
 	}
@@ -147,6 +163,47 @@ func findByBase(sessions model.SeshSessions, base string) (model.SeshSession, bo
 		}
 	}
 	return model.SeshSession{}, false
+}
+
+// FindMuxSessionByPath finds the most recently used live session on this
+// machine whose directory is path, whatever the session is called. Sessions
+// named in the config are skipped, since their names were chosen on purpose.
+// On a mux.PanePathFollower the current session is skipped too: its path only
+// says where the user has cd'd to.
+func (l *RealLister) FindMuxSessionByPath(path string) (model.SeshSession, bool) {
+	target, err := os.Stat(path)
+	if err != nil {
+		return model.SeshSession{}, false
+	}
+	sessions, err := listMuxFor(l, "")
+	if err != nil {
+		return model.SeshSession{}, false
+	}
+	_, pathFollowsPane := l.mux.(mux.PanePathFollower)
+	skipCurrent := pathFollowsPane && l.mux.IsAttached()
+	current := ""
+	if skipCurrent {
+		current = currentSessionName(l.mux)
+	}
+	for _, key := range sessions.OrderedIndex {
+		session := sessions.Directory[key]
+		if session.Path == "" || l.isConfigured(session.Name) {
+			continue
+		}
+		if skipCurrent && (session.Name == current || current == "" && session.Attached != 0) {
+			continue
+		}
+		if info, err := os.Stat(session.Path); err == nil && os.SameFile(target, info) {
+			return session, true
+		}
+	}
+	return model.SeshSession{}, false
+}
+
+func (l *RealLister) isConfigured(name string) bool {
+	return slices.ContainsFunc(l.config.SessionConfigs, func(session model.SessionConfig) bool {
+		return session.Name == name
+	})
 }
 
 func (l *RealLister) GetLastMuxSession() (model.SeshSession, bool) {

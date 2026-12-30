@@ -21,6 +21,8 @@ Sesh is a smart terminal session manager written in Go that helps users create a
 - `configurator/` - Configuration management (`sesh.toml` in `$XDG_CONFIG_HOME/sesh`)
 - `mux/` - Multiplexer interface every session operation goes through (`mux.Mux` plus optional `PaneNavigator`/`ClientSwitcher` capabilities); implemented by `tmux/`, `herdr/` (the herdr terminal UI, over its socket) `herdrapp/` (the Herdr desktop app, via the `herdr-app` and `hc` CLIs) and `rex/` (Rex, via the `rex` CLI)
 - `tmux/`, `zoxide/`, `tmuxinator/` - External tool integrations
+- `nativehost/` - Native messaging host and installer the browser extension talks to (`sesh browser`)
+- `extension/` - The browser extension (TypeScript, own toolchain); messages in `extension/protocol/` are tested from `nativehost/`
 - `model/` - Shared data structures (Config, SeshSession, ConnectOpts)
 
 ### Dependency Injection Pattern
@@ -46,6 +48,7 @@ just build v2.0.0   # Build with specific version
 just test           # Run tests with coverage (regenerates mocks first)
 just mock           # Generate mocks only
 just lint           # golangci-lint at the version CI pins
+just ext-build      # build the browser extension into extension/dist
 just man            # regenerate and open man/sesh.1; run after any CLI flag or command change
 just hooks          # run `just lint` as a pre-commit hook
 ```
@@ -75,7 +78,9 @@ just mock
 - All external dependencies use interfaces for testability (see wrapper packages: `execwrap`, `oswrap`, `pathwrap`)
 - Mock files follow pattern `mock_*.go` in the same package as the interface
 - Follow existing patterns for error handling and `slog` logging
-- Whenever `README.md` changes, apply the same change to `README.zh-cn.md` (translated to Simplified Chinese) in the same commit
+- User docs live in `docs/guide/`, one page per topic. `README.md` only covers install, a quick start, and links to the guides, so document new features and options in the matching guide page
+- Whenever `README.md` or a page in `docs/guide/` changes, apply the same change to `README.zh-cn.md` or the same page in `docs/guide/zh-cn/` (translated to Simplified Chinese) in the same commit
+- Guide pages need `title`, `description`, and a unique `order` in their frontmatter, and start headings at `##`. Link to other guide pages with relative links and to anything else in the repo with a full URL. `internal/docscheck` tests all of this
 
 ## Windows
 

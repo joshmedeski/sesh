@@ -143,7 +143,7 @@ func TestBrowseURLRejectsPathsOutsideWorktrees(t *testing.T) {
 func TestBrowseURLRejectsEmptySessionPath(t *testing.T) {
 	f := newBrowseFixture(t)
 	_, err := f.w.BrowseURL("", false)
-	assert.ErrorContains(t, err, "no focused tmux session")
+	assert.ErrorContains(t, err, "no focused session")
 }
 
 func TestBrowseURLPrUsesTheBranchPullRequest(t *testing.T) {

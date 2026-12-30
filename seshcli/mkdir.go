@@ -45,11 +45,8 @@ func NewMkdirCommand(base *BaseDeps) *cobra.Command {
 			if background {
 				fmt.Println(session)
 			}
-			// Connecting adds the directory to zoxide, so refresh the cached sources
-			// for the next sesh list.
 			if deps.CachingLister != nil {
 				deps.CachingLister.RefreshCache()
-				deps.CachingLister.Wait()
 			}
 			return nil
 		},

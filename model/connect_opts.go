@@ -16,6 +16,7 @@ type WorktreeConnectOpts struct {
 	Number        int
 	Ref           string // any non-numerical issue/PR reference; currently only URL is supported
 	Repo          string // GitHub "org/repo" override; empty => detect from cwd
+	Host          string // host Repo is on; empty => any, preferring github.com
 	Pr            bool   // force the pull-request path
 	Switch        bool
 	FromBrowser   bool // resolve Number/Repo/Pr from the active browser tab URL

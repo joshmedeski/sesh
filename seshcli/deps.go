@@ -39,6 +39,7 @@ import (
 	"github.com/joshmedeski/sesh/v2/pathwrap"
 	"github.com/joshmedeski/sesh/v2/picker"
 	"github.com/joshmedeski/sesh/v2/previewer"
+	"github.com/joshmedeski/sesh/v2/repo"
 	"github.com/joshmedeski/sesh/v2/rex"
 	"github.com/joshmedeski/sesh/v2/runtimewrap"
 	"github.com/joshmedeski/sesh/v2/shell"
@@ -84,6 +85,7 @@ type Deps struct {
 	Previewer     previewer.Previewer
 	Cloner        cloner.Cloner
 	ForgeResolver forge.Resolver
+	Repos         repo.Repos
 	Worktree      worktree.Worktree
 	Browser       browser.Browser
 	Mkdirer       mkdirer.Mkdirer
@@ -149,6 +151,9 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 	issueCache := cache.NewNamespace[forge.Issue](
 		worktree.IssueCacheName, worktree.IssueCacheVersion, worktree.IssueCacheTTL,
 	).WithMissingTTL(worktree.IssueCacheMissingTTL)
+	prIssueCache := cache.NewNamespace[int](
+		worktree.PrIssueCacheName, worktree.PrIssueCacheVersion, worktree.PrIssueCacheTTL,
+	)
 
 	forgeFromConfig := func(cfg model.WorktreeConfig) (forge.Forge, error) {
 		switch cfg.Forge {
@@ -193,6 +198,7 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 	cachedLi := newCachingLister(config, t.Name(), li)
 	if cachedLi != nil {
 		usedLister = cachedLi
+		cachedLi.RefreshDetached(func() { spawnCacheRefresh(configPath) })
 		if _, native := b.Zoxide.(*zoxide.NativeZoxide); native {
 			cachedLi.ListZoxideLive()
 		}
@@ -206,13 +212,20 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 		})
 	}
 	n := namer.NewNamer(b.Path, b.Git, b.Jj, b.Home, config, keepDots)
-	c := connector.NewConnector(config, b.Dir, b.Home, usedLister, n, s, t, b.Zoxide, b.Shell, sources.Enabled, b.Focuser)
+	repos := repo.NewRepos(
+		config.WorktreeConfigs, b.Git, b.Jj, b.Home, b.Os, b.Path, repo.NewCache(),
+		func() []repo.Dir { return repoDirs(b.Zoxide, t) },
+	)
+	c := connector.NewConnector(
+		config, b.Dir, b.Home, usedLister, n, s, t, b.Zoxide, b.Shell, sources.Enabled, b.Focuser,
+		connector.OnOpen(func(path string) { repos.At(path) }),
+	)
 	p := previewer.NewPreviewer(usedLister, t, ic, b.Dir, b.Home, l, config, b.Shell)
 	cl := cloner.NewCloner(c, b.Git, b.Jj)
 	br := browser.NewBrowser(b.Runtime, b.Shell, config.Browser)
 
 	cb := clipboard.NewClipboard()
-	wt = worktree.NewWorktree(config, b.Git, b.Jj, fr, c, br, cb, b.Home, b.Os, b.Path, issueCache)
+	wt = worktree.NewWorktree(config, b.Git, b.Jj, fr, c, br, cb, b.Home, b.Os, b.Path, issueCache, prIssueCache)
 	// Removing an entry from the picker has to be written through to the cache,
 	// or the next launch reads back the directory that was just removed. Nil
 	// when caching is off: the picker refetches every time anyway.
@@ -240,9 +253,29 @@ func (b *BaseDeps) BuildAll(configPath string) (*Deps, error) {
 		Cloner:        cl,
 		Worktree:      wt,
 		ForgeResolver: fr,
+		Repos:         repos,
 		Browser:       br,
 		Mkdirer:       mk,
 	}, nil
+}
+
+func repoDirs(z zoxide.Zoxide, m mux.Mux) []repo.Dir {
+	var dirs []repo.Dir
+	results, err := z.ListResults()
+	if err != nil {
+		slog.Debug("repo dirs: could not list frecency", "error", err)
+	}
+	for _, result := range results {
+		dirs = append(dirs, repo.Dir{Path: result.Path, Score: result.Score})
+	}
+	sessions, err := m.ListSessions()
+	if err != nil {
+		slog.Debug("repo dirs: could not list sessions", "error", err)
+	}
+	for _, session := range sessions {
+		dirs = append(dirs, repo.Dir{Path: session.Path})
+	}
+	return dirs
 }
 
 // buildDeps reads the --config flag from cobra and builds all dependencies.

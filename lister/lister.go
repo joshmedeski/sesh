@@ -18,6 +18,7 @@ type Lister interface {
 	ListPanes() (model.SeshSessions, error)
 	FindMuxSession(name string) (model.SeshSession, bool)
 	FindMuxSessionByBase(base string) (model.SeshSession, bool)
+	FindMuxSessionByPath(path string) (model.SeshSession, bool)
 	GetAttachedMuxSession() (model.SeshSession, bool)
 	GetLastMuxSession() (model.SeshSession, bool)
 	FindConfigSession(name string) (model.SeshSession, bool)

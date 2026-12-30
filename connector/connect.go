@@ -18,6 +18,7 @@ var strategies = []func(*RealConnector, string) (model.Connection, error){
 	configStrategy,
 	configWildcardStrategy,
 	dirStrategy,
+	targetStrategy,
 	zoxideStrategy,
 }
 
@@ -42,6 +43,7 @@ func (c *RealConnector) Resolve(name string) (model.Connection, error) {
 func (c *RealConnector) Connect(name string, opts model.ConnectOpts) (string, error) {
 	connectStrategy := map[string]func(c *RealConnector, connection model.Connection, opts model.ConnectOpts) (string, error){
 		"pane":            connectToPane,
+		"target":          connectToTarget,
 		"running":         connectToMux,
 		"config":          connectToMux,
 		"config_wildcard": connectToMux,
@@ -61,6 +63,9 @@ func (c *RealConnector) Connect(name string, opts model.ConnectOpts) (string, er
 	// sesh connect --ignore-zoxide "dotfiles"
 	if connection.AddToZoxide {
 		_ = c.zoxide.Add(connection.Session.Path)
+	}
+	if c.onOpen != nil && connection.Session.Path != "" {
+		c.onOpen(connection.Session.Path)
 	}
 	connect, ok := connectStrategy[connection.Session.Src]
 	if !ok {

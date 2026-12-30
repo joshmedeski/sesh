@@ -66,8 +66,9 @@ func getPath(opts model.GitCloneOptions) string {
 }
 
 func getRepoName(url string) string {
-	parts := strings.Split(url, "/")
-	lastPart := parts[len(parts)-1]
-	repoName := strings.TrimSuffix(lastPart, ".git")
-	return repoName
+	name := strings.TrimRight(url, "/")
+	name = strings.TrimSuffix(name, "/.git")
+	name = strings.TrimSuffix(name, ".git")
+	name = strings.TrimRight(name, "/")
+	return name[strings.LastIndexAny(name, "/:")+1:]
 }

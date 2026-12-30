@@ -120,3 +120,20 @@ func TestClone(t *testing.T) {
 		assert.Equal(t, "sesh", session)
 	})
 }
+
+func TestGetRepoName(t *testing.T) {
+	tests := map[string]string{
+		"https://github.com/joshmedeski/sesh":      "sesh",
+		"https://github.com/joshmedeski/sesh.git":  "sesh",
+		"https://github.com/joshmedeski/sesh/":     "sesh",
+		"https://github.com/joshmedeski/sesh.git/": "sesh",
+		"git@github.com:joshmedeski/sesh.git":      "sesh",
+		"git@example.com:sesh.git":                 "sesh",
+		"/srv/git/sesh/.git":                       "sesh",
+	}
+	for url, expected := range tests {
+		t.Run(url, func(t *testing.T) {
+			assert.Equal(t, expected, getRepoName(url))
+		})
+	}
+}

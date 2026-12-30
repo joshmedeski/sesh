@@ -115,7 +115,7 @@
     },
     "scripts": {
       "type": "object",
-      "description": "Defaults for `sesh scripts run` and `sesh scripts picker`",
+      "description": "Settings for `sesh scripts`, and scripts available in every session",
       "additionalProperties": false,
       "properties": {
         "target": {
@@ -128,6 +128,11 @@
           "type": "boolean",
           "description": "Keep the split or window open after the script succeeds. In the picker, ctrl+enter flips it for one run",
           "default": false
+        },
+        "defaults": {
+          "type": "object",
+          "description": "Scripts for `sesh scripts` available in every session, keyed by name, e.g. { git = \"lazygit\" }. A [[session]], [[worktree]] or detected script (justfile, Makefile, package.json) with the same name replaces it",
+          "additionalProperties": { "type": "string" }
         }
       }
     },
@@ -385,6 +390,40 @@
       },
       "additionalProperties": { "$ref": "#/definitions/sourceIcon", "description": "Icon for a [[source]] by its name" }
     },
+    "default_worktree": {
+      "type": "object",
+      "description": "Default settings applied to every [[worktree]] block that leaves them unset",
+      "properties": {
+        "worktree_dir": {
+          "type": "string",
+          "description": "Where worktrees are created, relative to each repo. Must stay inside the repo; only a [[worktree]] block can use an absolute path",
+          "default": ".wk"
+        },
+        "branch_template": {
+          "type": "string",
+          "description": "Branch name template; {number} is replaced with the issue/PR number",
+          "default": "{number}"
+        },
+        "fetch": {
+          "type": "boolean",
+          "description": "Run git fetch before creating the worktree",
+          "default": true
+        },
+        "startup_command": {
+          "type": "string",
+          "description": "Shell command to run when connecting to a worktree that already existed"
+        },
+        "create_command": {
+          "type": "string",
+          "description": "Shell command to run instead of startup_command on the connect that creates the worktree"
+        },
+        "icon": {
+          "type": "string",
+          "description": "Icon shown for every session under a worktree root. Any string: a nerd font glyph or an emoji."
+        }
+      },
+      "additionalProperties": false
+    },
     "default_session": {
       "type": "object",
       "description": "Default settings applied to all sessions",
@@ -638,7 +677,7 @@
           },
           "icon": {
             "type": "string",
-            "description": "Icon shown for every session under this repo's worktree root, in the picker and `sesh list --json`/`sesh worktree list --json`. Any string: a nerd font glyph or an emoji."
+            "description": "Icon shown for every session under this repo's worktree root, in the picker and `sesh list --json`/`sesh worktree list --json`. Defaults to the icon of the [[session]] with the same path, then to [default_worktree]. Any string: a nerd font glyph or an emoji."
           }
         },
         "additionalProperties": false

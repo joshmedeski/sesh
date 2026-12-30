@@ -82,7 +82,7 @@ func TestConnectIssueWithRepoOverride(t *testing.T) {
 		Connect(wPath, model.ConnectOpts{Switch: true, Command: "nu_install"}).
 		Return("", nil)
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{Number: 2345, Repo: "Nutiliti/Nutiliti", Switch: true})
 	require.NoError(t, err)
 }
@@ -117,7 +117,7 @@ func TestConnectOwnPrWithClosingIssue(t *testing.T) {
 	mGit.EXPECT().WorktreeAdd("/repo", wPath, "jam/42-1", "origin/main").Return("", nil)
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "nu_install"}).Return("", nil)
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{Number: 100, Repo: "nutiliti/nutiliti", Switch: true})
 	require.NoError(t, err)
 }
@@ -153,7 +153,7 @@ func TestConnectForeignPrDetachCheckout(t *testing.T) {
 	mGh.EXPECT().PrCheckout(wPath, "github.com", "nutiliti/nutiliti", 200).Return("", nil)
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "nu_install"}).Return("", nil)
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{Number: 200, Repo: "nutiliti/nutiliti", Switch: true})
 	require.NoError(t, err)
 }
@@ -194,7 +194,7 @@ func TestConnectResolvesConfigFromCwd(t *testing.T) {
 	mGit.EXPECT().WorktreeAdd("/repo", wPath, "jam/2345-1", "origin/main").Return("", nil)
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "nu_install"}).Return("", nil)
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{Number: 2345, Switch: true})
 	require.NoError(t, err)
 }
@@ -229,7 +229,7 @@ func TestConnectOwnPrFirstIssueRefFallback(t *testing.T) {
 	mGit.EXPECT().WorktreeAdd("/repo", wPath, "jam/7-1", "origin/main").Return("", nil)
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "nu_install"}).Return("", nil)
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{Number: 100, Repo: "nutiliti/nutiliti", Switch: true})
 	require.NoError(t, err)
 }
@@ -260,7 +260,7 @@ func TestConnectExistingWorktreeRunsStartupCommand(t *testing.T) {
 		Connect(wPath, model.ConnectOpts{Switch: true, Command: "nu_setup"}).
 		Return("", nil)
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{Number: 2345, Repo: "nutiliti/nutiliti", Switch: true})
 	require.NoError(t, err)
 }
@@ -295,7 +295,7 @@ func TestConnectExistingPrWorktreeRunsStartupCommand(t *testing.T) {
 		Connect(wPath, model.ConnectOpts{Switch: true, Command: "nu_setup"}).
 		Return("", nil)
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{Number: 200, Repo: "nutiliti/nutiliti", Switch: true})
 	require.NoError(t, err)
 }
@@ -332,7 +332,7 @@ func TestConnectCreateWithoutCreateCommandRunsNothing(t *testing.T) {
 		Connect(wPath, model.ConnectOpts{Switch: true, Command: ""}).
 		Return("", nil)
 
-	w := NewWorktree(cfg, mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(cfg, mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{Number: 2345, Repo: "nutiliti/nutiliti", Switch: true})
 	require.NoError(t, err)
 }
@@ -348,7 +348,7 @@ func TestConnectNoConfigMatch(t *testing.T) {
 	h := home.NewHome(mOs)
 	p := pathwrap.NewPath()
 
-	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, mJj, forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{Number: 1, Repo: "unknown/repo"})
 	require.Error(t, err)
 }
@@ -382,7 +382,7 @@ func newJjFixture(t *testing.T, targetExists bool) jjFixture {
 		return nil, os.ErrNotExist
 	})
 	w := NewWorktree(nuConfig(), git.NewMockGit(t), mJj, forgeResolver(mGh), mConn, browser.NewMockBrowser(t), clipboard.NewMockClipboard(t),
-		home.NewHome(mOs), mOs, p, testIssueCache(t))
+		home.NewHome(mOs), mOs, p, testIssueCache(t), testPrIssueCache(t))
 	return jjFixture{mJj, mGh, mConn, mOs, w}
 }
 
@@ -456,7 +456,7 @@ func TestConnectJjForkPrUsesTheConfiguredHost(t *testing.T) {
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "init_script"}).Return("", nil)
 
 	w := NewWorktree(cfg, git.NewMockGit(t), mJj, forgeResolver(mGh), mConn, browser.NewMockBrowser(t), clipboard.NewMockClipboard(t),
-		home.NewHome(mOs), mOs, p, testIssueCache(t))
+		home.NewHome(mOs), mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{Number: 200, Repo: "enterprise/repo", Switch: true})
 	require.NoError(t, err)
 }
@@ -485,7 +485,7 @@ func TestJjRevset(t *testing.T) {
 	assert.Equal(t, "main", jjRevset("main"))
 }
 
-func TestConnectWithCommandOpensNewWindow(t *testing.T) {
+func TestConnectWithCommandRunningSessionOpensNewWindow(t *testing.T) {
 	for _, background := range []bool{false, true} {
 		mGit := git.NewMockGit(t)
 		mGh := forge.NewMockForge(t)
@@ -506,8 +506,12 @@ func TestConnectWithCommandOpensNewWindow(t *testing.T) {
 		mOs.EXPECT().Stat(wPath).Return(nil, nil)
 
 		mConn.EXPECT().
-			Connect(wPath, model.ConnectOpts{Command: "nu_setup", Background: true}).
-			Return("nutiliti/2345", nil)
+			Resolve(wPath).
+			Return(model.Connection{
+				Found:   true,
+				New:     false,
+				Session: model.SeshSession{Name: "nutiliti/2345", Path: wPath},
+			}, nil)
 		mConn.EXPECT().
 			ConnectWindow(model.WindowConnectOpts{
 				Name:       "claude",
@@ -518,7 +522,7 @@ func TestConnectWithCommandOpensNewWindow(t *testing.T) {
 			}).
 			Return("nutiliti/2345:3", nil)
 
-		w := NewWorktree(nuConfig(), mGit, jj.NewMockJj(t), forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+		w := NewWorktree(nuConfig(), mGit, jj.NewMockJj(t), forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 		_, err := w.Connect(model.WorktreeConnectOpts{
 			Number:     2345,
 			Repo:       "nutiliti/nutiliti",
@@ -527,6 +531,99 @@ func TestConnectWithCommandOpensNewWindow(t *testing.T) {
 		})
 		require.NoError(t, err)
 	}
+}
+
+func TestConnectWithCommandColdStartReplacesStartupCommand(t *testing.T) {
+	for _, background := range []bool{false, true} {
+		mGit := git.NewMockGit(t)
+		mGh := forge.NewMockForge(t)
+		mConn := connector.NewMockConnector(t)
+		mBrowser := browser.NewMockBrowser(t)
+		mClipboard := clipboard.NewMockClipboard(t)
+		mOs := oswrap.NewMockOs(t)
+		h := home.NewHome(mOs)
+		p := pathwrap.NewPath()
+
+		wPath := p.FromSlash("/repo/w/2345")
+
+		mOs.EXPECT().UserHomeDir().Return("/home/me", nil).Maybe()
+		mOs.EXPECT().ExpandEnv("/repo").Return("/repo").Maybe()
+		mGh.EXPECT().PrView("github.com", "nutiliti/nutiliti", 2345).Return(forge.PullRequest{}, false, nil)
+		mGh.EXPECT().WorktreeName(2345, false).Return("2345")
+		mOs.EXPECT().Stat(pathwrap.NewPath().FromSlash("/repo/.jj")).Return(nil, os.ErrNotExist).Maybe()
+		mOs.EXPECT().Stat(wPath).Return(nil, nil)
+
+		mConn.EXPECT().
+			Resolve(wPath).
+			Return(model.Connection{
+				Found:   true,
+				New:     true,
+				Session: model.SeshSession{Name: "nutiliti/2345", Path: wPath},
+			}, nil)
+		mConn.EXPECT().
+			Connect(wPath, model.ConnectOpts{
+				Switch:     true,
+				Command:    `/usr/bin/claude "Implement #2345"`,
+				Background: background,
+			}).
+			Return("nutiliti/2345", nil)
+
+		w := NewWorktree(nuConfig(), mGit, jj.NewMockJj(t), forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
+		_, err := w.Connect(model.WorktreeConnectOpts{
+			Number:     2345,
+			Repo:       "nutiliti/nutiliti",
+			Switch:     true,
+			Command:    `/usr/bin/claude "Implement #2345"`,
+			Background: background,
+		})
+		require.NoError(t, err)
+	}
+}
+
+func TestConnectWithCommandColdStartOnCreateChainsCreateCommand(t *testing.T) {
+	mGit := git.NewMockGit(t)
+	mGh := forge.NewMockForge(t)
+	mConn := connector.NewMockConnector(t)
+	mBrowser := browser.NewMockBrowser(t)
+	mClipboard := clipboard.NewMockClipboard(t)
+	mOs := oswrap.NewMockOs(t)
+	h := home.NewHome(mOs)
+	p := pathwrap.NewPath()
+
+	wRoot := p.FromSlash("/repo/w")
+	wPath := p.FromSlash("/repo/w/2345")
+
+	mOs.EXPECT().UserHomeDir().Return("/home/me", nil).Maybe()
+	mOs.EXPECT().ExpandEnv("/repo").Return("/repo").Maybe()
+	mGh.EXPECT().PrView("github.com", "nutiliti/nutiliti", 2345).Return(forge.PullRequest{}, false, nil)
+	mGh.EXPECT().WorktreeName(2345, false).Return("2345")
+	mOs.EXPECT().Stat(pathwrap.NewPath().FromSlash("/repo/.jj")).Return(nil, os.ErrNotExist).Maybe()
+	mOs.EXPECT().Stat(wPath).Return(nil, os.ErrNotExist)
+	mOs.EXPECT().MkdirAll(wRoot, mock.Anything).Return(nil)
+	mGit.EXPECT().WorktreeAdd("/repo", wPath, "jam/2345-1", "origin/main").Return("", nil)
+
+	mConn.EXPECT().
+		Resolve(wPath).
+		Return(model.Connection{
+			Found:   true,
+			New:     true,
+			Session: model.SeshSession{Name: "nutiliti/2345", Path: wPath},
+		}, nil)
+	mConn.EXPECT().
+		Connect(wPath, model.ConnectOpts{
+			Command:    `nu_install && claude "Implement #2345"`,
+			Background: true,
+		}).
+		Return("nutiliti/2345", nil)
+
+	w := NewWorktree(nuConfig(), mGit, jj.NewMockJj(t), forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
+	_, err := w.Connect(model.WorktreeConnectOpts{
+		Number:     2345,
+		Repo:       "nutiliti/nutiliti",
+		Command:    `claude "Implement #2345"`,
+		Background: true,
+	})
+	require.NoError(t, err)
 }
 
 func TestConnectBackgroundWithoutCommand(t *testing.T) {
@@ -554,7 +651,7 @@ func TestConnectBackgroundWithoutCommand(t *testing.T) {
 		Connect(wPath, model.ConnectOpts{Command: "nu_install", Background: true}).
 		Return("nutiliti/2345", nil)
 
-	w := NewWorktree(nuConfig(), mGit, jj.NewMockJj(t), forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t))
+	w := NewWorktree(nuConfig(), mGit, jj.NewMockJj(t), forgeResolver(mGh), mConn, mBrowser, mClipboard, h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{Number: 2345, Repo: "nutiliti/nutiliti", Background: true})
 	require.NoError(t, err)
 }
@@ -597,7 +694,7 @@ func TestConnectGitHubCustomHost(t *testing.T) {
 	mGit.EXPECT().WorktreeAdd("/enterprise-repo", wPath, "feature/55", "origin/main").Return("", nil)
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "init_script"}).Return("", nil)
 
-	w := NewWorktree(cfg, mGit, mJj, forgeResolver(mGh), mConn, mBrowser, clipboard.NewMockClipboard(t), h, mOs, p, testIssueCache(t))
+	w := NewWorktree(cfg, mGit, mJj, forgeResolver(mGh), mConn, mBrowser, clipboard.NewMockClipboard(t), h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{Number: 55, Repo: "enterprise/repo", Switch: true})
 	require.NoError(t, err)
 }
@@ -641,7 +738,7 @@ func TestConnectGitLabCustomHost(t *testing.T) {
 	mGit.EXPECT().WorktreeAdd("/internal-repo", wPath, "feature/99", "origin/main").Return("", nil)
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "make setup"}).Return("", nil)
 
-	w := NewWorktree(cfg, mGit, mJj, forgeResolver(mGl), mConn, mBrowser, clipboard.NewMockClipboard(t), h, mOs, p, testIssueCache(t))
+	w := NewWorktree(cfg, mGit, mJj, forgeResolver(mGl), mConn, mBrowser, clipboard.NewMockClipboard(t), h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{Number: 99, Repo: "internal/repo", Switch: true})
 	require.NoError(t, err)
 }
@@ -686,7 +783,7 @@ func TestConnectGitLabMergeRequest(t *testing.T) {
 	mGl.EXPECT().PrCheckout(wPath, "gitlab.com", "inkscape/inkscape", 101).Return("", nil)
 	mConn.EXPECT().Connect(wPath, model.ConnectOpts{Switch: true, Command: "gl_setup"}).Return("", nil)
 
-	w := NewWorktree(cfg, mGit, mJj, forgeResolver(mGl), mConn, mBrowser, clipboard.NewMockClipboard(t), h, mOs, p, testIssueCache(t))
+	w := NewWorktree(cfg, mGit, mJj, forgeResolver(mGl), mConn, mBrowser, clipboard.NewMockClipboard(t), h, mOs, p, testIssueCache(t), testPrIssueCache(t))
 	_, err := w.Connect(model.WorktreeConnectOpts{Number: 101, Repo: "inkscape/inkscape", Switch: true})
 	require.NoError(t, err)
 }

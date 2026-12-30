@@ -27,7 +27,10 @@ type App struct {
 	snap  *listing
 }
 
-var _ mux.Mux = (*App)(nil)
+var (
+	_ mux.Mux           = (*App)(nil)
+	_ mux.TargetFocuser = (*App)(nil)
+)
 
 func NewApp(os oswrap.Os, shell shell.Shell) *App {
 	return &App{os: os, shell: shell}
@@ -54,6 +57,7 @@ type tab struct {
 
 type terminal struct {
 	Address string `json:"terminal"`
+	Pane    string `json:"pane"`
 }
 
 func (s space) activeTab() (tab, bool) {

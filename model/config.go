@@ -86,6 +86,7 @@ type (
 		StrictMode              bool                  `toml:"strict_mode"`
 		ImportPaths             []string              `toml:"import"`
 		DefaultSessionConfig    DefaultSessionConfig  `toml:"default_session"`
+		DefaultWorktreeConfig   DefaultWorktreeConfig `toml:"default_worktree"`
 		Blacklist               []string              `toml:"blacklist"`
 		SessionConfigs          []SessionConfig       `toml:"session"`
 		SortOrder               SortOrder             `toml:"sort_order"`
@@ -124,8 +125,9 @@ type (
 	}
 
 	ScriptsConfig struct {
-		Target string `toml:"target"`
-		Keep   bool   `toml:"keep"`
+		Target   string            `toml:"target"`
+		Keep     bool              `toml:"keep"`
+		Defaults map[string]string `toml:"defaults"`
 	}
 
 	RexConfig struct {
@@ -306,6 +308,16 @@ type (
 		Icon string `toml:"icon"`
 	}
 
+	// DefaultWorktreeConfig fills in what a [[worktree]] block leaves unset.
+	DefaultWorktreeConfig struct {
+		WorktreeDir    string `toml:"worktree_dir"`
+		BranchTemplate string `toml:"branch_template"`
+		Fetch          *bool  `toml:"fetch"`
+		StartupCommand string `toml:"startup_command"`
+		CreateCommand  string `toml:"create_command"`
+		Icon           string `toml:"icon"`
+	}
+
 	// WorktreeConfig maps a repository to a local repository so
 	// `sesh worktree connect <number>` knows where to add worktrees, how to
 	// name their branches, and what to run on connect.
@@ -395,6 +407,17 @@ func (s SortOrder) SortGroups() []SortGroup {
 		}
 	}
 	return groups
+}
+
+// WithDefaults returns c with its unset fields taken from defaults.
+func (c WorktreeConfig) WithDefaults(defaults DefaultWorktreeConfig) WorktreeConfig {
+	c.WorktreeDir = cmp.Or(c.WorktreeDir, defaults.WorktreeDir)
+	c.BranchTemplate = cmp.Or(c.BranchTemplate, defaults.BranchTemplate)
+	c.Fetch = cmp.Or(c.Fetch, defaults.Fetch)
+	c.StartupCommand = cmp.Or(c.StartupCommand, defaults.StartupCommand)
+	c.CreateCommand = cmp.Or(c.CreateCommand, defaults.CreateCommand)
+	c.Icon = cmp.Or(c.Icon, defaults.Icon)
+	return c
 }
 
 func (c WorktreeConfig) Root(repoPath string) string {

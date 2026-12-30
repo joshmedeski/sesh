@@ -45,6 +45,7 @@ func TestDirStrategy(t *testing.T) {
 		mockDir.On("Dir", "/p/repo").Return(true, "/p/repo")
 		mockNamer.On("Name", "/p/repo").Return("repo", nil)
 		mockLister.On("FindMuxSessionByBase", "repo").Return(model.SeshSession{}, false)
+		mockLister.On("FindMuxSessionByPath", "/p/repo").Return(model.SeshSession{}, false)
 
 		c := newConnector(mockLister, mockNamer, mockHome, mockDir)
 		conn, err := dirStrategy(c, "/p/repo")

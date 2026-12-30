@@ -1,0 +1,17 @@
+{
+  "request": {
+    "id": "4",
+    "cmd": "worktree.status",
+    "url": "https://github.com/joshmedeski/sesh"
+  },
+  "response": {
+    "id": "4",
+    "ok": true,
+    "worktree": {
+      "state": "idle",
+      "repo": "joshmedeski/sesh",
+      "path": "~/c/sesh",
+      "main": true
+    }
+  }
+}
