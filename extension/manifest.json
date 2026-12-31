@@ -3,7 +3,7 @@
   "name": "sesh",
   "description": "Open the current repo, issue or pull request in your terminal",
   "version": "0.1.0",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt6jiGnSsgYl/Ljc/juYp7QEabJm4yfcs+RffE5LoPXpnvoRatovcNRqd0xf9S9mEWOBwjKQSLQr0hiM1bHEPR19Bz6DCg4bZ/jST5ekvSgAbavap6XGKNdYRbZtpBy4B7ffRoTwNWJ9nIMsp/3l1fQFcpZmPBaKTkvXm/tnKeGMwjoNFCBab+/68psHzMujYl6Jg57zv4SFpcj1huksN4a4IvRWjIE0OBHJQJ787QQjubM7xtFHxjyPSoJ+VBvtKNMn57QI3THwM1I5CzoXpNx07eh+mDh2BtLrcGVc9uSUYFaPxK9XEb1hi+qXuX2c2OvCdIW2YnPDNlGsK2rLuswIDAQAB",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA7xaq252BGV2lYfGQN8vSmg0DX9E+T3PtSp/l8nh1zC6VPYJXt6zPFmiawL20Te9p9VN++e4/Uipq8t+mITcbHX8/d0yPRh8I5nXkZaiSnsWXE4mFXo8zySutLIT+E7T7pGLG9C4CLnJBXmvouXbR5ZssnMgB1rDCV4MlmKE3oE8d9ZqPwmS3xns2zmOMinI+TAKdZzzsunCRG5TJWASx+C2v8jC6APQYFx/CU3WL8tDATxajrvSUEVxlGFT52TTFxG2LblEtoWCW896LaOKZME6utXAqJT09pHFlMDl+M9hOeRIzF4Oj4L43S9AeJZ+AFVP5tsOMYMud0/vPjwOvOQIDAQAB",
   "icons": { "48": "icons/48.png", "128": "icons/128.png" },
   "permissions": ["activeTab", "nativeMessaging", "scripting"],
   "host_permissions": ["https://github.com/*"],

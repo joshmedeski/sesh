@@ -13,7 +13,7 @@ import (
 
 const (
 	HostName    = "com.joshmedeski.sesh"
-	ExtensionID = "obhoilgiikhneoakmdilaijocnpomdfm"
+	ExtensionID = "fddgikhjecacmidkdeemclmdffjjkmgh"
 )
 
 var ErrNoBrowsers = errors.New("no supported browser found")

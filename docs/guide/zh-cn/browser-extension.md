@@ -153,3 +153,11 @@ sesh 通过 git 远程仓库查找检出目录，查找范围包括 `[[worktree]
 - `multiplexer`，如果您使用的不是 tmux。浏览器在终端之外启动 sesh，因此 `auto` 总是选择 tmux
 
 要更改任一快捷键，请打开 `chrome://extensions/shortcuts`。在 Ardia 中，也可以通过 **Settings › Shortcuts** 下的 **Extension commands** 进入该页面。扩展启用时，它的快捷键会取代网页自身的快捷键，例如 GitHub 评论框中用于斜体的 `⌘I`。
+
+## 隐私
+
+该扩展不收集任何数据。它没有分析统计、没有账户，也没有自己的服务器。
+
+在 GitHub 页面上，以及在您使用工具栏按钮或其快捷键的任何页面上，扩展会将该页面的 URL 传给您电脑上安装的 sesh。sesh 用它查找您的检出目录，并返回要在卡片上显示的仓库名称、路径和会话。扩展不会存储该 URL 或返回的内容，也不会将它们发送到其他任何地方。
+
+打开 issue 或 pull request 时，sesh 可能会通过 `gh` CLI 向 GitHub 查询其详细信息，并使用您已在其中设置的登录信息。

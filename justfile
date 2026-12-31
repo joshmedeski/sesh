@@ -86,6 +86,10 @@ build version="dev":
 ext-build:
     cd extension && pnpm install --frozen-lockfile && pnpm build
 
+# Zip the browser extension for the Chrome Web Store
+ext-package version="": ext-build
+    cd extension && pnpm package {{version}}
+
 # Build the browser extension and reload it in every open Ardia profile
 ext-reload: ext-build
     #!/usr/bin/env bash
@@ -97,7 +101,7 @@ ext-reload: ext-build
     reloaded=""
     skipped=""
     while IFS=$'\t' read -r id name; do
-      if ardia call extensions.reload -p id=obhoilgiikhneoakmdilaijocnpomdfm -p profile="$id" < /dev/null; then
+      if ardia call extensions.reload -p id=fddgikhjecacmidkdeemclmdffjjkmgh -p profile="$id" < /dev/null; then
         reloaded="${reloaded:+$reloaded, }$name"
       else
         skipped="${skipped:+$skipped, }$name"
