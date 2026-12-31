@@ -37,6 +37,9 @@ just test   # Run tests with coverage
 just bench  # Run benchmarks (lister and picker)
 just build  # Build to $GOPATH/bin/sesh
 
+just ext-build    # Build the browser extension
+just ext-package  # Zip it for the Chrome Web Store
+
 just bench-baseline  # Record this machine's benchmark baseline (run on main)
 just bench-compare   # Chart this worktree against that baseline
 ```
@@ -288,6 +291,52 @@ git checkout -f main                 # the files above are untracked now
 GitHub Pages also has to be enabled for the repository, serving from the
 `gh-pages` branch. Until it is, the `Benchmark history` job fails on push to
 `main`; the benchstat job on pull requests is unaffected.
+
+## Publishing the browser extension
+
+Every release tag runs [`publish-extension.yml`](.github/workflows/publish-extension.yml) after GoReleaser finishes. It gives the extension the same version as the release and submits it to the Chrome Web Store for review. The store publishes it once it's approved.
+
+- If the extension hasn't changed since the version in the store, nothing is submitted.
+- If an older version is still in review, the new one replaces it.
+- To retry a failed submission, run the workflow from the Actions tab and pick the release tag. It won't submit the same version twice.
+
+The `version` in `extension/manifest.json` is only used for local builds, so it never needs a bump. The listing text, privacy answers and screenshots live in [`extension/store`](extension/store/listing.md) and have to be updated by hand in the dashboard.
+
+### First-time setup
+
+The workflow is skipped until the `CWS_PUBLISHER_ID` variable exists, so finish these steps in order.
+
+1. Run `just ext-package` and upload `extension/dist/sesh-extension.zip` as a new item in the [developer dashboard](https://chrome.google.com/webstore/devconsole/). Fill in the listing from `extension/store/listing.md`, but don't submit it yet.
+2. The store gives the item its own ID. Copy the public key from **Package › View public key** into `key` in `extension/manifest.json` as a single line, and the item ID into `ExtensionID` in `nativehost/install.go` and the `ext-reload` recipe in the `justfile`. `go test ./nativehost/...` checks that the key and `ExtensionID` match.
+3. Release sesh, so that `sesh browser install` allows the store's ID. Then submit the item for review in the dashboard.
+4. In [Google Cloud Shell](https://shell.cloud.google.com), create a service account that only release tags in this repository can use:
+
+   ```sh
+   PROJECT_ID=your-project-id
+   gcloud config set project "$PROJECT_ID"
+   gcloud services enable chromewebstore.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+   gcloud iam service-accounts create chrome-web-store
+   gcloud iam workload-identity-pools create github --location=global
+   gcloud iam workload-identity-pools providers create-oidc sesh \
+     --location=global --workload-identity-pool=github \
+     --issuer-uri=https://token.actions.githubusercontent.com \
+     --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" \
+     --attribute-condition="assertion.repository_id == '736435794' && assertion.ref.startsWith('refs/tags/v')"
+   POOL=$(gcloud iam workload-identity-pools describe github --location=global --format='value(name)')
+   gcloud iam service-accounts add-iam-policy-binding "chrome-web-store@$PROJECT_ID.iam.gserviceaccount.com" \
+     --role=roles/iam.workloadIdentityUser \
+     --member="principalSet://iam.googleapis.com/$POOL/attribute.repository_id/736435794"
+   echo "$POOL/providers/sesh"
+   ```
+
+5. Add the service account's email under **Account** in the developer dashboard.
+6. Set the repository variables. None of them are secret:
+
+   ```sh
+   gh variable set CWS_SERVICE_ACCOUNT --body "chrome-web-store@your-project-id.iam.gserviceaccount.com"
+   gh variable set CWS_IDENTITY_PROVIDER --body "projects/123456789/locations/global/workloadIdentityPools/github/providers/sesh"
+   gh variable set CWS_PUBLISHER_ID --body "the publisher ID from the dashboard's settings"
+   ```
 
 ## Code Guidelines
 

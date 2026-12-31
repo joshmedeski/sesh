@@ -44,6 +44,14 @@ jobs:
           GPG_KEY_PATH: ${{ runner.temp }}/gpg.key
           NFPM_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
 
+  extension:
+    name: Browser extension
+    needs: goreleaser
+    uses: ./.github/workflows/publish-extension.yml
+    permissions:
+      contents: read
+      id-token: write
+
   rpm-repo:
     name: Publish RPM repository
     needs: goreleaser

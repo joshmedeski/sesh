@@ -153,3 +153,11 @@ Things to set in your `sesh.toml`:
 - `multiplexer`, if you use anything other than tmux. The browser starts sesh outside your terminal, so `auto` always picks tmux
 
 To change either shortcut, open `chrome://extensions/shortcuts`. In Ardia, you can also get there from **Extension commands** under **Settings › Shortcuts**. While the extension is on, its shortcut replaces the page's own, such as `⌘I` for italics in a GitHub comment.
+
+## Privacy
+
+The extension doesn't collect any data. It has no analytics, no accounts, and no server of its own.
+
+On GitHub pages, and on any page where you use the toolbar button or its shortcut, the extension passes the page's URL to the copy of sesh installed on your computer. sesh uses it to find your checkout and replies with the repo name, path, and session to show on the card. The extension doesn't store the URL or the reply, and doesn't send either one anywhere else.
+
+To open an issue or pull request, sesh may ask GitHub for its details through the `gh` CLI, using the login you've already set up there.
