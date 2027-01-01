@@ -3,6 +3,7 @@ package cloner
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/joshmedeski/sesh/v2/connector"
@@ -49,6 +50,11 @@ func (c *RealCloner) Clone(opts model.GitCloneOptions) (string, error) {
 }
 
 func getPath(opts model.GitCloneOptions) string {
+	// git and jj take an absolute --dir as it is, not relative to cmdDir.
+	if filepath.IsAbs(opts.Dir) {
+		return opts.Dir
+	}
+
 	var path string
 	if opts.CmdDir != "" {
 		path = opts.CmdDir
